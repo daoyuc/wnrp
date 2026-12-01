@@ -163,13 +163,19 @@ class MainWindowSmokeTest(unittest.TestCase):
                          "Memory.Status.TLabel")
 
     def test_project_launcher_tab_has_browser_action(self):
-        """插件页签必须挂上，且「在浏览器打开」按钮真实存在（可见入口）。"""
+        """插件页签必须挂上，且「在浏览器打开」按钮真实存在（可见入口）。
+
+        插件页是惰性构造的：先切到该页（触发 ensure），面板才会出现在
+        ``_plugin_panels`` 里 —— 这也顺带验证了「切页即建页」这条路径。
+        """
         real = modules_mod.is_enabled
         with mock.patch.object(
                 modules_mod, "is_enabled",
                 lambda key, cfg: True if key == "project_launcher"
                 else real(key, cfg)):
             app = self._build()
+        self.assertTrue(app.nav.select_key("project_launcher"), "项目启动器页签应存在")
+        app.update()
         panels = [p for p in getattr(app, "_plugin_panels", [])
                   if type(p).__name__ == "ProjectLauncherPanel"]
         self.assertEqual(len(panels), 1, "项目启动器页签应被挂载")
@@ -183,6 +189,8 @@ class MainWindowSmokeTest(unittest.TestCase):
                 lambda key, cfg: True if key == "access_insights"
                 else real(key, cfg)):
             app = self._build()
+        self.assertTrue(app.nav.select_key("access_insights"), "访问日志聚合页签应存在")
+        app.update()
         panels = [p for p in getattr(app, "_plugin_panels", [])
                   if type(p).__name__ == "AccessInsightsPanel"]
         self.assertEqual(len(panels), 1, "访问日志聚合页签应被挂载")

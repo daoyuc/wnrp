@@ -43,9 +43,18 @@ class AccessInsightsPanel(ttk.Frame):
         self._v_ips = tk.StringVar(value="—")
         self._v_errors = tk.StringVar(value="—")
         self._v_avg = tk.StringVar(value="—")
+        self._loaded = False   # 首次显示时才解析日志（启动时不读 access.log）
         self._build()
-        self.refresh()
         self._poll()
+        # 面板构造发生在主窗口启动阶段，此时解析上万行日志纯属浪费：
+        # 等页面第一次被显示（<Map>）再刷新，之后由 auto_refresh 轮询。
+        self.bind("<Map>", self._on_first_map, add="+")
+
+    def _on_first_map(self, _event=None) -> None:
+        if self._loaded:
+            return
+        self._loaded = True
+        self.refresh()
 
     # ------------------------------------------------------------------ #
     # 构建
@@ -140,6 +149,7 @@ class AccessInsightsPanel(ttk.Frame):
     # 数据刷新（worker + 队列回主线程）
     # ------------------------------------------------------------------ #
     def auto_refresh(self) -> None:
+        self._loaded = True
         self.refresh()
 
     def refresh(self) -> None:

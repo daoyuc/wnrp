@@ -17,8 +17,12 @@ python/phpvm.bat 启动
  ├─ "--start-all" 在参数里？ ── 是 → _start_all_services() 后直接返回（不建窗口、不占锁，见流程 2）
  ├─ _enable_high_dpi()                       必须在创建 Tk 根窗口之前
  ├─ 按 modules.is_enabled() 决定是否实例化 Redis / MySQL manager（停用则不 import）
- ├─ MainWindow(...)  ← 建窗口 → _build() 建页签 → 8s 轮询 _tick() → 托盘 → 启动静默检查更新
- │     ├─ _build() 末尾按 plugins.enabled_specs() 延迟挂载插件页签（见流程 8）
+ ├─ MainWindow(...)  ← 建窗口 → _build() → 8s 轮询 _tick() → 托盘 → 启动静默检查更新
+ │     ├─ _build() 只构造「上次停留的那页」；其余页面登记为 LazyPage 占位，
+ │     │    首次点开才构造（面板 __init__ 里的首次加载随之推迟，见 ADR 33）
+ │     ├─ _build() 末尾按 plugins.enabled_specs() 登记插件页签（同样惰性，见流程 8）
+ │     ├─ after(1200ms) _refresh_nav_states()：worker 扫 PHP 版本 + 各服务状态
+ │     │    → _post 回主线程画导航圆点；顺带补「开机将启动」预览（此前只显示占位）
  │     ├─ after(2600ms) plugins.ensure_backgrounds()（幂等拉起插件后台进程，见流程 8）
  │     ├─ _build() 状态栏建整机内存槽位；启动取一次、_tick() 每 8s 再取
  │     │    └─ worker 读 core/system_memory.py → _post() → 主线程写 StringVar

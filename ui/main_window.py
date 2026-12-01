@@ -28,7 +28,7 @@ from core.vhost_manager import VhostManager
 from .dialogs import CliSwitchDialog, CrashDialog
 from .layout import ScrolledFrame, auto_wrap, scrolled_frame
 from .mysql_panel import MysqlPanel
-from .nav import SideNav
+from .nav import LazyPage, SideNav
 from .nginx_log_panel import LogPanel
 from .nginx_panel import NginxPanel
 from .php_panel import PhpPanel
@@ -274,6 +274,16 @@ class MainWindow(tk.Tk):
         self.nav = nav
         host = nav.content          # 页面宿主：面板的 master（原 notebook 位置）
         self.vhost_mgr = VhostManager(self.config)
+        # 惰性页面：只有当前页（启动时 restored 的那页）立即构造，其余页面等用户
+        # 第一次点开再建 —— 各面板 __init__ 都会立刻发起数据加载，全部构造等于
+        # 让首屏等所有扫描/探测排完（见 ui/nav.LazyPage 的说明）。
+        self._lazy_pages: dict[str, LazyPage] = {}
+
+        def lazy(key: str, factory):
+            page = LazyPage(host, factory)
+            self._lazy_pages[key] = page
+            return page
+
         # —— 服务组：总览必须最先登记（它是导航首项，且要读各 manager 状态）——
         self.overview_panel = None
         if modules.is_enabled("overview", self.config):
@@ -284,41 +294,47 @@ class MainWindow(tk.Tk):
                 self.config, self.services,
                 on_navigate=lambda key: self.nav.select_key(key)
                 if getattr(self, "nav", None) else False)
-        self.php_panel = PhpPanel(
-            host, self.php_mgr, self.config, self.set_log,
+        self.php_panel = lazy("php", lambda m: PhpPanel(
+            m, self.php_mgr, self.config, self.set_log,
             on_autostart_change=self._on_php_autostart_change,
             services=self.services,
-        )
-        self.nginx_panel = NginxPanel(host, self.nginx_mgr, self.set_log,
-                                      on_new_site=self._open_site_wizard)
+        ))
+        self.nginx_panel = lazy("nginx", lambda m: NginxPanel(
+            m, self.nginx_mgr, self.set_log, on_new_site=self._open_site_wizard))
         self.redis_panel = None
         if self.redis_mgr is not None:
-            self.redis_panel = RedisPanel(host, self.redis_mgr, self.set_log)
+            self.redis_panel = lazy("redis", lambda m: RedisPanel(
+                m, self.redis_mgr, self.set_log))
         self.mysql_panel = None
         if self.mysql_mgr is not None:
-            self.mysql_panel = MysqlPanel(host, self.mysql_mgr, self.set_log)
+            self.mysql_panel = lazy("mysql", lambda m: MysqlPanel(
+                m, self.mysql_mgr, self.set_log))
         # —— 站点组 ——
-        self.vhost_panel = VhostPanel(host, self.vhost_mgr, self.set_log,
-                                     php_mgr=self.php_mgr)
+        self.vhost_panel = lazy("vhost", lambda m: VhostPanel(
+            m, self.vhost_mgr, self.set_log, php_mgr=self.php_mgr))
         # 数据库连接 / 只读浏览（ADR 28）；停用时不 import 面板
         self.db_panel = None
         if modules.is_enabled("db", self.config):
-            from .db_panel import DbPanel
-            self.db_panel = DbPanel(host, self.set_log)
+            def _make_db(master):
+                from .db_panel import DbPanel
+                return DbPanel(master, self.set_log)
+            self.db_panel = lazy("db", _make_db)
         self.sqlite_panel = None
         if modules.is_enabled("sqlite", self.config):
-            # 延迟导入：停用时不加载 sqlite 面板与管理器
-            from core.sqlite_manager import SqliteManager
-            from .sqlite_panel import SqlitePanel
+            def _make_sqlite(master):
+                # 延迟导入：停用时不加载 sqlite 面板与管理器
+                from core.sqlite_manager import SqliteManager
+                from .sqlite_panel import SqlitePanel
 
-            # SQLite 查询页：复用 vhost 管理器，从站点 root 里发现站点自带的数据库
-            self.sqlite_panel = SqlitePanel(host, SqliteManager(self.config),
-                                            self.vhost_mgr, self.set_log)
+                # SQLite 查询页：复用 vhost 管理器，从站点 root 里发现站点自带的数据库
+                return SqlitePanel(master, SqliteManager(self.config),
+                                   self.vhost_mgr, self.set_log)
+            self.sqlite_panel = lazy("sqlite", _make_sqlite)
         # —— 诊断组 ——
         self.log_panel = None
         if modules.is_enabled("log", self.config):
-            self.log_panel = LogPanel(host, self.set_log, self.nginx_mgr,
-                                      self.config, self.vhost_mgr)
+            self.log_panel = lazy("log", lambda m: LogPanel(
+                m, self.set_log, self.nginx_mgr, self.config, self.vhost_mgr))
         # 邮件页（可选模块）：查看 PHP mail() 捕获到的 .eml
         self.mail_panel = None
         if modules.is_enabled("mail", self.config):
@@ -327,10 +343,12 @@ class MainWindow(tk.Tk):
         # SSH 管理（可选模块）：主机清单 / 测试连接 / 命令片段，凭据独立存放
         self.ssh_panel = None
         if modules.is_enabled("ssh", self.config):
-            from .ssh_panel import SshPanel
-            self.ssh_panel = SshPanel(host, self.config, self.set_log)
+            def _make_ssh(master):
+                from .ssh_panel import SshPanel
+                return SshPanel(master, self.config, self.set_log)
+            self.ssh_panel = lazy("ssh", _make_ssh)
         # 运行日志：全局记录（应用启停 / 服务启停结果 / 异常），不受模块开关影响
-        self.run_panel = RunLogPanel(host, self.set_log)
+        self.run_panel = lazy("run_log", lambda m: RunLogPanel(m, self.set_log))
         settings = self._build_settings(host)
         about = self._build_about(host)
         # 登记（顺序即同组内的显示顺序；分组由 core.modules.GROUPS 决定）
@@ -355,14 +373,20 @@ class MainWindow(tk.Tk):
             nav.add(self.ssh_panel, text=t("SSH 管理"), key="ssh")
         # 运行日志不是模块（没有注册表条目），显式归入诊断组
         nav.add(self.run_panel, text=t("运行日志"), key="run_log", group="diag")
-        # 插件页：core/plugins 只声明「模块路径 + 类名 + 导航分组」，这里延迟导入面板
+        # 插件页：core/plugins 只声明「模块路径 + 类名 + 导航分组」，这里延迟导入面板。
+        # 同样惰性构造：插件的 refresh() 常带 git / sqlite / HTTP 探测，启动时全跑一遍
+        # 会和服务扫描抢 IO；首次点开该页时才建。
         self._plugin_panels: list = []
         for spec in plugins.enabled_specs(self.config):
-            panel = self._create_plugin_panel(host, spec)
-            if panel is not None:
-                self._plugin_panels.append(panel)
-                nav.add(panel, text=t(spec.name), key=spec.key,
-                        group=modules.group_of(spec.key))
+            def _make_plugin(master, _spec=spec):
+                panel = self._create_plugin_panel(master, _spec)
+                if panel is not None:
+                    self._plugin_panels.append(panel)
+                return panel
+
+            panel = lazy(spec.key, _make_plugin)
+            nav.add(panel, text=t(spec.name), key=spec.key,
+                    group=modules.group_of(spec.key))
         # 设置在关于之前：模块开关 / 自启 / 主题等都在设置页，关于只留产品与环境信息
         nav.add(settings, text=t("设置"), key="settings", group="other")
         nav.add(about, text=t("关于"), key="about")
@@ -445,7 +469,15 @@ class MainWindow(tk.Tk):
     # 导航：切页 / 记忆页面
     # ------------------------------------------------------------------ #
     def _on_nav_changed(self) -> None:
-        """导航切页：立即补一次刷新（不可见页不轮询）+ 记住当前页。"""
+        """导航切页：先构造目标页（惰性页面），再补一次刷新 + 记住当前页。"""
+        page = self.nav.current_page() if getattr(self, "nav", None) else None
+        # 惰性页面：切到它时才真正构造面板（构造期间窗口可能还没映射，
+        # _refresh_panels 的可见性判断会跳过，所以这里必须显式 ensure）。
+        if page is not None and not getattr(page, "built", True):
+            try:
+                page.ensure()
+            except Exception as e:  # noqa: BLE001 - 单页构造失败不拖垮切页
+                run_log.error("ui", t("刷新失败：{err}", err=e))
         self._refresh_panels()
         self._remember_page()
 
@@ -999,8 +1031,18 @@ class MainWindow(tk.Tk):
         self._refresh_php_boot_preview()
 
     def _refresh_php_boot_preview(self) -> None:
-        """刷新设置页与 PHP 页的「开机将启动：…」预览。"""
-        text = format_php_boot_preview(self.services, self._autostart_php_scope())
+        """刷新设置页与 PHP 页的「开机将启动：…」预览。
+
+        版本尚未扫描时**只显示占位文案**：``format_php_boot_preview`` 在
+        ``php_mgr.versions`` 为空时会同步扫一遍 PHP（``php -v`` 子进程），
+        而本方法在设置页构造阶段就会执行一次 —— 直接调用等于把首屏堵在扫描上。
+        扫描完成（导航状态点那一轮）后会把 ``_php_versions_scanned`` 置真并再刷一次。
+        """
+        versions = getattr(self.php_mgr, "versions", None) or []
+        if versions or getattr(self, "_php_versions_scanned", False):
+            text = format_php_boot_preview(self.services, self._autostart_php_scope())
+        else:
+            text = t("开机将启动：（扫描版本后显示）")
         var = getattr(self, "_php_boot_preview_var", None)
         if var is not None:
             try:
@@ -1008,7 +1050,9 @@ class MainWindow(tk.Tk):
             except tk.TclError:
                 pass
         panel = getattr(self, "php_panel", None)
-        if panel is not None and hasattr(panel, "set_boot_preview"):
+        # 惰性页面未构造时不能 hasattr：那会触发 ensure() 把整页建出来
+        if (panel is not None and getattr(panel, "built", True)
+                and hasattr(panel, "set_boot_preview")):
             try:
                 panel.set_boot_preview(text)
             except tk.TclError:
@@ -1081,7 +1125,14 @@ class MainWindow(tk.Tk):
 
     def _open_site_wizard(self) -> None:
         """打开「新建站点」向导（Nginx 管理页入口），完成后刷新站点映射列表。"""
-        SiteWizardDialog(self, self.config, on_done=lambda: self.vhost_panel.refresh())
+        def on_done() -> None:
+            # 站点映射页可能还没被访问过（惰性构造）：未构造时不必为了刷新
+            # 把整页建出来，它首次打开时的 __init__ 本来就会加载最新列表。
+            panel = self.vhost_panel
+            if panel is not None and getattr(panel, "built", True):
+                panel.refresh()
+
+        SiteWizardDialog(self, self.config, on_done=on_done)
 
     # 设置页开关
     def _toggle_autostart(self) -> None:
@@ -1529,6 +1580,10 @@ class MainWindow(tk.Tk):
         nav = getattr(self, "nav", None)
         if nav is None or not self.winfo_exists():
             return
+        # 这一轮探测已经扫过 PHP 版本：此后「开机将启动」预览可以安全计算
+        # （未扫描时 format_php_boot_preview 会同步再扫一遍，拖慢首屏）。
+        self._php_versions_scanned = True
+        self._refresh_php_boot_preview()
         for key, state in (states or {}).items():
             nav.set_state(key, state)
 

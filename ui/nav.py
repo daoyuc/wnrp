@@ -57,6 +57,72 @@ def group_title(group: str) -> str:
     return t(modules.GROUP_NAMES.get(group, group))
 
 
+class LazyPage(ttk.Frame):
+    """惰性页面容器：真实面板推迟到页面首次显示（或首次被访问）时再构造。
+
+    为什么要它：主窗口启动时会把每个模块的面板都构造一遍，而各面板的
+    ``__init__`` 会立刻发起首次数据加载（PHP 版本扫描、Redis / MySQL 状态、
+    站点映射、日志聚合……）。窗口必须等这些全部排完才显示，首屏因此要好几秒。
+    用本容器占位后，启动只构造当前页，其余页面在用户第一次点开时才建，
+    之后再切页直接复用（``ensure()`` 幂等）。
+
+    容器本身是普通 ``ttk.Frame``，导航把它当页面登记、打包；真实面板作为它的
+    子控件。未构造前访问容器属性会先 ``ensure()``（兼容 ``app.xxx_panel.foo``
+    这类外部引用），但主窗口内部遍历多个页面时必须先看 ``built``，
+    否则「刷一遍全部页面」会把惰性构造全部触发，等于没省。
+    """
+
+    def __init__(self, master, factory):
+        super().__init__(master)
+        self._factory = factory
+        self._page = None
+        self._building = False
+
+    @property
+    def built(self) -> bool:
+        """真实面板是否已构造（内部遍历时用它跳过未构造的页面）。"""
+        return self._page is not None
+
+    def ensure(self):
+        """构造并返回真实面板；已构造时直接返回，重复调用无副作用。"""
+        if self._page is not None:
+            return self._page
+        if self._building:  # 构造过程中又访问自身属性：避免无限递归
+            return None
+        self._building = True
+        try:
+            page = self._factory(self)
+            if page is None:  # 工厂返回空（如插件导入失败）：保持未构造
+                return None
+            self._page = page
+            page.pack(fill="both", expand=True)
+        finally:
+            self._building = False
+        return page
+
+    def refresh_theme(self) -> None:
+        """主题切换钩子：只刷新已构造的页面（未构造的页面建的时候自会读新主题）。
+
+        必须显式定义：``theme.apply_mode`` 会对每个控件 ``getattr(w, "refresh_theme")``，
+        没有这个方法就会落到 ``__getattr__`` 转发 —— 一次换肤把全部惰性页面建出来。
+        """
+        if self._page is None:
+            return
+        hook = getattr(self._page, "refresh_theme", None)
+        if callable(hook):
+            hook()
+
+    def __getattr__(self, name: str):
+        # 内部属性在 __init__ 里已赋值，正常查表命中，不会走到这里。
+        if (name in ("_factory", "_page", "_building", "built", "ensure")
+                or name.startswith("__")):
+            raise AttributeError(name)
+        page = self.ensure()
+        if page is None:
+            raise AttributeError(name)
+        return getattr(page, name)
+
+
 class SideNav(ttk.Frame):
     """左侧竖向分组导航 + 右侧页面宿主。
 

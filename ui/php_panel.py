@@ -77,6 +77,9 @@ KEY_EXTS = ("redis", "pdo_mysql", "mysqli", "openssl",
 #: 配置文件列前缀：该版本还没有生效的 php.ini（需先「初始化 php.ini」）
 _MISSING_MARK = "⚠ "
 
+#: 指标列占位：指标由后台线程读取，首帧先显示占位而不是阻塞界面
+_PENDING = "…"
+
 
 class PhpPanel(ttk.Frame):
     def __init__(self, master, php_mgr: PhpManager, config: Config, notify,
@@ -101,6 +104,8 @@ class PhpPanel(ttk.Frame):
         self._draining = False  # 队列 drain 是否已启动（唯一消费者）
         #: 常用指标缓存：{版本名: 指标}，按 ini 的 (mtime, size) 失效
         self._metrics: dict[str, dict] = {}
+        #: 正在后台计算的版本名（同一版本不重复排队）
+        self._metrics_pending: set[str] = set()
         #: 勾选了「开机自启」的版本名（渲染前从配置重读，见 _reload_autostart）
         self._autostart: set[str] = set()
         self._last_toggle: tuple[str, float] | None = None  # 防双击重复翻转
@@ -290,10 +295,19 @@ class PhpPanel(ttk.Frame):
             self._apply_status(payload)
         elif kind == "row":
             self._update_rows()
+        elif kind == "metrics":
+            # 后台指标回填：更新缓存后重刷行与详情栏（不会再触发补算）
+            payload = payload or {}
+            self._metrics.update(payload)
+            for name in payload:
+                self._metrics_pending.discard(name)
+            self._update_rows()
 
     def _row(self, v: PhpVersion, i: int) -> tuple[tuple, list[str]]:
         """单行数据 + 标记：指标取自该版本 ini（按 mtime 缓存，心跳刷新只做 stat）。
 
+        指标不在主线程读取：缓存未命中时先显示占位（…），由后台线程补算后
+        再刷新这一行 —— 否则首屏要为每个版本同步读一次 ini / 探测 xdebug。
         配置文件缺失时路径前加 ⚠（该行需先「初始化 php.ini」），指标列显示 —。
         """
         if v.running:
@@ -305,15 +319,21 @@ class PhpPanel(ttk.Frame):
         disp = t("不可用") if v.error else (v.display or "—")
         target = self.php_mgr.ini_target(v)
         cell = self._ini_cell(target)
-        m = self._metrics_for(v)
-        keys = m.get("keys") or {}
-        if self.php_mgr.ini_ready(v):
+        ready = self.php_mgr.ini_ready(v)
+        m = self._cached_metrics(v) if ready else None
+        if not ready:
+            ini = _MISSING_MARK + cell
+            keys = {}
+            ext_cell = debug_cell = "—"
+        elif m is None:
             ini = cell
+            keys = {}
+            ext_cell = debug_cell = _PENDING
+        else:
+            ini = cell
+            keys = m.get("keys") or {}
             ext_cell = str(len(m.get("exts") or []))
             debug_cell = t("开") if m.get("xdebug") else t("关")
-        else:
-            ini = _MISSING_MARK + cell
-            ext_cell = debug_cell = "—"
         mark = _CHECKED if v.name in self._autostart else _UNCHECKED
         return (
             (dot, v.name, disp, mark, v.port, v.pid if v.pid else "—",
@@ -401,21 +421,58 @@ class PhpPanel(ttk.Frame):
             self._dep_label.grid_remove()
             self._dep_value.grid_remove()
 
-    def _metrics_for(self, v: PhpVersion) -> dict:
-        """该版本的常用指标；ini 未变（mtime + size 相同）时复用缓存。"""
-        target = self.php_mgr.ini_target(v)
+    def _ini_sig(self, v: PhpVersion):
+        """生效 ini 的 (mtime_ns, size)；用来判断缓存指标是否过期。"""
         try:
-            st = os.stat(target)
-            sig = (st.st_mtime_ns, st.st_size)
+            st = os.stat(self.php_mgr.ini_target(v))
         except OSError:
-            sig = None
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def _cached_metrics(self, v: PhpVersion) -> dict | None:
+        """只读缓存：ini 未变（mtime + size 相同）才算命中，未命中返回 None。
+
+        未命中时由 :meth:`_request_metrics` 在后台补算；调用方先渲染占位。
+        """
         cached = self._metrics.get(v.name)
-        if cached is not None and cached.get("_sig") == sig:
+        if cached is not None and cached.get("_sig") == self._ini_sig(v):
             return cached
-        m = self._compute_metrics(v)
-        m["_sig"] = sig
-        self._metrics[v.name] = m
-        return m
+        return None
+
+    def _request_metrics(self, versions: list[PhpVersion]) -> None:
+        """后台补算缺失 / 过期的常用指标，结果回到主线程刷新列表与详情栏。
+
+        指标读取是纯本地文件解析，但要按版本各读一次 ini，版本多时在主线程
+        同步做会明显拖慢首屏 —— 这是本页启动耗时的主要来源，统一挪到 worker。
+        """
+        todo: list[PhpVersion] = []
+        for v in versions:
+            if v.name in self._metrics_pending:
+                continue
+            if not self.php_mgr.ini_ready(v):
+                continue
+            if self._cached_metrics(v) is not None:
+                continue
+            self._metrics_pending.add(v.name)
+            todo.append(v)
+        if not todo:
+            return
+
+        def worker():
+            out: dict[str, dict] = {}
+            try:
+                for v in todo:
+                    try:
+                        m = self._compute_metrics(v)
+                    except Exception:  # noqa: BLE001 - 单个版本失败不影响其它
+                        m = {"ok": False, "keys": {}, "exts": [], "xdebug": False}
+                    m["_sig"] = self._ini_sig(v)
+                    out[v.name] = m
+            finally:
+                self._queue.put(("metrics", out))
+
+        threading.Thread(target=worker, daemon=True).start()
+        self._start_drain()
 
     def _compute_metrics(self, v: PhpVersion) -> dict:
         """读取该版本生效 php.ini 的常用指标（无生效配置时 ``ok=False``）。"""
@@ -442,7 +499,17 @@ class PhpPanel(ttk.Frame):
             self._path_var.set("—")
             self._cgi_var.set("—")
             return
-        m = self._metrics_for(v)
+        m = self._cached_metrics(v)
+        if m is None:
+            # 指标还没算出来：先给占位，后台补算后再刷（不阻塞选中操作）
+            for var in self._metric_vars.values():
+                var.set(_PENDING)
+            self._ext_var.set(_PENDING)
+            self._set_dep_error(v.error)
+            self._path_var.set(self.php_mgr.ini_target(v))
+            self._cgi_var.set(v.cgi or "—")
+            self._request_metrics([v])
+            return
         keys = m.get("keys") or {}
         for key, _label in METRIC_ITEMS:
             self._metric_vars[key].set(keys.get(key) or "—")
@@ -503,6 +570,8 @@ class PhpPanel(ttk.Frame):
             values, tags = self._row(v, i)
             iid = self.tree.insert("", "end", values=values, tags=tags)
             self._name_to_iid[v.name] = iid
+        # 指标列先占位，后台补算（首屏不在这里读 ini）
+        self._request_metrics(shown)
         self._filter_count.configure(
             text=t("显示 {n} / {total}", n=len(shown), total=len(self._versions))
             if q else "")
@@ -572,8 +641,16 @@ class PhpPanel(ttk.Frame):
         var.set(text or "")
 
     def _refresh_boot_preview(self) -> None:
-        """按当前 scope / 勾选名单刷新预览（扫描完成与勾选切换后调用）。"""
+        """按当前 scope / 勾选名单刷新预览（扫描完成与勾选切换后调用）。
+
+        版本尚未扫描时只给占位：``format_php_boot_preview`` 在版本为空时
+        会同步扫一遍 PHP，本方法又在面板构造阶段就被调用，直接算会把首屏
+        堵在 ``php -v`` 上。扫描完成后 ``_dispatch`` 会再调一次。
+        """
         if self.services is None:
+            return
+        if not (self.php_mgr.versions or []):
+            self.set_boot_preview(t("开机将启动：（扫描版本后显示）"))
             return
         scope = self.config.get_setting(
             "autostart_php_scope", service_group.PHP_SCOPE_NEWEST)
@@ -700,6 +777,7 @@ class PhpPanel(ttk.Frame):
                 continue
             values, tags = self._row(v, i)
             self.tree.item(iid, values=values, tags=tags)
+        self._request_metrics(self._versions)
         self._update_buttons()
 
     # ------------------------------------------------------------------ #

@@ -98,6 +98,12 @@ worker 只 `queue.put()`，主窗口的 `_post()` 也**只入队、不碰 `after
 
 状态栏的整机内存槽位同样遵守该契约：`_tick()` 起 worker 读 `core/system_memory.py`，结果只经 `_post()` 回主线程写 `StringVar`，不新建常驻轮询；`core/resource_monitor.py` 统计的是 phpvm 管理进程的 RSS/CPU，与整机内存是两回事。
 
+**首屏构建契约（评审硬标准，见 [ADR 33](DECISIONS.md)）**
+
+1. **只构造当前页**：主窗口把页面登记为 `ui/nav.py::LazyPage` 容器，真实面板在首次被选中时经 `ensure()` 构造；插件面板同理。遍历页面（`_refresh_panels`、托盘菜单、主题刷新）时先看 `LazyPage.built`，**不要**直接 `getattr(panel, ...)` —— 那会触发 `__getattr__` 转发，把未访问的页面全部建出来。
+2. **`__init__` 不碰重活**：`php -v`、读 ini、扫站点、聚合日志、git / HTTP 探测一律 worker + queue。版本列表的 ini 指标先渲染占位（…），再由 `("metrics", …)` 消息回主线程刷行。
+3. **启动期预览要等扫描**：`format_php_boot_preview()` 在 `php_mgr.versions` 为空时会同步扫一遍 PHP，所以设置页 / PHP 页在构造阶段只能显示占位文案；`after(1200ms)` 的 `_refresh_nav_states()` 扫完版本后，`_apply_nav_states()` 再补真实名单与导航圆点。
+
 键鼠插件的 `WH_KEYBOARD_LL` 守护进程还有一条专属铁律：钩子回调由系统向**安装钩子的线程**投递消息触发，该线程必须用 `MsgWaitForMultipleObjects` 等待消息，不能用 `time.sleep` 轮询 —— 后者实测给每次按键加约 30ms 排队延迟（输入法组合输入尤其明显），详见 [ADR 15](DECISIONS.md)。
 
 插件不一定要有后台进程：项目启动器的 `MANIFEST` 里 `daemon_script` / `ensure_background`
