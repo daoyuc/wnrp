@@ -229,6 +229,14 @@ class PhpManager:
         self.config = config
         self.versions: list[PhpVersion] = []
 
+    def _systemd_unit(self, v: "PhpVersion | None" = None):
+        from . import systemd_service
+        name = v.name if v is not None else ""
+        # 优先按版本名查（如 php82 → php8.2-fpm.service 或自定义 service_units），
+        # 没有再退回通用 php-fpm.service
+        return (systemd_service.unit_for("php", self.config, name)
+                or systemd_service.unit_for("php", self.config))
+
     # ------------------------------------------------------------------ #
     # 扫描与解析
     # ------------------------------------------------------------------ #
@@ -367,6 +375,11 @@ class PhpManager:
 
         顺带回写 v.running / v.pid，保证 stop/start 后版本状态立即一致。
         """
+        unit = self._systemd_unit(v)
+        if unit:
+            active, pids = unit.status()
+            v.running, v.pid = active, (pids[0] if pids else None)
+            return v.running, v.pid
         pids = pu.port_to_pid_fast(v.port)
         if not pids:
             v.running, v.pid = False, None
@@ -392,6 +405,10 @@ class PhpManager:
         versions = versions if versions is not None else self.versions
         if not versions:
             return
+        if any(self._systemd_unit(v) for v in versions):
+            for v in versions:
+                self.get_status(v, fast=fast)
+            return
         snap = pu.get_tcp_snapshot()
         if snap is None:
             for v in versions:
@@ -407,6 +424,9 @@ class PhpManager:
     # 启停 / 重启
     # ------------------------------------------------------------------ #
     def start(self, v: PhpVersion) -> str:
+        unit = self._systemd_unit(v)
+        if unit:
+            return unit.start()
         running, pid = self.get_status(v)
         if running:
             return t("[{name}] 已在运行（PID {pid}，端口 {port}）",
@@ -443,6 +463,9 @@ class PhpManager:
         )
 
     def stop(self, v: PhpVersion) -> str:
+        unit = self._systemd_unit(v)
+        if unit:
+            return unit.stop()
         pids = pu.port_to_pid(v.port)
         if not pids:
             return t("[{name}] 未在运行（端口 {port} 无监听）", name=v.name, port=v.port)

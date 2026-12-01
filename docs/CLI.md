@@ -57,7 +57,7 @@
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
-| `services` | 整套服务编排 | `start-all` · `stop-all` |
+| `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `quota-clear` · `quota-get` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
 | `sqlite` | SQLite 只读查询 | `columns` · `query` · `tables` |
 | `ssh` | SSH 主机与命令片段管理 | `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
@@ -774,13 +774,19 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--dry-run` |  |  | 只报告将做什么 |
-| `--php` |  |  | PHP 启动范围：newest（仅最新）/ used（站点引用+最新）/ active（跟随 cmd 生效版本）/ custom（按 PHP 页勾选）/ all（全部，默认），或逗号分隔的版本名（如 php82,php85） |
 
 ### `services stop-all` — 停止全部服务
 
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--dry-run` |  |  | 只报告将做什么 |
+
+### `services systemd-status` — 查看 systemd 后端与各服务单元状态（只读）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--refresh` |  |  | 重新探测单元名（清缓存） |
+| `--php` |  |  | PHP 启动范围：newest（仅最新）/ used（站点引用+最新）/ active（跟随 cmd 生效版本）/ custom（按 PHP 页勾选）/ all（全部，默认），或逗号分隔的版本名（如 php82,php85） |
 
 ## `site` — 站点（vhost）管理
 

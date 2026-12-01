@@ -60,10 +60,17 @@ def _locate_exe(d: str, name: str) -> str:
 
 
 class RedisManager:
-    def __init__(self, root: str = WNRP_ROOT):
+    def __init__(self, root: str = WNRP_ROOT, config=None):
         self.root = root
+        self.config = config
         self.instances: list[RedisInstance] = []
         self.refresh_instances()
+
+    def _systemd_unit(self, inst: "RedisInstance | None" = None):
+        from . import systemd_service
+        name = inst.name if inst is not None else ""
+        return (systemd_service.unit_for("redis", self.config, name)
+                or systemd_service.unit_for("redis", self.config))
 
     # ------------------------------------------------------------------ #
     # 实例发现
@@ -161,6 +168,11 @@ class RedisManager:
         all_redis 可传入本轮的批量进程快照，避免逐实例重复取快照
         （面板一轮刷新里 N 个实例只需一次进程/端口查询）。
         """
+        unit = self._systemd_unit(inst)
+        if unit:
+            active, pids = unit.status()
+            inst.running, inst.pids = active, pids
+            return active, pids
         if all_redis is None:
             all_redis = self._redis_server_pids()
         if not all_redis:
@@ -207,6 +219,9 @@ class RedisManager:
     # 启停
     # ------------------------------------------------------------------ #
     def start(self, inst: RedisInstance) -> str:
+        unit = self._systemd_unit(inst)
+        if unit:
+            return unit.start()
         if not os.path.exists(inst.server):
             return t("[{name}] 未找到 {path}", name=inst.name, path=inst.server)
         if not inst.conf:
@@ -239,6 +254,9 @@ class RedisManager:
                   name=inst.name, port=inst.port, conf=inst.conf))
 
     def stop(self, inst: RedisInstance) -> str:
+        unit = self._systemd_unit(inst)
+        if unit:
+            return unit.stop()
         running, pids = self.get_status(inst)
         if not running:
             return t("[{name}] 未在运行", name=inst.name)

@@ -84,12 +84,19 @@ class MysqlInstance:
 class MysqlManager:
     """MySQL 实例发现与启停控制。"""
 
-    def __init__(self, root: str = WNRP_ROOT, discover: bool = True):
+    def __init__(self, root: str = WNRP_ROOT, discover: bool = True, config=None):
         self.root = root
+        self.config = config
         # discover=False 只扫环境根（测试 / 纯自管理场景）
         self.discover = discover
         self.instances: list[MysqlInstance] = []
         self.refresh_instances()
+
+    def _systemd_unit(self, inst: "MysqlInstance | None" = None):
+        from . import systemd_service
+        name = inst.name if inst is not None else ""
+        return (systemd_service.unit_for("mysql", self.config, name)
+                or systemd_service.unit_for("mysql", self.config))
 
     # ------------------------------------------------------------------ #
     # 发现
@@ -162,6 +169,11 @@ class MysqlManager:
 
         以端口监听 ∩ mysqld 进程为准；服务模式下同时刷新服务状态。
         """
+        unit = self._systemd_unit(inst)
+        if unit:
+            active, pids = unit.status()
+            inst.running, inst.pids = active, pids
+            return active, pids
         pids: list[int] = []
         # port_to_pid 返回 PID 列表（同端口可能有多个监听者）
         port_pids = pu.port_to_pid_fast(inst.port) or pu.port_to_pid(inst.port) or []
@@ -211,6 +223,9 @@ class MysqlManager:
     # 启停
     # ------------------------------------------------------------------ #
     def start(self, inst: MysqlInstance) -> str:
+        unit = self._systemd_unit(inst)
+        if unit:
+            return unit.start()
         running, _ = self.get_status(inst)
         if running:
             return t("MySQL 已在运行（端口 {port}）", port=inst.port)
@@ -244,6 +259,9 @@ class MysqlManager:
         return t("MySQL 启动超时，请查看错误日志：{path}", path=self.error_log_path(inst) or "—")
 
     def stop(self, inst: MysqlInstance) -> str:
+        unit = self._systemd_unit(inst)
+        if unit:
+            return unit.stop()
         running, pids = self.get_status(inst)
         if not running:
             return t("MySQL 未在运行（端口 {port}）", port=inst.port)

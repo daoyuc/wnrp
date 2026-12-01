@@ -134,6 +134,11 @@ python3 cli.py site quota-get app.test --json
 python3 cli.py site quota-list --json
 python3 cli.py site quota-clear app.test --dry-run
 
+# Linux 服务器：systemd 后端（只读诊断；不打包 unit、不 sudo）
+python3 cli.py services systemd-status --json
+python3 cli.py config set settings.service_backend native   # 开发机强制进程直管
+python3 cli.py config set settings.service_units '{"mysql":"mariadb.service"}'
+
 python3 cli.py nginx test                # 任何改配置后都建议先跑
 ```
 

@@ -81,6 +81,11 @@ DEFAULT_SETTINGS = {
     # 站点资源配额（软限制，ADR 25）：{站点标识: 配额字典}，见 core/site_quotas.py。
     # 注意 Config._load() 只加载 DEFAULT_SETTINGS 里已有的键，新增设置必须在此登记。
     "site_quotas": {},
+    # Linux 服务后端："auto"（默认，Linux+systemd 且有单元时用 systemd）/
+    # "native"（始终进程直管，开发机默认）/ "systemd"（强制，无 systemd 则回退）
+    "service_backend": "auto",
+    # 按发行版覆盖 systemd 单元名：{"mysql": "mariadb.service", "php82": "php8.2-fpm.service"}
+    "service_units": {},
     # 插件设置（唯一落点）：{插件 key: {设置名: 值}}，见 core/plugins/settings.py
     "plugin_settings": {},
 }

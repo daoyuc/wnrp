@@ -37,9 +37,33 @@ def _locate_nginx() -> tuple[str, str, str]:
     return exe, ROOT_NGINX, "root"
 
 
+def _locate_system_nginx() -> tuple[str, str]:
+    """systemd 环境下从 PATH 找系统 nginx，并从 `nginx -V` 解析编译期配置路径。"""
+    import shutil
+    exe = shutil.which("nginx") or ""
+    prefix = ""
+    if exe:
+        _code, _out, err = pu.run_cmd([exe, "-V"], timeout=10)
+        m = re.search(r"--conf-path=(\S+)", err or _out or "")
+        if m:
+            prefix = os.path.dirname(m.group(1))
+    return exe, prefix
+
+
 class NginxManager:
-    def __init__(self):
+    def __init__(self, config=None):
+        self.config = config
         self.exe, self.prefix, self.mode = _locate_nginx()
+        # Linux 服务器常见「系统包安装的 nginx」：不在 WNRP 布局、也不是 brew，
+        # 用 PATH 里的 nginx 与 nginx -V 的配置路径补齐，保证 nginx -t / include 可用
+        if not os.path.exists(self.exe) and not IS_WIN:
+            sys_exe, sys_prefix = _locate_system_nginx()
+            if sys_exe:
+                self.exe, self.prefix, self.mode = sys_exe, sys_prefix, "system"
+
+    def _systemd_unit(self):
+        from . import systemd_service
+        return systemd_service.unit_for("nginx", self.config)
 
     @property
     def conf_dir(self) -> str:
@@ -136,6 +160,9 @@ class NginxManager:
             # 镜像名快照（零子进程，带 TTL 缓存）——面板每 8 秒刷新一次也不派生进程
             pids = sorted(pu.pids_by_image("nginx.exe"))
             return len(pids) > 0, pids
+        unit = self._systemd_unit()
+        if unit:
+            return unit.status()
         hits = pu.cmdline_matches_pids(("nginx",))
         alive = pu.get_process_snapshot()
         pids = sorted(p for p, cmd in hits.items() if p in alive and self._cmd_is_mine(cmd))
@@ -166,6 +193,9 @@ class NginxManager:
 
     # ------------------------------------------------------------------ #
     def start(self) -> str:
+        unit = self._systemd_unit()
+        if unit:
+            return unit.start()
         err = self._ensure_exe()
         if err:
             return err
@@ -181,6 +211,9 @@ class NginxManager:
         return t("Nginx 启动失败：{detail}", detail=err_text.strip() or out.strip() or t("未知错误"))
 
     def stop(self) -> str:
+        unit = self._systemd_unit()
+        if unit:
+            return unit.stop()
         import signal as _signal
 
         running, pids = self.get_status()
@@ -211,6 +244,9 @@ class NginxManager:
         return t("Nginx 停止失败，请手动检查进程")
 
     def reload(self) -> str:
+        unit = self._systemd_unit()
+        if unit:
+            return unit.reload()
         running, pids = self.get_status()
         if not running:
             return t("Nginx 未在运行，无法重载")

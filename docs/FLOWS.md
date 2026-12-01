@@ -107,6 +107,25 @@ site quota-clear：把配额块清空（zone 行有意保留，避免动整个 h
 + `PHP_VALUE`），不约束站点自己的后台进程，也不是 CPU / 内存 / 磁盘硬配额；硬限制需另立
 ADR 并回答提权模型（ADR 29）。
 
+## 3c. Linux 服务器的服务生命周期（systemd 后端，ADR 30）
+
+```
+services systemd-status [--refresh]  → 只读报告：后端（auto/native/systemd）、
+  systemd 是否可用、nginx/php/redis/mysql 各自的单元名 + active + MainPID
+  （--refresh 清单元名缓存重新探测）
+
+一键 start-all / 单服务 start/stop/reload / GUI 面板：
+  四个 manager 的生命周期方法首部调 systemd_service.unit_for(kind, config, version)
+    → 未启用 / 无单元 → 原进程直管（Windows / 开发机完全不受影响）
+    → 有单元 → systemctl is-active / start / stop / reload
+       （写操作权限不足 → 如实报错 + 提示 root/polkit，绝不 sudo）
+```
+
+**单元解析**：`settings.service_units` 的 `<version>` / `<kind>.<version>` / `<kind>` 键优先，
+其次是发行版默认候选名（nginx / php-fpm / php8.2-fpm / redis-server / mysql|mysqld|mariadb），
+用 `systemctl show <unit> -p LoadState --value` 确认存在；结果缓存在模块内，`--refresh` 或
+配置变更后清缓存。**不打包 unit 文件、不 sudo**；状态不缓存，PID 取 `MainPID`。
+
 ## 4. 改端口 → 一键同步 vhost（`core/vhost_manager.py`）
 
 ```

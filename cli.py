@@ -59,6 +59,7 @@ from core import (  # noqa: E402
     site_quotas,
     site_service,
     site_templates,
+    systemd_service,
     updater,
     version,
     xdebug,
@@ -319,9 +320,9 @@ def _test_output_ok(output: str) -> bool:
 
 def _service_group(cfg: Config) -> ServiceGroup:
     """按模块开关实例化服务编排（与 main.py 的开机自启逻辑一致）。"""
-    redis_mgr = RedisManager() if modules.is_enabled("redis", cfg) else None
-    mysql_mgr = MysqlManager() if modules.is_enabled("mysql", cfg) else None
-    return ServiceGroup(PhpManager(cfg), NginxManager(), redis_mgr, mysql_mgr)
+    redis_mgr = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
+    mysql_mgr = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
+    return ServiceGroup(PhpManager(cfg), NginxManager(cfg), redis_mgr, mysql_mgr)
 
 
 # --------------------------------------------------------------------------- #
@@ -3171,6 +3172,22 @@ def cmd_services_start(a, r: Result) -> Result:
     return r
 
 
+def cmd_services_systemd_status(a, r: Result) -> Result:
+    cfg = Config()
+    if a.refresh:
+        systemd_service.invalidate_cache()
+    data = systemd_service.report(cfg)
+    r.data = data
+    lines = [t("后端：{b} · systemd 可用：{a}",
+               b=data["backend"], a="yes" if data["systemd_available"] else "no")]
+    for kind, info in data["units"].items():
+        lines.append(t("  {kind}: {unit} · {state}",
+                       kind=kind, unit=info.get("unit") or "—",
+                       state=t("运行中") if info.get("active") else t("未运行")))
+    r.say("\n".join(lines))
+    return r
+
+
 def cmd_services_stop(a, r: Result) -> Result:
     cfg = Config()
     if a.dry_run:
@@ -4536,6 +4553,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = _leaf(gs, "start-all", cmd_services_start, "services.start-all",
               "按序启动 PHP → Redis → MySQL → Nginx")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p = _leaf(gs, "systemd-status", cmd_services_systemd_status,
+              "services.systemd-status", "查看 systemd 后端与各服务单元状态（只读）")
+    p.add_argument("--refresh", action="store_true", help="重新探测单元名（清缓存）")
     p.add_argument("--php", metavar="SCOPE|NAMES", default=None,
                    help="PHP 启动范围：newest（仅最新）/ used（站点引用+最新）"
                         "/ active（跟随 cmd 生效版本）/ custom（按 PHP 页勾选）"

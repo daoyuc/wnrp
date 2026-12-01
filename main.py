@@ -72,9 +72,9 @@ def _start_all_services() -> None:
     scope = _php_scope_override() or cfg.get_setting(
         "autostart_php_scope", PHP_SCOPE_NEWEST)
     # 按模块开关决定是否实例化：停用的模块不加载其 manager（重启后生效）
-    redis_mgr = RedisManager() if modules.is_enabled("redis", cfg) else None
-    mysql_mgr = MysqlManager() if modules.is_enabled("mysql", cfg) else None
-    group = ServiceGroup(PhpManager(cfg), NginxManager(), redis_mgr, mysql_mgr)
+    redis_mgr = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
+    mysql_mgr = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
+    group = ServiceGroup(PhpManager(cfg), NginxManager(cfg), redis_mgr, mysql_mgr)
     try:
         msg = group.start_all(php_scope=scope)
     except Exception as e:  # noqa: BLE001
@@ -287,14 +287,14 @@ def main() -> None:
     if modules.is_enabled("redis", config):
         from core.redis_manager import RedisManager
 
-        redis_mgr = RedisManager()
+        redis_mgr = RedisManager(config=config)
     mysql_mgr = None
     if modules.is_enabled("mysql", config):
         from core.mysql_manager import MysqlManager
 
-        mysql_mgr = MysqlManager()
+        mysql_mgr = MysqlManager(config=config)
 
-    app = MainWindow(PhpManager(config), NginxManager(), redis_mgr, mysql_mgr, config)
+    app = MainWindow(PhpManager(config), NginxManager(config), redis_mgr, mysql_mgr, config)
     try:
         app.mainloop()
     finally:

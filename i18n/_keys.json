@@ -23,6 +23,12 @@
    "core/health_monitor.py"
   ]
  },
+ "  {kind}: {unit} · {state}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "  …另有 {n} 个未显示": {
   "count": 1,
   "files": [
@@ -1508,6 +1514,12 @@
   "count": 1,
   "files": [
    "core/diag.py"
+  ]
+ },
+ "systemctl 执行失败": {
+  "count": 1,
+  "files": [
+   "core/systemd_service.py"
   ]
  },
  "vhost 配置已全部同步到新端口，并已通过 nginx -t 校验。\n\n请点击「重载 Nginx」使新配置立即生效。": {
@@ -3753,6 +3765,12 @@
    "cli.py"
   ]
  },
+ "后端：{b} · systemd 可用：{a}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "否": {
   "count": 4,
   "files": [
@@ -5490,6 +5508,12 @@
    "ui/sqlite_panel.py"
   ]
  },
+ "已执行 systemctl {action} {name}": {
+  "count": 1,
+  "files": [
+   "core/systemd_service.py"
+  ]
+ },
  "已扫描 {count} 个 server 块": {
   "count": 1,
   "files": [
@@ -5779,6 +5803,30 @@
   "count": 1,
   "files": [
    "ui/redis_panel.py"
+  ]
+ },
+ "已通过 systemd 停止 {name}：{text}": {
+  "count": 1,
+  "files": [
+   "core/systemd_service.py"
+  ]
+ },
+ "已通过 systemd 启动 {name}：{text}": {
+  "count": 1,
+  "files": [
+   "core/systemd_service.py"
+  ]
+ },
+ "已通过 systemd 重启 {name}：{text}": {
+  "count": 1,
+  "files": [
+   "core/systemd_service.py"
+  ]
+ },
+ "已通过 systemd 重载 {name}：{text}": {
+  "count": 1,
+  "files": [
+   "core/systemd_service.py"
   ]
  },
  "已通过管理员授权写入 hosts：{doms}": {
@@ -8271,7 +8319,7 @@
   ]
  },
  "未运行": {
-  "count": 5,
+  "count": 6,
   "files": [
    "cli.py",
    "ui/mail_panel.py"
@@ -11053,7 +11101,7 @@
   ]
  },
  "运行中": {
-  "count": 10,
+  "count": 11,
   "files": [
    "cli.py",
    "ui/dialogs.py",
@@ -12019,6 +12067,12 @@
   "count": 1,
   "files": [
    "ui/php_panel.py"
+  ]
+ },
+ "（systemd 写操作通常需要 root 或 polkit 授权）": {
+  "count": 1,
+  "files": [
+   "core/systemd_service.py"
   ]
  },
  "（上次采集，点击刷新状态更新）": {
