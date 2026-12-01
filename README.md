@@ -28,8 +28,9 @@
 - **站点映射矩阵**：域名 / 配置文件 / 端口 / PHP 版本 / 项目根 / hosts 状态一览，异常条目高亮并说明原因
 - **新建站点向导**：6 套模板（Laravel / WordPress / ThinkPHP / 通用 PHP / 静态 / SPA），自动补 include、`nginx -t`、写 hosts、平滑重载，失败可一键回滚
 - **一键 HTTPS**：新建与**既有**站点都能启用 / 关闭（mkcert 优先、openssl 自签兜底；改前备份，校验失败回滚）
+- **cgroup 硬限制（可选，默认关闭）**：给站点专属 unit 设 CPU / 内存上限（`--cpu-quota 50% --memory-max 512M`）。**不打包 unit、不让 phpvm 以 root 跑**：站点 unit 由运维配好并写在 `settings.quota_units`，phpvm 通过 `sudo -n` 调极窄 helper `tools/phpvm_quota_helper.py`（只接受白名单 unit + 两项属性）。需显式 `settings.quota_backend=hard` 且装好 helper / sudoers；`site quota-hard-status` 只读查看（ADR 31）
 - **Linux 服务器 systemd 适配**：检测到 systemd 且发行版已装 nginx / php-fpm / redis / mysql 单元时，服务启停与状态查询自动走 `systemctl`（CLI / GUI / 一键编排全部一致）；单元名可用 `settings.service_units` 覆盖（如 MariaDB），`settings.service_backend` 可强制 `native` / `systemd`。**不打包 unit、不 sudo**——写操作没权限就如实报错并提示 root/polkit；`services systemd-status` 只读查看当前后端与各单元状态（ADR 30）
-- **站点资源配额（软限制）**：给站点设置带宽上限、请求速率、并发连接数、上传大小、PHP 内存与执行超时；建站时可直接带 `--rate-limit 1m --req-limit 10r/s …`，既有站点用 `site quota-set` / `quota-get` / `quota-clear` / `quota-list`。指令就地注入 vhost（保留手写配置），`limit_req_zone` / `limit_conn_zone` 写进主配置，**改前备份 → `nginx -t` → 失败回滚**；配额存在 `config.json → settings.site_quotas`，随备份迁移（ADR 29）。这是 HTTP 侧软限制，**不是 CPU/内存/磁盘的硬隔离**
+- **站点资源配额（软限制）**：给站点设置带宽上限、请求速率、并发连接数、上传大小、PHP 内存与执行超时；建站时可直接带 `--rate-limit 1m --req-limit 10r/s …`，既有站点用 `site quota-set` / `quota-get` / `quota-clear` / `quota-list`。指令就地注入 vhost（保留手写配置），`limit_req_zone` / `limit_conn_zone` 写进主配置，**改前备份 → `nginx -t` → 失败回滚**；配额存在 `config.json → settings.site_quotas`，随备份迁移（ADR 29）。这是 HTTP 侧软限制，**不是 CPU/内存/磁盘的硬隔离**（硬隔离见下条）
 - **搜索与右键操作**：实时过滤；右键可切换 PHP、启用 / 禁用站点、在终端打开、复制域名 / URL、体检此站点、清 hosts、套用项目配置
 - **项目级配置 `.phpvm.json`**：项目根声明 PHP 版本 / 域名 / 服务，`project apply` 一次对齐（切 fastcgi_pass、写 hosts、启服务）
 

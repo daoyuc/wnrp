@@ -59,6 +59,7 @@ from core import (  # noqa: E402
     site_quotas,
     site_service,
     site_templates,
+    quota_hard,
     systemd_service,
     updater,
     version,
@@ -1973,7 +1974,7 @@ def cmd_site_unsecure(a, r: Result) -> Result:
 # site quota：站点资源软限制（第一阶段，nginx 指令实现，ADR 25）
 # --------------------------------------------------------------------------- #
 _QUOTA_ARGS = ("rate_limit", "req_limit", "conn_limit", "max_body",
-               "php_memory_limit", "php_max_execution")
+               "php_memory_limit", "php_max_execution", "cpu_quota", "memory_max")
 
 
 def _site_key_of(entry) -> str:
@@ -2006,9 +2007,13 @@ def cmd_site_quota_set(a, r: Result) -> Result:
         return r.fail(err)
     directives = site_quotas.active_directives(merged, site_key)
     zones = site_quotas.zone_directives(merged, site_key)
+    hard_mode = quota_hard.backend(cfg) == "hard"
+    hard_result = None
     if a.dry_run:
         r.data = {"dry_run": True, "site": e.file, "site_key": site_key,
-                  "quota": merged, "directives": directives, "zones": zones}
+                  "quota": merged, "directives": directives, "zones": zones,
+                  "hard_backend": quota_hard.backend(cfg),
+                  "hard_unit": quota_hard.unit_for(cfg, site_key)}
         r.say(f"[dry-run] 将给 {e.file} 设置配额：{merged}")
         return r
     res = site_service.apply_quota(
@@ -2017,9 +2022,17 @@ def cmd_site_quota_set(a, r: Result) -> Result:
         return r.fail(res.get("message") or "配额写入失败",
                       site=e.file, site_key=site_key, detail=res)
     site_quotas.set_quota(cfg, site_key, merged)
+    # 硬限制在软限制落盘后独立应用：失败只报告，不回滚已经写好的 nginx 配置
+    if hard_mode:
+        hard_ok, hard_result = quota_hard.apply(cfg, site_key, merged)
+        if not hard_ok:
+            r.note(t("cgroup 硬限制未生效：{err}",
+                     err=hard_result.get("error", "")))
     r.data = {"site": e.file, "site_key": site_key, "quota": merged,
               "directives": directives, "zones": zones,
-              "reloaded": bool(res.get("reload")), "backup": res.get("backup", "")}
+              "reloaded": bool(res.get("reload")), "backup": res.get("backup", ""),
+              "hard_backend": quota_hard.backend(cfg),
+              "hard_result": hard_result}
     r.say(t("已设置站点配额：{site} · {quota}", site=e.file, quota=merged))
     return r
 
@@ -2034,7 +2047,10 @@ def cmd_site_quota_get(a, r: Result) -> Result:
     quota = site_quotas.get_quota(cfg, site_key)
     r.data = {"site": e.file, "site_key": site_key, "quota": quota,
               "directives": site_quotas.active_directives(quota, site_key),
-              "zones": site_quotas.zone_directives(quota, site_key)}
+              "zones": site_quotas.zone_directives(quota, site_key),
+              "hard_backend": quota_hard.backend(cfg),
+              "hard_status": quota_hard.status(cfg, site_key)
+              if quota_hard.backend(cfg) == "hard" else None}
     r.say(f"{e.file} · {site_key}：{quota}")
     return r
 
@@ -2056,11 +2072,40 @@ def cmd_site_quota_clear(a, r: Result) -> Result:
         return r.fail(res.get("message") or "清除配额失败",
                       site=e.file, site_key=site_key, detail=res)
     removed = site_quotas.clear_quota(cfg, site_key)
+    hard_result = None
+    if quota_hard.backend(cfg) == "hard":
+        hard_ok, hard_result = quota_hard.clear(cfg, site_key)
+        if not hard_ok:
+            r.note(t("cgroup 硬限制清除失败：{err}",
+                     err=hard_result.get("error", "")))
     r.data = {"site": e.file, "site_key": site_key, "removed": removed,
-              "backup": res.get("backup", "")}
+              "backup": res.get("backup", ""), "hard_result": hard_result}
     r.say(t("已清除站点配额：{site}", site=e.file))
     if not removed:
         r.note(t("配额记录本来就不存在（site_quotas 中无此项）"))
+    return r
+
+
+def cmd_site_quota_hard_status(a, r: Result) -> Result:
+    cfg = Config()
+    data = quota_hard.report(cfg)
+    if a.target:
+        state = quota_hard.status(cfg, a.target)
+        data["target"] = a.target
+        data["status"] = state
+    r.data = data
+    lines = [t("硬限制后端：{b} · 可用：{a}",
+               b=data["backend"], a="yes" if data["available"] else "no")]
+    if data["reason"]:
+        lines.append(t("  原因：{err}", err=data["reason"]))
+    lines.append(t("  helper：{path}", path=data["helper"]))
+    for key, unit in data["units"].items():
+        lines.append(t("  {key} → {unit}", key=key, unit=unit))
+    if "status" in data:
+        lines.append(t("  当前属性：CPU={c} · 内存={m}",
+                       c=data["status"].get("cpu_quota") or "—",
+                       m=data["status"].get("memory_max") or "—"))
+    r.say("\n".join(lines))
     return r
 
 
@@ -4258,6 +4303,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="PHP 内存上限，如 128M / 1G")
     p.add_argument("--php-max-execution", dest="php_max_execution",
                    help="PHP 执行超时秒数，如 30")
+    p.add_argument("--cpu-quota", dest="cpu_quota",
+                   help="cgroup CPU 上限百分比，如 50%% / 150%%（需 quota_backend=hard）")
+    p.add_argument("--memory-max", dest="memory_max",
+                   help="cgroup 内存上限，如 512M / 2G（需 quota_backend=hard）")
     p.add_argument("--dry-run", action="store_true", help="只报告将改什么")
     p.add_argument("--no-reload", action="store_true", help="写入后不重载 nginx")
     p = _leaf(gs, "quota-get", cmd_site_quota_get, "site.quota-get",
@@ -4270,6 +4319,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-reload", action="store_true", help="写入后不重载 nginx")
     _leaf(gs, "quota-list", cmd_site_quota_list, "site.quota-list",
           "列出全部已设置的站点配额")
+    p = _leaf(gs, "quota-hard-status", cmd_site_quota_hard_status,
+              "site.quota-hard-status", "查看 cgroup 硬限制后端 / helper / unit 状态（只读）")
+    p.add_argument("target", nargs="?", default="",
+                   help="可选站点标识：附带查看该站点 unit 的当前属性")
 
     # diag（一键体检 / 502 诊断，只读）
     g = sub.add_parser("diag", help="一键体检 / 502 诊断（只读）", parents=[COMMON])
@@ -4624,6 +4677,10 @@ def _site_create_args(p: argparse.ArgumentParser) -> None:
                    help="PHP 内存上限，如 128M / 1G")
     p.add_argument("--php-max-execution", dest="php_max_execution",
                    help="PHP 执行超时秒数，如 30")
+    p.add_argument("--cpu-quota", dest="cpu_quota",
+                   help="cgroup CPU 上限百分比，如 50%%（需 quota_backend=hard）")
+    p.add_argument("--memory-max", dest="memory_max",
+                   help="cgroup 内存上限，如 512M（需 quota_backend=hard）")
     p.add_argument("--dry-run", action="store_true", help="只输出将要写入的配置，不落盘")
 
 

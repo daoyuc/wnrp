@@ -102,6 +102,49 @@ class QuotaCliTest(unittest.TestCase):
         self.assertEqual(listed.data["count"], 1)
         self.assertEqual(listed.data["quotas"][0]["site_key"], "app.test")
 
+    def test_hard_fields_persist_and_are_offered_when_hard_mode(self):
+        with mock.patch.object(cli.quota_hard, "backend", return_value="hard"), \
+                mock.patch.object(cli.quota_hard, "apply",
+                                  return_value=(True, {"ok": True, "unit": "app.service"})) as apply:
+            res = self.run_cli(["site", "quota-set", "app.test",
+                                "--cpu-quota", "50%", "--memory-max", "512M"])
+        self.assertTrue(res.ok)
+        saved = self.cfg.get_setting("site_quotas")["app.test"]
+        self.assertEqual(saved["cpu_quota"], "50%")
+        self.assertEqual(saved["memory_max"], "512M")
+        apply.assert_called_once()
+        self.assertEqual(apply.call_args.args[2]["cpu_quota"], "50%")
+        self.assertIn("hard_result", res.data)
+
+    def test_hard_failure_is_reported_without_rolling_back_soft(self):
+        with mock.patch.object(cli.quota_hard, "backend", return_value="hard"), \
+                mock.patch.object(cli.quota_hard, "apply",
+                                  return_value=(False, {"ok": False, "error": "Access denied"})):
+            res = self.run_cli(["site", "quota-set", "app.test", "--cpu-quota", "50%"])
+        self.assertTrue(res.ok)
+        self.assertEqual(self.cfg.get_setting("site_quotas")["app.test"]["cpu_quota"],
+                         "50%")
+        self.assertFalse(res.data["hard_result"]["ok"])
+        self.assertTrue(any("Access denied" in n for n in res.notes))
+
+    def test_soft_mode_does_not_call_hard_backend(self):
+        with mock.patch.object(cli.quota_hard, "apply") as apply:
+            res = self.run_cli(["site", "quota-set", "app.test",
+                                "--rate-limit", "1m", "--cpu-quota", "50%"])
+        self.assertTrue(res.ok)
+        apply.assert_not_called()
+        self.assertEqual(self.cfg.get_setting("site_quotas")["app.test"]["cpu_quota"],
+                         "50%")
+
+    def test_hard_status_command(self):
+        with mock.patch.object(cli.quota_hard, "report",
+                               return_value={"backend": "hard", "available": False,
+                                             "reason": "no cgroup v2", "helper": "/x",
+                                             "units": {"app.test": "app.service"}}):
+            res = self.run_cli(["site", "quota-hard-status"])
+        self.assertTrue(res.ok)
+        self.assertIn("no cgroup v2", "\n".join(res.lines))
+
     def test_create_passes_quota_into_plan(self):
         """site create/render 的 --rate-limit 等参数应进入 SitePlan。"""
         with mock.patch.object(cli.site_service, "create_site") as create:

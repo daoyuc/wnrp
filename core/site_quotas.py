@@ -23,6 +23,10 @@ FIELDS = {
     "max_body": ("", r"^\d+[kmgt]?$", "上传大小，如 20m（留空表示用模板默认）"),
     "php_memory_limit": ("", r"^\d+[KMGT]M?$", "PHP 内存上限，如 128M / 1G"),
     "php_max_execution": (0, r"^\d{1,5}$", "PHP 执行超时秒数，1–65535"),
+    # cgroup v2 硬限制字段（ADR 31）：只在 settings.quota_backend=hard 时应用。
+    # CPUQuota 支持 >100% 表示可用多个核（systemd 口径），Mem 用 K/M/G/T 后缀。
+    "cpu_quota": ("", r"^\d{1,4}(?:\.\d+)?%$", "CPU 上限百分比，如 50% / 150%（1–1000）"),
+    "memory_max": ("", r"^\d{1,6}[KMGT]$", "进程组内存上限，如 512M / 2G"),
 }
 
 
@@ -47,6 +51,8 @@ def validate_quotas(raw: dict | None) -> tuple[dict, str]:
             continue
         if pattern and not re.fullmatch(pattern, text, re.I):
             return {}, f"{name} 格式不合法：{text}（{hint}）"
+        if name == "cpu_quota" and float(text.rstrip("%")) > 1000:
+            return {}, f"{name} 超出范围：{text}（{hint}）"
         if isinstance(default, int):
             num = int(text)
             if num < 0 or num > 100000:

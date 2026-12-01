@@ -126,6 +126,31 @@ services systemd-status [--refresh]  → 只读报告：后端（auto/native/sys
 用 `systemctl show <unit> -p LoadState --value` 确认存在；结果缓存在模块内，`--refresh` 或
 配置变更后清缓存。**不打包 unit 文件、不 sudo**；状态不缓存，PID 取 `MainPID`。
 
+## 3d. cgroup 硬限制（可选，ADR 31）
+
+```
+前置（运维手工，phpvm 不自动化）：
+  ① 为站点建专属 unit（FPM pool service 或 scope）
+  ② install -m 0755 tools/phpvm_quota_helper.py /usr/local/bin/phpvm-quota-helper
+  ③ sudoers 用 Cmnd_Alias 只放行 helper 的 set|clear|show *（NOPASSWD）
+  ④ config set settings.quota_backend hard
+     config set settings.quota_units '{"app.test":"app-php82.service"}'
+
+site quota-set app.test --cpu-quota 50% --memory-max 512M
+  → 先走 3b 的 nginx 软限制（备份 → nginx -t → 回滚 / reload）
+  → 成功后 core/quota_hard.apply()：
+      unit 必须显式配置（没有就明确拒绝，不猜、不自动建）
+      sudo -n <helper> set <unit> --cpu 50% --mem 512M
+      helper 白名单校验 unit / 数值，只调 systemctl set-property
+  → 硬限制失败只在 r.note 报告，不回滚已写好的 nginx 配置
+
+site quota-hard-status [站点]：只读看后端 / cgroup v2 / helper / unit 映射 / 当前属性
+site quota-clear：清 vhost 指令 + 调 helper clear（reset-property）
+```
+
+**边界**：phpvm 主体永远不以 root 跑；sudoers 只放行一条固定命令路径；
+helper 不接受路径参数、不执行任意命令。磁盘 quota 与 tc 带宽**不做**。
+
 ## 4. 改端口 → 一键同步 vhost（`core/vhost_manager.py`）
 
 ```

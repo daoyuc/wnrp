@@ -86,6 +86,11 @@ DEFAULT_SETTINGS = {
     "service_backend": "auto",
     # 按发行版覆盖 systemd 单元名：{"mysql": "mariadb.service", "php82": "php8.2-fpm.service"}
     "service_units": {},
+    # cgroup v2 硬限制（ADR 31）：默认 soft（只做 nginx 软限制）。切 hard 前需
+    # 运维装好 tools/phpvm_quota_helper.py 并在 sudoers 放行；unit 必须显式配置。
+    "quota_backend": "soft",
+    "quota_helper": "",          # 空 = /usr/local/bin/phpvm-quota-helper
+    "quota_units": {},           # {站点标识: 站点专属 systemd unit 名}
     # 插件设置（唯一落点）：{插件 key: {设置名: 值}}，见 core/plugins/settings.py
     "plugin_settings": {},
 }

@@ -23,6 +23,18 @@
    "core/health_monitor.py"
   ]
  },
+ "  helper：{path}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
+ "  {key} → {unit}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "  {kind}: {unit} · {state}": {
   "count": 1,
   "files": [
@@ -30,6 +42,18 @@
   ]
  },
  "  …另有 {n} 个未显示": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
+ "  原因：{err}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
+ "  当前属性：CPU={c} · 内存={m}": {
   "count": 1,
   "files": [
    "cli.py"
@@ -1228,6 +1252,18 @@
    "core/crash_watchdog.py"
   ]
  },
+ "cgroup 硬限制未生效：{err}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
+ "cgroup 硬限制清除失败：{err}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "cmd 生效": {
   "count": 1,
   "files": [
@@ -1250,6 +1286,12 @@
   "count": 3,
   "files": [
    "core/diag.py"
+  ]
+ },
+ "helper 调用失败（sudo 需要 root 或 sudoers 授权）": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
   ]
  },
  "hosts 中无本次写入的条目，无需移除。": {
@@ -2251,6 +2293,12 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "仅 Linux 支持 cgroup 硬限制": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
   ]
  },
  "仅异常": {
@@ -7706,6 +7754,12 @@
    "ui/main_window.py"
   ]
  },
+ "未为站点 {site} 配置 systemd unit（settings.quota_units）；硬限制需要站点专属 unit，phpvm 不会自动创建": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
+  ]
+ },
  "未使用独立配置文件（将读取 PHP 编译默认配置）": {
   "count": 1,
   "files": [
@@ -8121,6 +8175,12 @@
    "ui/mysql_panel.py"
   ]
  },
+ "未找到配额 helper：{path}（见 tools/phpvm_quota_helper.py）": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
+  ]
+ },
  "未找到错误日志（数据目录：{dir}）": {
   "count": 1,
   "files": [
@@ -8253,6 +8313,12 @@
    "ui/xdebug_dialog.py"
   ]
  },
+ "未检测到 cgroup v2（/sys/fs/cgroup/cgroup.controllers 不存在）": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
+  ]
+ },
  "未检测到版本": {
   "count": 1,
   "files": [
@@ -8310,6 +8376,12 @@
   "count": 1,
   "files": [
    "ui/tuning_dialog.py"
+  ]
+ },
+ "未设置 CPU / 内存硬限制字段，跳过": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
   ]
  },
  "未设置时区会触发 PHP 警告，且 date() 结果可能与预期不符": {
@@ -9489,6 +9561,12 @@
    "core/php_installer.py"
   ]
  },
+ "硬限制后端：{b} · 可用：{a}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "确定": {
   "count": 5,
   "files": [
@@ -9738,6 +9816,18 @@
   "count": 2,
   "files": [
    "core/diag.py"
+  ]
+ },
+ "站点未配置 systemd unit": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
+  ]
+ },
+ "站点未配置 unit，无需清除": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
   ]
  },
  "站点目录已被主配置 include，无需修复": {
@@ -11600,6 +11690,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "配额 helper 不可执行：{path}": {
+  "count": 1,
+  "files": [
+   "core/quota_hard.py"
   ]
  },
  "配额记录本来就不存在（site_quotas 中无此项）": {
