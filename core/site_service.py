@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import cert_manager, file_backup, hosts_manager
-from . import site_templates
+from . import nginx_conf, site_quotas, site_templates
 from .config import Config
 from .i18n import t
 from .vhost_manager import VhostManager, safe_conf_base
@@ -53,6 +53,10 @@ class SitePlan:
     reload: bool = True
     #: True：生效主配置缺失时 include 步骤记为 skip 而非失败（GUI 向导行为）
     allow_missing_main_conf: bool = False
+    #: 站点资源配额（软限制），None 表示无配额；随 vhost 一起落盘
+    quotas: dict | None = None
+    #: 配额归属键（通常是不带 .conf 的 vhost 文件名），缺省由 conf_name 推导
+    site_key: str = ""
 
 
 @dataclass
@@ -121,9 +125,11 @@ def render_config_for(plan: SitePlan,
         if cert_step.get("created") and rb is not None:
             rb.certs.append(real[0])
         ssl_cert, ssl_key = cert_step.get("cert", ""), cert_step.get("key", "")
+    site_key = plan.site_key or (plan.conf_name[:-5] if plan.conf_name else "")
     content = site_templates.render_config(
         plan.template_key, server_name=" ".join(plan.domains), docroot=plan.docroot,
-        port=plan.port, ssl_cert=ssl_cert, ssl_key=ssl_key)
+        port=plan.port, ssl_cert=ssl_cert, ssl_key=ssl_key,
+        quota=plan.quotas, site_key=site_key)
     return content, cert_step
 
 
@@ -437,6 +443,78 @@ def rollback_site(rb: SiteRollback, config: Config | None = None) -> list[dict]:
                         "message": t("hosts 映射移除异常：{err}", err=e)})
         rb.hosts = []
     return out
+
+
+def apply_quota(path: str, quota: dict, site_key: str, *,
+                config: Config | None = None, reload: bool = True) -> dict:
+    """就地给既有站点设置 / 更新配额：改 vhost + http zone → nginx -t → reload。
+
+    只改 phpvm 自己注入的行（配额块 / PHP_VALUE / zone 定义），用户手写的
+    location 规则原样保留。任一步失败都把改前备份还原，避免留下半套配置。
+    """
+    path = os.path.abspath(path or "")
+    if not path or not os.path.isfile(path):
+        return {"ok": False, "message": t("配置文件不存在：{path}", path=path or "—")}
+    vm = VhostManager(config)
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            content = f.read()
+    except OSError as e:
+        return {"ok": False, "message": t("读取配置失败：{err}", err=e)}
+    new_vhost = site_templates.inject_quota(content, quota, site_key)
+    php_value = site_quotas.php_value_directive(quota)
+    if php_value:
+        new_vhost = re.sub(r"(?m)^([ \t]*)fastcgi_pass\b",
+                           php_value + r"\1fastcgi_pass", new_vhost, count=1)
+
+    zones = site_quotas.zone_directives(quota, site_key)
+    main_content = ""
+    if zones and os.path.isfile(vm.main_conf):
+        try:
+            with open(vm.main_conf, "r", encoding="utf-8", errors="replace") as f:
+                main_content = f.read()
+        except OSError as e:
+            return {"ok": False, "message": t("读取 nginx 主配置失败：{err}", err=e)}
+    new_main = main_content
+    for name, value in zones:
+        new_main, _action = nginx_conf.ensure_directive_line(
+            new_main, name, value, nginx_conf.HTTP)
+
+    vhost_backup = main_backup = ""
+    try:
+        vhost_backup = file_backup.backup(path)
+        if main_content and new_main != main_content:
+            main_backup = file_backup.backup(vm.main_conf)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(new_vhost)
+        if main_backup:
+            with open(vm.main_conf, "w", encoding="utf-8", newline="") as f:
+                f.write(new_main)
+    except OSError as e:
+        if vhost_backup:
+            file_backup.restore(vhost_backup, path)
+        if main_backup:
+            file_backup.restore(main_backup, vm.main_conf)
+        return {"ok": False, "message": t("写入配额配置失败：{err}", err=e)}
+
+    output = ""
+    if os.path.exists(vm.nginx.exe):
+        output = vm.nginx.test_config()
+        if not test_output_ok(output):
+            file_backup.restore(vhost_backup, path)
+            if main_backup:
+                file_backup.restore(main_backup, vm.main_conf)
+            return {"ok": False, "rolled_back": True, "output": output,
+                    "message": t("nginx -t 校验失败，已回滚配额改动。\n{out}",
+                                 out=output)}
+    res = {"ok": True, "path": path, "backup": vhost_backup,
+           "main_backup": main_backup, "output": output,
+           "message": t("已更新站点配额：{path}", path=path)}
+    if reload and output and test_output_ok(output):
+        running, _ = vm.nginx.get_status()
+        if running:
+            res["reload"] = vm.nginx.reload()
+    return res
 
 
 def remove_site(path: str, *, reload: bool = True,

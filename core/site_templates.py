@@ -15,6 +15,8 @@ fastcgi 参数直接内联（不依赖 include fastcgi_params），保证任意 
 import re
 import time
 
+from . import site_quotas
+
 # 模板中的 listen 80（HTTPS 变体会把它替换为 listen 443 ssl）
 _RE_LISTEN80 = re.compile(r"^\s*listen\s+80\s*;.*$", re.M)
 
@@ -41,7 +43,7 @@ _PHP_LOCATION = r"""    location ~ \.php$ {
         fastcgi_param  REDIRECT_STATUS    200;
         fastcgi_param  SCRIPT_FILENAME    $document_root$fastcgi_script_name;
         fastcgi_index index.php;
-        fastcgi_pass 127.0.0.1:{{port}};
+{{php_value}}        fastcgi_pass 127.0.0.1:{{port}};
     }
 """
 
@@ -294,8 +296,56 @@ def apply_https(body: str, ssl_cert: str, ssl_key: str) -> str:
     return out
 
 
+_QUOTA_MARK = "phpvm 资源配额"
+_QUOTA_END = "phpvm 配额结束"
+
+
+def strip_quota(text: str) -> str:
+    """移除此前注入的配额块与 PHP_VALUE 行（保留用户其它手工配置）。
+
+    配额块有明确的起止标记，避免把后面同样四空格缩进的 ``listen`` / ``root``
+    误当成配额指令删掉。
+    """
+    out: list[str] = []
+    skipping = False
+    for line in text.splitlines():
+        if _QUOTA_MARK in line:
+            skipping = True
+            continue
+        if skipping:
+            if _QUOTA_END in line:
+                skipping = False
+            continue
+        if re.match(r"^\s*fastcgi_param\s+PHP_VALUE\b", line):
+            continue
+        out.append(line)
+    result = "\n".join(out) + ("\n" if text.endswith("\n") else "")
+    return re.sub(r"\n{3,}", "\n\n", result)
+
+
+def inject_quota(text: str, quota: dict, site_key: str) -> str:
+    """就地注入 / 替换配额指令：先清旧块，再把新指令插到 server 块首。
+
+    与 :func:`render_config` 共用，保证「建站时带配额」与「事后改配额」生成
+    完全一致的指令块；就地改而非重渲染，避免覆盖用户手写的 location 规则。
+    """
+    body = strip_quota(text)
+    directives = site_quotas.active_directives(quota or {}, site_key)
+    if not directives:
+        return body
+    block = "    # " + _QUOTA_MARK + "（软限制；见 site quota 命令）\n" + "".join(
+        f"    {name} {value};\n" for name, value in directives) \
+        + "    # " + _QUOTA_END + "\n"
+    match = re.search(r"(?m)^[ \t]*server[ \t]*\{[ \t]*$", body)
+    if not match:
+        return body
+    return body[:match.end()] + "\n" + block.rstrip("\n") \
+        + body[match.end():]
+
+
 def render_config(key: str, *, server_name: str, docroot: str,
-                  port: int | None, ssl_cert: str = "", ssl_key: str = "") -> str:
+                  port: int | None, ssl_cert: str = "", ssl_key: str = "",
+                  quota: dict | None = None, site_key: str = "") -> str:
     """渲染完整 vhost 配置文件文本。
 
     server_name：已格式化的域名串（空格分隔，可含通配符）
@@ -303,6 +353,8 @@ def render_config(key: str, *, server_name: str, docroot: str,
                  （nginx 会把 ``\\w``/``\\a`` 当转义，写进配置就成坏路径）
     port       ：FastCGI 端口（PHP 模板必填；非 PHP 模板可传 None）
     ssl_cert / ssl_key：非空时生成 HTTPS 变体（listen 443 ssl + 证书指令）
+    quota / site_key：非空时把软限制指令（limit_rate / limit_req / limit_conn /
+                 client_max_body_size / PHP_VALUE）注入 server 块与 php location
     """
     meta = TEMPLATE_MAP[key]
     body = meta["body"]
@@ -312,6 +364,11 @@ def render_config(key: str, *, server_name: str, docroot: str,
     if ssl_cert and ssl_key:
         # 模板默认 listen 80 → 换成 443 ssl（保留模板其余结构）
         body = apply_https(body, ssl_cert, ssl_key)
+
+    # 资源配额（软限制）——注入到 server 块首，php 层限制走 PHP_VALUE 占位
+    body = inject_quota(body, quota or {}, site_key)
+    php_value = site_quotas.php_value_directive(quota or {})
+    body = body.replace("{{php_value}}", php_value)
 
     replacements = {
         "server_name": server_name.strip(),
@@ -326,7 +383,8 @@ def render_config(key: str, *, server_name: str, docroot: str,
     # 若 PHP 模板缺端口却仍残留占位（异常），给出显式注释便于发现
     if "{{port}}" in body:
         body = body.replace("{{port}}", "0  # 未选择 PHP 版本")
-
+    if "{{php_value}}" in body:
+        body = body.replace("{{php_value}}", "")
     stamp = time.strftime("%Y-%m-%d %H:%M")
     meta_name = meta["name"]
     return (

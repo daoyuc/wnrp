@@ -56,6 +56,7 @@ from core import (  # noqa: E402
     plugins,
     project_config,
     resource_monitor,
+    site_quotas,
     site_service,
     site_templates,
     updater,
@@ -1725,20 +1726,26 @@ def _plan_site(a, r: Result):
     return doms, tpl, docroot, port, php_name, conf
 
 
-def _to_site_plan(a, doms, tpl, docroot, port, conf) -> site_service.SitePlan:
-    """CLI 参数 → core 建站计划。
+def _to_site_plan(a, doms, tpl, docroot, port, conf, r: Result | None = None):
+    """CLI 参数 → core 建站计划；配额参数非法时经 ``r.fail`` 返回 None。
 
     策略保持 CLI 的严格口径：生效主配置缺失时 include 记为失败
     （``allow_missing_main_conf=False``），以便尽早暴露环境问题。
     注意 ``site render`` 只有 ``site create`` 的部分参数（无 --hosts / --no-reload），
     因此这两个开关用 getattr 取默认值。
     """
+    quota, err = site_quotas.validate_quotas(_quota_patch(a))
+    if err:
+        if r is not None:
+            r.fail(err)
+        return None
     return site_service.SitePlan(
         domains=doms, template_key=tpl["key"], docroot=docroot, port=port,
         conf_name=conf, https=bool(getattr(a, "https", False)),
         hosts=bool(getattr(a, "hosts", False)),
         reload=not getattr(a, "no_reload", False),
-        allow_missing_main_conf=False)
+        allow_missing_main_conf=False,
+        quotas=quota, site_key=conf[:-5] if conf.endswith(".conf") else conf)
 
 
 def cmd_site_render(a, r: Result) -> Result:
@@ -1747,8 +1754,10 @@ def cmd_site_render(a, r: Result) -> Result:
     if plan is None:
         return r
     doms, tpl, docroot, port, php_name, conf = plan
-    content, cert_res = site_service.render_config_for(
-        _to_site_plan(a, doms, tpl, docroot, port, conf))
+    site_plan = _to_site_plan(a, doms, tpl, docroot, port, conf, r)
+    if site_plan is None:
+        return r
+    content, cert_res = site_service.render_config_for(site_plan)
     if content is None:
         return r.fail((cert_res or {}).get("message", "配置渲染失败"),
                       cert=cert_res or {})
@@ -1764,8 +1773,11 @@ def cmd_site_create(a, r: Result) -> Result:
     if plan is None:
         return r
     doms, tpl, docroot, port, php_name, conf = plan
-    vm = VhostManager(Config())
-    site_plan = _to_site_plan(a, doms, tpl, docroot, port, conf)
+    cfg = Config()
+    vm = VhostManager(cfg)
+    site_plan = _to_site_plan(a, doms, tpl, docroot, port, conf, r)
+    if site_plan is None:
+        return r
 
     if a.dry_run:
         content, cert_res = site_service.render_config_for(site_plan)
@@ -1800,9 +1812,13 @@ def cmd_site_create(a, r: Result) -> Result:
     fatal = [s for tag, s in steps
              if tag in site_service.HARD_STEPS and not s.get("ok") and not s.get("skip")]
     r.ok = not res.fatal
+    # 建站成功才把配额记入 config（失败回滚时不留孤儿记录）
+    if r.ok and site_plan.site_key and any(_quota_patch(a).values()):
+        site_quotas.set_quota(cfg, site_plan.site_key, site_plan.quotas)
     r.data = {
         "template": tpl["key"], "domains": doms, "docroot": docroot,
         "port": port, "php": php_name, "conf": conf,
+        "quota": site_plan.quotas,
         "path": res.path, "https": bool(a.https),
         "rolled_back": rolled_back,
         "steps": [{"step": tag, **s} for tag, s in steps],
@@ -1949,6 +1965,114 @@ def cmd_site_unsecure(a, r: Result) -> Result:
     r.say(res.get("message", ""))
     if res.get("output"):
         r.say(res["output"])
+    return r
+
+
+# --------------------------------------------------------------------------- #
+# site quota：站点资源软限制（第一阶段，nginx 指令实现，ADR 25）
+# --------------------------------------------------------------------------- #
+_QUOTA_ARGS = ("rate_limit", "req_limit", "conn_limit", "max_body",
+               "php_memory_limit", "php_max_execution")
+
+
+def _site_key_of(entry) -> str:
+    """用 vhost 文件名（去 .conf / .disabled）作为配额归属键。"""
+    base = os.path.basename(getattr(entry, "file", "") or "")
+    for suffix in (".conf.disabled", ".disabled", ".conf"):
+        if base.endswith(suffix):
+            return base[:-len(suffix)]
+    return base
+
+
+def _quota_patch(a) -> dict:
+    return {key: getattr(a, key) for key in _QUOTA_ARGS
+            if getattr(a, key, None) not in (None, "")}
+
+
+def cmd_site_quota_set(a, r: Result) -> Result:
+    cfg = Config()
+    vm = VhostManager(cfg)
+    e = _pick_site(vm, a.target, r)
+    if e is None:
+        return r
+    patch = _quota_patch(a)
+    if not patch:
+        return r.fail("请至少给出一个配额参数（如 --rate-limit 1m --req-limit 10r/s）")
+    site_key = _site_key_of(e)
+    merged, err = site_quotas.validate_quotas(
+        {**site_quotas.get_quota(cfg, site_key), **patch})
+    if err:
+        return r.fail(err)
+    directives = site_quotas.active_directives(merged, site_key)
+    zones = site_quotas.zone_directives(merged, site_key)
+    if a.dry_run:
+        r.data = {"dry_run": True, "site": e.file, "site_key": site_key,
+                  "quota": merged, "directives": directives, "zones": zones}
+        r.say(f"[dry-run] 将给 {e.file} 设置配额：{merged}")
+        return r
+    res = site_service.apply_quota(
+        e.file, merged, site_key, config=cfg, reload=not a.no_reload)
+    if not res.get("ok"):
+        return r.fail(res.get("message") or "配额写入失败",
+                      site=e.file, site_key=site_key, detail=res)
+    site_quotas.set_quota(cfg, site_key, merged)
+    r.data = {"site": e.file, "site_key": site_key, "quota": merged,
+              "directives": directives, "zones": zones,
+              "reloaded": bool(res.get("reload")), "backup": res.get("backup", "")}
+    r.say(t("已设置站点配额：{site} · {quota}", site=e.file, quota=merged))
+    return r
+
+
+def cmd_site_quota_get(a, r: Result) -> Result:
+    cfg = Config()
+    vm = VhostManager(cfg)
+    e = _pick_site(vm, a.target, r)
+    if e is None:
+        return r
+    site_key = _site_key_of(e)
+    quota = site_quotas.get_quota(cfg, site_key)
+    r.data = {"site": e.file, "site_key": site_key, "quota": quota,
+              "directives": site_quotas.active_directives(quota, site_key),
+              "zones": site_quotas.zone_directives(quota, site_key)}
+    r.say(f"{e.file} · {site_key}：{quota}")
+    return r
+
+
+def cmd_site_quota_clear(a, r: Result) -> Result:
+    cfg = Config()
+    vm = VhostManager(cfg)
+    e = _pick_site(vm, a.target, r)
+    if e is None:
+        return r
+    site_key = _site_key_of(e)
+    if a.dry_run:
+        r.data = {"dry_run": True, "site": e.file, "site_key": site_key}
+        r.say(f"[dry-run] 将清除 {e.file} 的配额指令")
+        return r
+    res = site_service.apply_quota(
+        e.file, {}, site_key, config=cfg, reload=not a.no_reload)
+    if not res.get("ok"):
+        return r.fail(res.get("message") or "清除配额失败",
+                      site=e.file, site_key=site_key, detail=res)
+    removed = site_quotas.clear_quota(cfg, site_key)
+    r.data = {"site": e.file, "site_key": site_key, "removed": removed,
+              "backup": res.get("backup", "")}
+    r.say(t("已清除站点配额：{site}", site=e.file))
+    if not removed:
+        r.note(t("配额记录本来就不存在（site_quotas 中无此项）"))
+    return r
+
+
+def cmd_site_quota_list(a, r: Result) -> Result:
+    quotas = site_quotas.load_quotas(Config())
+    items = [{"site_key": key, "quota": quota}
+             for key, quota in sorted(quotas.items())]
+    r.data = {"count": len(items), "quotas": items}
+    if not items:
+        r.say(t("尚未设置任何站点配额"))
+        return r
+    for item in items:
+        r.say(f"{item['site_key']}：{item['quota']}")
     return r
 
 
@@ -4106,6 +4230,30 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reload", action="store_true", help="同步成功后平滑重载 nginx")
     p.add_argument("--dry-run", action="store_true", help="只列出将被修改的文件")
 
+    p = _leaf(gs, "quota-set", cmd_site_quota_set, "site.quota-set",
+              "设置站点资源软限制（带宽/请求/并发/上传/PHP 参数）")
+    p.add_argument("target", help="域名 / 配置文件名 / 配置文件路径")
+    p.add_argument("--rate-limit", dest="rate_limit", help="带宽上限，如 1m / 500k")
+    p.add_argument("--req-limit", dest="req_limit", help="请求速率，如 10r/s")
+    p.add_argument("--conn-limit", dest="conn_limit", help="并发连接数，如 50")
+    p.add_argument("--max-body", dest="max_body", help="上传大小上限，如 20m")
+    p.add_argument("--php-memory-limit", dest="php_memory_limit",
+                   help="PHP 内存上限，如 128M / 1G")
+    p.add_argument("--php-max-execution", dest="php_max_execution",
+                   help="PHP 执行超时秒数，如 30")
+    p.add_argument("--dry-run", action="store_true", help="只报告将改什么")
+    p.add_argument("--no-reload", action="store_true", help="写入后不重载 nginx")
+    p = _leaf(gs, "quota-get", cmd_site_quota_get, "site.quota-get",
+              "查看站点的资源配额与将生效的 nginx 指令")
+    p.add_argument("target", help="域名 / 配置文件名 / 配置文件路径")
+    p = _leaf(gs, "quota-clear", cmd_site_quota_clear, "site.quota-clear",
+              "清除站点配额（需显式指令，自动备份）")
+    p.add_argument("target", help="域名 / 配置文件名 / 配置文件路径")
+    p.add_argument("--dry-run", action="store_true", help="只报告将改什么")
+    p.add_argument("--no-reload", action="store_true", help="写入后不重载 nginx")
+    _leaf(gs, "quota-list", cmd_site_quota_list, "site.quota-list",
+          "列出全部已设置的站点配额")
+
     # diag（一键体检 / 502 诊断，只读）
     g = sub.add_parser("diag", help="一键体检 / 502 诊断（只读）", parents=[COMMON])
     gs = g.add_subparsers(dest="action", metavar="<action>")
@@ -4448,6 +4596,14 @@ def _site_create_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--no-php", action="store_true", help="不使用 PHP（静态 / 纯前端站点）")
     p.add_argument("--conf", help="配置文件名（默认 <安全域名>.conf）")
     p.add_argument("--https", action="store_true", help="生成 443 变体（需 openssl / mkcert）")
+    p.add_argument("--rate-limit", dest="rate_limit", help="带宽上限，如 1m / 500k")
+    p.add_argument("--req-limit", dest="req_limit", help="请求速率，如 10r/s")
+    p.add_argument("--conn-limit", dest="conn_limit", help="并发连接数，如 50")
+    p.add_argument("--max-body", dest="max_body", help="上传大小上限，如 20m")
+    p.add_argument("--php-memory-limit", dest="php_memory_limit",
+                   help="PHP 内存上限，如 128M / 1G")
+    p.add_argument("--php-max-execution", dest="php_max_execution",
+                   help="PHP 执行超时秒数，如 30")
     p.add_argument("--dry-run", action="store_true", help="只输出将要写入的配置，不落盘")
 
 

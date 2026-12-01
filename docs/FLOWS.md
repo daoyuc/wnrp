@@ -80,6 +80,33 @@ ServiceGroup.start_all(php_scope=…)
 
 **落点**：模板 `core/site_templates.py`；编排与回滚 `core/site_service.py`（CLI `site create` 与向导共用同一实现）。
 
+**带配额建站**：`site create --rate-limit 1m --req-limit 10r/s --conn-limit 50 --php-memory-limit 128M` 时，
+渲染阶段把指令注入 vhost（`site_templates.inject_quota`，带起止标记、可重复调用不累积）；
+**建站成功才**把配额记入 `settings.site_quotas`，失败回滚不留孤儿记录（ADR 29 ④）。
+
+## 3b. 设置站点资源配额（软限制，`core/site_quotas.py`）
+
+```
+site quota-set <站点> --rate-limit 1m --req-limit 10r/s --conn-limit 50 \
+                      --max-body 20m --php-memory-limit 128M --php-max-execution 30
+  → 校验字段（正则 + 范围，未知字段忽略，空/0 = 不限制）
+  → site_service.apply_quota()：
+      ① 读 vhost → site_templates.inject_quota() 就地替换配额块（起止标记之间），
+         用户手写的 location / root 原样保留；PHP 参数插入 fastcgi_pass 前
+      ② http 块用 nginx_conf.ensure_directive_line() 追加 limit_req_zone /
+         limit_conn_zone（同名多值共存，一站点一行；zone 名按站点标识 hash）
+      ③ 备份 vhost + nginx.conf → 写入 → nginx -t → 失败则两份都还原
+      ④ nginx 在跑则平滑 reload
+  → 成功才 site_quotas.set_quota() 落盘（写失败不记、失败回滚不记）
+
+site quota-get / quota-list：只读，回显配额与「将生效的 nginx 指令 / zone」
+site quota-clear：把配额块清空（zone 行有意保留，避免动整个 http 块），删配置记录
+```
+
+**边界**：这是 HTTP 请求侧的软限制（`limit_rate` / `limit_req` / `limit_conn` / `client_max_body_size`
++ `PHP_VALUE`），不约束站点自己的后台进程，也不是 CPU / 内存 / 磁盘硬配额；硬限制需另立
+ADR 并回答提权模型（ADR 29）。
+
 ## 4. 改端口 → 一键同步 vhost（`core/vhost_manager.py`）
 
 ```

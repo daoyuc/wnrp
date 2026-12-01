@@ -1360,6 +1360,12 @@
    "core/site_service.py"
   ]
  },
+ "nginx -t 校验失败，已回滚配额改动。\n{out}": {
+  "count": 1,
+  "files": [
+   "core/site_service.py"
+  ]
+ },
  "nginx -t 校验失败，已整体回滚。\n{out}": {
   "count": 1,
   "files": [
@@ -3006,6 +3012,12 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "写入配额配置失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/site_service.py"
   ]
  },
  "写入需系统授权；已指向 127.0.0.1 的自动跳过，指向其它 IP 的不覆盖。": {
@@ -4778,6 +4790,12 @@
    "ui/main_window.py"
   ]
  },
+ "尚未设置任何站点配额": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "就绪": {
   "count": 17,
   "files": [
@@ -5559,6 +5577,12 @@
    "ui/ssh_panel.py"
   ]
  },
+ "已更新站点配额：{path}": {
+  "count": 1,
+  "files": [
+   "core/site_service.py"
+  ]
+ },
  "已更新连接：{name}": {
   "count": 1,
   "files": [
@@ -5653,6 +5677,12 @@
    "ui/plugins/keymouse_panel.py"
   ]
  },
+ "已清除站点配额：{site}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "已用 mkcert 生成证书：{path}": {
   "count": 1,
   "files": [
@@ -5712,6 +5742,12 @@
   "count": 1,
   "files": [
    "ui/diag_dialog.py"
+  ]
+ },
+ "已设置站点配额：{site} · {quota}": {
+  "count": 1,
+  "files": [
+   "cli.py"
   ]
  },
  "已过期": {
@@ -10799,6 +10835,12 @@
    "core/hosts_manager.py"
   ]
  },
+ "读取 nginx 主配置失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/site_service.py"
+  ]
+ },
  "读取 {read} 行，解析 {parsed} 行（跳过 {skipped}）": {
   "count": 2,
   "files": [
@@ -10834,7 +10876,7 @@
   ]
  },
  "读取配置失败：{err}": {
-  "count": 5,
+  "count": 6,
   "files": [
    "cli.py",
    "ui/nginx_panel.py",
@@ -11411,7 +11453,7 @@
   ]
  },
  "配置文件不存在：{path}": {
-  "count": 4,
+  "count": 5,
   "files": [
    "core/mail_catcher.py",
    "core/site_service.py"
@@ -11510,6 +11552,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "配额记录本来就不存在（site_quotas 中无此项）": {
+  "count": 1,
+  "files": [
+   "cli.py"
   ]
  },
  "采用": {

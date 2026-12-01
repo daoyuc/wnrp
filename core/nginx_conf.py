@@ -151,6 +151,31 @@ def set_directive(text: str, name: str, value: str, context: str = MAIN) -> tupl
     return "\n".join(lines) + ("\n" if text.endswith("\n") else ""), "inserted"
 
 
+def ensure_directive_line(text: str, name: str, value: str,
+                          context: str = HTTP) -> tuple[str, str]:
+    """确保 ``context`` 块中存在 ``name value;`` 这一行（同名多值共存）。
+
+    与 :func:`set_directive` 的区别：后者命中同名指令就**替换**，只适合单值
+    指令（如 ``client_max_body_size``）；``limit_req_zone`` / ``limit_conn_zone``
+    需要为每个站点保留一行，因此这里只做「有则跳过、无则插入」。
+
+    返回 ``(新文本, 动作)``，动作：unchanged / inserted。
+    """
+    target = f"{name} {value};"
+    for line in text.splitlines():
+        if strip_comment(line).strip() == target:
+            return text, "unchanged"
+    lines = text.splitlines()
+    rng = _block_range(text, context)
+    if rng is None:
+        lines = _insert_block(lines, context, target)
+        return "\n".join(lines) + ("\n" if text.endswith("\n") else ""), "inserted"
+    open_idx, close_idx = rng
+    indent = _indent_inside(lines, open_idx, close_idx)
+    lines.insert(open_idx + 1, f"{indent}{target}")
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else ""), "inserted"
+
+
 def apply_changes(text: str, changes: list[tuple[str, str, str]]) -> tuple[str, list[dict]]:
     """批量写入 [(指令名, 值, 上下文)]，返回 (新文本, 每项结果)。
 

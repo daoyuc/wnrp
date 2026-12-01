@@ -58,7 +58,7 @@
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` |
-| `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
+| `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `quota-clear` · `quota-get` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
 | `sqlite` | SQLite 只读查询 | `columns` · `query` · `tables` |
 | `ssh` | SSH 主机与命令片段管理 | `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
 | `tune` | 开发环境配置推荐（PHP / Nginx） | `apply` · `suggest` |
@@ -796,6 +796,12 @@
 | `--no-php` |  |  | 不使用 PHP（静态 / 纯前端站点） |
 | `--conf` |  |  | 配置文件名（默认 <安全域名>.conf） |
 | `--https` |  |  | 生成 443 变体（需 openssl / mkcert） |
+| `--rate-limit` |  |  | 带宽上限，如 1m / 500k |
+| `--req-limit` |  |  | 请求速率，如 10r/s |
+| `--conn-limit` |  |  | 并发连接数，如 50 |
+| `--max-body` |  |  | 上传大小上限，如 20m |
+| `--php-memory-limit` |  |  | PHP 内存上限，如 128M / 1G |
+| `--php-max-execution` |  |  | PHP 执行超时秒数，如 30 |
 | `--dry-run` |  |  | 只输出将要写入的配置，不落盘 |
 | `--hosts` |  |  | 同时写入 hosts（可能需要系统授权弹窗） |
 | `--no-reload` |  |  | 创建成功后不重载 nginx |
@@ -825,6 +831,38 @@
 | `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
 | `--php` | 是 |  | 目标 PHP 版本名 |
 
+### `site quota-clear` — 清除站点配额（需显式指令，自动备份）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
+| `--dry-run` |  |  | 只报告将改什么 |
+| `--no-reload` |  |  | 写入后不重载 nginx |
+
+### `site quota-get` — 查看站点的资源配额与将生效的 nginx 指令
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
+
+### `site quota-list` — 列出全部已设置的站点配额
+
+（无参数）
+
+### `site quota-set` — 设置站点资源软限制（带宽/请求/并发/上传/PHP 参数）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
+| `--rate-limit` |  |  | 带宽上限，如 1m / 500k |
+| `--req-limit` |  |  | 请求速率，如 10r/s |
+| `--conn-limit` |  |  | 并发连接数，如 50 |
+| `--max-body` |  |  | 上传大小上限，如 20m |
+| `--php-memory-limit` |  |  | PHP 内存上限，如 128M / 1G |
+| `--php-max-execution` |  |  | PHP 执行超时秒数，如 30 |
+| `--dry-run` |  |  | 只报告将改什么 |
+| `--no-reload` |  |  | 写入后不重载 nginx |
+
 ### `site remove` — 删除站点配置（需 --yes，自动备份）
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -846,6 +884,12 @@
 | `--no-php` |  |  | 不使用 PHP（静态 / 纯前端站点） |
 | `--conf` |  |  | 配置文件名（默认 <安全域名>.conf） |
 | `--https` |  |  | 生成 443 变体（需 openssl / mkcert） |
+| `--rate-limit` |  |  | 带宽上限，如 1m / 500k |
+| `--req-limit` |  |  | 请求速率，如 10r/s |
+| `--conn-limit` |  |  | 并发连接数，如 50 |
+| `--max-body` |  |  | 上传大小上限，如 20m |
+| `--php-memory-limit` |  |  | PHP 内存上限，如 128M / 1G |
+| `--php-max-execution` |  |  | PHP 执行超时秒数，如 30 |
 | `--dry-run` |  |  | 只输出将要写入的配置，不落盘 |
 
 ### `site secure` — 为既有站点启用 HTTPS（生成证书 + 追加 443 server 块）
