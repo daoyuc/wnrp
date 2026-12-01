@@ -79,11 +79,83 @@ def _flag(name: str, argv: list[str]) -> str:
     return found
 
 
+def _validate_docroot(path: str, allowed_root: str) -> str:
+    """docroot 必须是 allowed_root 之下的绝对路径，防止探测任意位置。"""
+    import os
+    if not path or not os.path.isabs(path):
+        _fail("docroot 必须是绝对路径")
+    real = os.path.realpath(path)
+    root = os.path.realpath(allowed_root) if allowed_root else real
+    if real != root and not real.startswith(root + os.sep):
+        _fail("docroot 不在允许的站点根目录之下")
+    return real
+
+
+def _disk_command(action: str, rest: list[str]) -> None:
+    """P2a 只读探测：文件系统类型 / 挂载选项 / 项目配额工具 / 当前用量。
+
+    **不写任何东西**：不 chattr、不 setquota、不改 /etc/projid、不碰 fstab。
+    """
+    import shutil
+    if len(rest) != 2:
+        _fail(f"用法：{action} <docroot> <allowed-root>")
+    docroot = _validate_docroot(rest[0], rest[1])
+
+    def run(cmd: list[str]) -> tuple[int, str]:
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            return p.returncode, (p.stdout or p.stderr).strip()
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return -1, str(e)
+
+    # 一次调用取三列（FSTYPE TARGET OPTIONS），避免三次 findmnt 各自的解析歧义
+    code, raw = run(["findmnt", "-no", "FSTYPE,TARGET,OPTIONS", docroot])
+    cols = raw.split() if code == 0 and raw else []
+    fs_type = cols[0] if len(cols) > 0 else ""
+    mount_point = cols[1] if len(cols) > 1 else ""
+    options = cols[2] if len(cols) > 2 else ""
+    xfs = shutil.which("xfs_quota") or ""
+    setquota = shutil.which("setquota") or ""
+
+    opts = set(options.split(",")) if options else set()
+    prj_on = "prjquota" in opts or "pquota" in opts
+    supported = code == 0 and fs_type in ("xfs", "ext4") and prj_on
+
+    if action == "disk-probe":
+        result = {
+            "ok": True, "docroot": docroot,
+            "fs_type": fs_type,
+            "mount_point": mount_point,
+            "prjquota_enabled": prj_on,
+            "xfs_quota": xfs, "setquota": setquota,
+            "supported": supported,
+            "reason": "" if supported else (
+                "未启用 prjquota 挂载选项（需运维改 /etc/fstab 并 remount）"
+                if code == 0 else "findmnt 不可用或路径不存在"),
+        }
+        print(json.dumps(result, ensure_ascii=False))
+        sys.exit(0)
+
+    # disk-show：只读用量报表
+    if not supported:
+        print(json.dumps({"ok": False, "error": "该文件系统不支持 project quota"},
+                         ensure_ascii=False))
+        sys.exit(1)
+    if fs_type == "xfs":
+        code, text = run(["xfs_quota", "-x", "-c", "report -p -h", mount_point])
+    else:
+        code, text = run(["repquota", "-P", "-s", mount_point])
+    print(json.dumps({"ok": code == 0, "docroot": docroot,
+                      "report": text, "output": "" if code == 0 else text},
+                     ensure_ascii=False))
+    sys.exit(0 if code == 0 else 1)
+
+
 def main(argv: list[str]) -> None:
     if not argv:
         _fail("缺少子命令：set / clear / show")
     action, rest = argv[0], argv[1:]
-    allowed = {"set", "clear", "show"}
+    allowed = {"set", "clear", "show", "disk-probe", "disk-show"}
     if action not in allowed:
         _fail(f"未知子命令：{action}")
 
@@ -113,6 +185,9 @@ def main(argv: list[str]) -> None:
         print(json.dumps({"ok": code == 0, "unit": unit,
                           "output": text}, ensure_ascii=False))
         sys.exit(0 if code == 0 else 1)
+
+    if action in ("disk-probe", "disk-show"):
+        _disk_command(action, rest)
 
     if len(rest) != 1:
         _fail("用法：show <unit>")

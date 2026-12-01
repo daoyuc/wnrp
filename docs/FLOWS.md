@@ -149,7 +149,29 @@ site quota-clear：清 vhost 指令 + 调 helper clear（reset-property）
 ```
 
 **边界**：phpvm 主体永远不以 root 跑；sudoers 只放行一条固定命令路径；
-helper 不接受路径参数、不执行任意命令。磁盘 quota 与 tc 带宽**不做**。
+helper 不接受路径参数、不执行任意命令。tc 带宽**不做**。
+
+## 3e. 磁盘配额 P2a：只读探测（ADR 32）
+
+```
+前置：settings.disk_quota_backend=project（默认 off）、装好 ADR 31 的 helper
+      （sudoers 需额外放行 helper 的 disk-probe / disk-show）
+
+site quota-disk-probe --docroot /www/app.test
+  → core/disk_quota.probe() → sudo -n <helper> disk-probe <docroot> <root>
+      helper：docroot 必须落在 settings.disk_quota_root 之下（白名单）
+      findmnt -no FSTYPE,TARGET,OPTIONS <docroot>  → fs_type / 挂载点 / prjquota
+      shutil.which(xfs_quota|setquota)             → 工具是否齐备
+      supported = fs_type ∈ {xfs, ext4} 且挂载含 prjquota/pquota
+  → 只读输出：支持与否 + 原因（不支持时写明「需运维改 /etc/fstab 并 remount」）
+
+site quota-disk-status --docroot /www/app.test
+  → disk-show：xfs → xfs_quota -x -c "report -p -h"，ext4 → repquota -P -s
+```
+
+**明确不做**：P2a 不 chattr、不 setquota、不改 `/etc/projid`、不碰 fstab ——
+这些写操作属于 P2b，且必须由运维先确认挂载选项已开启。项目配额 ID 的分配、
+已有文件的递归打标都留到 P2b。
 
 ## 4. 改端口 → 一键同步 vhost（`core/vhost_manager.py`）
 

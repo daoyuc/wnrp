@@ -91,6 +91,9 @@ DEFAULT_SETTINGS = {
     "quota_backend": "soft",
     "quota_helper": "",          # 空 = /usr/local/bin/phpvm-quota-helper
     "quota_units": {},           # {站点标识: 站点专属 systemd unit 名}
+    # 磁盘配额 P2a（ADR 32）：默认 off；探测只读，不写 fstab / projid / chattr
+    "disk_quota_backend": "off",  # "off" | "project"
+    "disk_quota_root": "",        # 空 = /www；docroot 必须在此之下（helper 内校验）
     # 插件设置（唯一落点）：{插件 key: {设置名: 值}}，见 core/plugins/settings.py
     "plugin_settings": {},
 }

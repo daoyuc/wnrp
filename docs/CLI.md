@@ -58,7 +58,7 @@
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
-| `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `quota-clear` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
+| `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
 | `sqlite` | SQLite 只读查询 | `columns` · `query` · `tables` |
 | `ssh` | SSH 主机与命令片段管理 | `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
 | `tune` | 开发环境配置推荐（PHP / Nginx） | `apply` · `suggest` |
@@ -846,6 +846,18 @@
 | `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
 | `--dry-run` |  |  | 只报告将改什么 |
 | `--no-reload` |  |  | 写入后不重载 nginx |
+
+### `site quota-disk-probe` — 只读探测 docroot 的文件系统是否支持 project quota
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--docroot` |  |  | 站点文档根目录的绝对路径 |
+
+### `site quota-disk-status` — 只读查看 project quota 用量报表
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--docroot` |  |  | 站点文档根目录的绝对路径 |
 
 ### `site quota-get` — 查看站点的资源配额与将生效的 nginx 指令
 

@@ -59,6 +59,7 @@ from core import (  # noqa: E402
     site_quotas,
     site_service,
     site_templates,
+    disk_quota,
     quota_hard,
     systemd_service,
     updater,
@@ -2106,6 +2107,47 @@ def cmd_site_quota_hard_status(a, r: Result) -> Result:
                        c=data["status"].get("cpu_quota") or "—",
                        m=data["status"].get("memory_max") or "—"))
     r.say("\n".join(lines))
+    return r
+
+
+def cmd_site_quota_disk_probe(a, r: Result) -> Result:
+    cfg = Config()
+    docroot = (a.docroot or "").strip()
+    if not docroot:
+        return r.fail(t("请给 --docroot（站点的文档根目录绝对路径）"))
+    data = disk_quota.report(cfg, docroot)
+    r.data = data
+    lines = [t("磁盘配额后端：{b} · 白名单根：{root} · 可用：{a}",
+               b=data["backend"], root=data["quota_root"],
+               a="yes" if data["available"] else "no")]
+    if data["reason"]:
+        lines.append(t("  原因：{err}", err=data["reason"]))
+    probe = data.get("probe")
+    if probe:
+        lines.append(t("  文件系统：{fs} · 挂载点：{mp} · prjquota：{p}",
+                       fs=probe.get("fs_type") or "—",
+                       mp=probe.get("mount_point") or "—",
+                       p="yes" if probe.get("prjquota_enabled") else "no"))
+        lines.append(t("  支持 project quota：{s}",
+                       s="yes" if probe.get("supported") else "no"))
+        if probe.get("reason"):
+            lines.append(t("  说明：{err}", err=probe["reason"]))
+    r.say("\n".join(lines))
+    return r
+
+
+def cmd_site_quota_disk_status(a, r: Result) -> Result:
+    cfg = Config()
+    docroot = (a.docroot or "").strip()
+    if not docroot:
+        return r.fail(t("请给 --docroot（站点的文档根目录绝对路径）"))
+    ok, data = disk_quota.status(cfg, docroot)
+    r.ok = ok
+    r.data = {"docroot": docroot, **data}
+    if ok:
+        r.say(data.get("report", ""))
+    else:
+        r.say(t("无法读取磁盘配额用量：{err}", err=data.get("error", "")))
     return r
 
 
@@ -4323,6 +4365,12 @@ def build_parser() -> argparse.ArgumentParser:
               "site.quota-hard-status", "查看 cgroup 硬限制后端 / helper / unit 状态（只读）")
     p.add_argument("target", nargs="?", default="",
                    help="可选站点标识：附带查看该站点 unit 的当前属性")
+    p = _leaf(gs, "quota-disk-probe", cmd_site_quota_disk_probe,
+              "site.quota-disk-probe", "只读探测 docroot 的文件系统是否支持 project quota")
+    p.add_argument("--docroot", default="", help="站点文档根目录的绝对路径")
+    p = _leaf(gs, "quota-disk-status", cmd_site_quota_disk_status,
+              "site.quota-disk-status", "只读查看 project quota 用量报表")
+    p.add_argument("--docroot", default="", help="站点文档根目录的绝对路径")
 
     # diag（一键体检 / 502 诊断，只读）
     g = sub.add_parser("diag", help="一键体检 / 502 诊断（只读）", parents=[COMMON])

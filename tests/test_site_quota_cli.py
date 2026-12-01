@@ -145,6 +145,28 @@ class QuotaCliTest(unittest.TestCase):
         self.assertTrue(res.ok)
         self.assertIn("no cgroup v2", "\n".join(res.lines))
 
+    def test_disk_probe_command(self):
+        report = {"backend": "project", "quota_root": "/www", "available": True,
+                  "reason": "", "probe": {"fs_type": "xfs", "mount_point": "/www",
+                                          "prjquota_enabled": True, "supported": True,
+                                          "reason": ""}}
+        with mock.patch.object(cli.disk_quota, "report", return_value=report):
+            res = self.run_cli(["site", "quota-disk-probe", "--docroot", "/www/app.test"])
+        self.assertTrue(res.ok)
+        self.assertIn("xfs", "\n".join(res.lines))
+        self.assertIn("yes", "\n".join(res.lines))
+
+    def test_disk_status_command(self):
+        with mock.patch.object(cli.disk_quota, "status",
+                               return_value=(True, {"ok": True, "report": "10001 2G"})):
+            res = self.run_cli(["site", "quota-disk-status", "--docroot", "/www/app.test"])
+        self.assertTrue(res.ok)
+        self.assertIn("10001", "\n".join(res.lines))
+
+    def test_disk_probe_requires_docroot(self):
+        res = self.run_cli(["site", "quota-disk-probe"])
+        self.assertFalse(res.ok)
+
     def test_create_passes_quota_into_plan(self):
         """site create/render 的 --rate-limit 等参数应进入 SitePlan。"""
         with mock.patch.object(cli.site_service, "create_site") as create:

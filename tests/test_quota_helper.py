@@ -103,5 +103,54 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+class DiskReadOnlyTest(unittest.TestCase):
+    def _run(self, argv, outputs=None):
+        """按命令首元素返回 (code, text)，捕获 stdout / SystemExit。"""
+        import io
+        outputs = outputs or {}
+        buf = io.StringIO()
+        calls = []
+        def fake_run(args, **kw):
+            calls.append(args)
+            return mock.Mock(returncode=outputs.get(args[0], (0, ""))[0],
+                             stdout=outputs.get(args[0], (0, ""))[1], stderr="")
+        with mock.patch.object(helper.subprocess, "run", side_effect=fake_run), \
+                mock.patch("sys.stdout", buf), self.assertRaises(SystemExit) as ctx:
+            helper.main(argv)
+        return ctx.exception.code, json.loads(buf.getvalue()), calls
+
+    def test_docroot_must_be_inside_allowed_root(self):
+        import io
+        with self.assertRaises(SystemExit), mock.patch("sys.stdout", io.StringIO()):
+            helper._validate_docroot("/etc/passwd", "/www")
+
+    def test_disk_probe_is_read_only_and_detects_xfs(self):
+        code, data, calls = self._run(
+            ["disk-probe", "/www/app.test", "/www"],
+            {"findmnt": (0, "xfs /www prjquota,relatime")})
+        self.assertEqual(code, 0)
+        self.assertEqual(data["fs_type"], "xfs")
+        self.assertTrue(data["prjquota_enabled"])
+        self.assertTrue(data["supported"])
+        self.assertTrue(all("set-property" not in " ".join(c) for c in calls))
+        self.assertTrue(all("chattr" not in " ".join(c) for c in calls))
+
+    def test_disk_probe_reports_missing_prjquota(self):
+        _code, data, _calls = self._run(
+            ["disk-probe", "/www/app.test", "/www"],
+            {"findmnt": (0, "ext4 /www relatime")})
+        self.assertFalse(data["supported"])
+        self.assertIn("prjquota", data["reason"])
+
+    def test_disk_show_uses_xfs_quota_report(self):
+        code, data, calls = self._run(
+            ["disk-show", "/www/app.test", "/www"],
+            {"findmnt": (0, "xfs /www prjquota"),
+             "xfs_quota": (0, "Project  Used\n10001  2.1G\n")})
+        self.assertEqual(code, 0)
+        self.assertIn("10001", data["report"])
+        self.assertTrue(any(c[0] == "xfs_quota" for c in calls))
+
+
 if __name__ == "__main__":
     unittest.main()

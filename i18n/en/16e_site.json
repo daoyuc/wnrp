@@ -71,5 +71,15 @@
   "  {key} → {unit}": "  {key} → {unit}",
   "  当前属性：CPU={c} · 内存={m}": "  current: CPU={c} · memory={m}",
   "CPU 上限百分比，如 50% / 150%（1–1000）": "CPU quota percent, e.g. 50% / 150% (1-1000)",
-  "进程组内存上限，如 512M / 2G": "Process group memory limit, e.g. 512M / 2G"
+  "进程组内存上限，如 512M / 2G": "Process group memory limit, e.g. 512M / 2G",
+  "请给 --docroot（站点的文档根目录绝对路径）": "Please provide --docroot (absolute path to the site document root)",
+  "磁盘配额后端：{b} · 白名单根：{root} · 可用：{a}": "Disk quota backend: {b} · allowed root: {root} · available: {a}",
+  "  文件系统：{fs} · 挂载点：{mp} · prjquota：{p}": "  Filesystem: {fs} · mount: {mp} · prjquota: {p}",
+  "  支持 project quota：{s}": "  project quota supported: {s}",
+  "  说明：{err}": "  note: {err}",
+  "无法读取磁盘配额用量：{err}": "Cannot read disk quota usage: {err}",
+  "未提供 docroot": "No docroot provided",
+  "磁盘配额后端未启用（settings.disk_quota_backend）": "Disk quota backend not enabled (settings.disk_quota_backend)",
+  "磁盘配额后端未启用": "Disk quota backend not enabled",
+  "磁盘配额仅 Linux 支持": "Disk quotas are Linux-only"
 }

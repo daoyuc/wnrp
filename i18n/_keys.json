@@ -48,12 +48,30 @@
   ]
  },
  "  原因：{err}": {
-  "count": 1,
+  "count": 2,
   "files": [
    "cli.py"
   ]
  },
  "  当前属性：CPU={c} · 内存={m}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
+ "  支持 project quota：{s}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
+ "  文件系统：{fs} · 挂载点：{mp} · prjquota：{p}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
+ "  说明：{err}": {
   "count": 1,
   "files": [
    "cli.py"
@@ -1289,8 +1307,9 @@
   ]
  },
  "helper 调用失败（sudo 需要 root 或 sudoers 授权）": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "core/disk_quota.py",
    "core/quota_hard.py"
   ]
  },
@@ -7342,6 +7361,12 @@
    "core/diag.py"
   ]
  },
+ "无法读取磁盘配额用量：{err}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "无法读取配置文件以确认证书路径": {
   "count": 1,
   "files": [
@@ -8269,6 +8294,12 @@
   "count": 1,
   "files": [
    "core/project_config.py"
+  ]
+ },
+ "未提供 docroot": {
+  "count": 1,
+  "files": [
+   "core/disk_quota.py"
   ]
  },
  "未提供 {kind} 管理器，跳过": {
@@ -9636,6 +9667,30 @@
    "core/ssh_store.py"
   ]
  },
+ "磁盘配额仅 Linux 支持": {
+  "count": 1,
+  "files": [
+   "core/disk_quota.py"
+  ]
+ },
+ "磁盘配额后端未启用": {
+  "count": 1,
+  "files": [
+   "core/disk_quota.py"
+  ]
+ },
+ "磁盘配额后端未启用（settings.disk_quota_backend）": {
+  "count": 1,
+  "files": [
+   "core/disk_quota.py"
+  ]
+ },
+ "磁盘配额后端：{b} · 白名单根：{root} · 可用：{a}": {
+  "count": 1,
+  "files": [
+   "cli.py"
+  ]
+ },
  "示例 myapp.test 或 www.example.com；多个域名用空格分隔；\n支持 *.dev 泛解析（通配项不会写入 hosts）。": {
   "count": 1,
   "files": [
@@ -10935,6 +10990,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "请给 --docroot（站点的文档根目录绝对路径）": {
+  "count": 2,
+  "files": [
+   "cli.py"
   ]
  },
  "请至少指定一个要更新的字段": {
