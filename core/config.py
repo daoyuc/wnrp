@@ -56,6 +56,9 @@ DEFAULT_SETTINGS = {
     "auto_recover_limit": 3,      # 每小时每版本自愈次数上限
     "lang": None,                 # 界面语言；None = 跟随系统 locale（en/zh_CN/zh_TW/ja/ko）
     "sqlite_last_db": "",         # SQLite 查询页上次打开的数据库文件（下次启动自动带回）
+    "last_page": "",              # 主窗口上次停留的导航页 key（重启恢复，失效回落首页）
+    "log_last_source": "",        # 日志页上次选择的来源（分组::标签，重启恢复）
+    "mail_php": "",               # 邮件捕获页上次选择的 PHP 版本名
     # 新装默认关掉旧「SQLite 数据库」页（已并入「数据库」）；升级用户若配置里
     # 已有 disabled_modules 键则保持原样，不会被默认值覆盖。
     "disabled_modules": ["sqlite"],

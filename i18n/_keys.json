@@ -3352,7 +3352,7 @@
   ]
  },
  "刷新失败：{err}": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/main_window.py"
   ]
@@ -6175,8 +6175,9 @@
   ]
  },
  "开机将启动：（扫描版本后显示）": {
-  "count": 1,
+  "count": 3,
   "files": [
+   "ui/main_window.py",
    "ui/php_panel.py"
   ]
  },

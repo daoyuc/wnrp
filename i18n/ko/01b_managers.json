@@ -52,5 +52,6 @@
   "已通过 systemd 停止 {name}：{text}": "systemd로 {name} 중지: {text}",
   "已通过 systemd 重启 {name}：{text}": "systemd로 {name} 재시작: {text}",
   "已通过 systemd 重载 {name}：{text}": "systemd로 {name} 리로드: {text}",
-  "后端：{b} · systemd 可用：{a}": "백엔드: {b} · systemd 사용 가능: {a}"
+  "后端：{b} · systemd 可用：{a}": "백엔드: {b} · systemd 사용 가능: {a}",
+  "  {kind}: {unit} · {state}": "  {kind}: {unit} · {state}"
 }

@@ -52,5 +52,6 @@
   "已通过 systemd 停止 {name}：{text}": "已透過 systemd 停止 {name}：{text}",
   "已通过 systemd 重启 {name}：{text}": "已透過 systemd 重啟 {name}：{text}",
   "已通过 systemd 重载 {name}：{text}": "已透過 systemd 重載 {name}：{text}",
-  "后端：{b} · systemd 可用：{a}": "後端：{b} · systemd 可用：{a}"
+  "后端：{b} · systemd 可用：{a}": "後端：{b} · systemd 可用：{a}",
+  "  {kind}: {unit} · {state}": "  {kind}: {unit} · {state}"
 }

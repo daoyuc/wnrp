@@ -50,6 +50,17 @@ class ConfigAtomicTest(unittest.TestCase):
         self.assertEqual(cfg2.ports["php85"], 9999)
         self.assertFalse(os.path.exists(self.path + ".broken"))
 
+    def test_ui_memory_settings_persist_across_reload(self):
+        """last_page / log_last_source / mail_php 必须在 DEFAULT_SETTINGS 中登记才能跨重启持久化。"""
+        cfg = Config(self.path)
+        cfg.set_setting("last_page", "vhost")
+        cfg.set_setting("log_last_source", "Nginx::error.log")
+        cfg.set_setting("mail_php", "php82")
+        cfg2 = Config(self.path)
+        self.assertEqual(cfg2.get_setting("last_page"), "vhost")
+        self.assertEqual(cfg2.get_setting("log_last_source"), "Nginx::error.log")
+        self.assertEqual(cfg2.get_setting("mail_php"), "php82")
+
 
 if __name__ == "__main__":
     unittest.main()
