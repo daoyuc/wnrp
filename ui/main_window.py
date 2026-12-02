@@ -1336,11 +1336,16 @@ class MainWindow(tk.Tk):
         self._real_quit()
 
     def destroy(self) -> None:
-        """销毁窗口前取消全部挂起的 after 定时器，杜绝关闭后的 Tcl 回调残留。"""
+        """销毁窗口前取消全部挂起的 after 定时器，杜绝关闭后的 Tcl 回调残留。
+
+        只调 ``after cancel`` 而不调 ``self.after_cancel``：后者会把属于子控件的
+        Tcl 命令从解释器删掉却不清子控件的 ``_tclCommands``，随后 ``super().destroy()``
+        销毁子控件时会重复删除并抛 ``TclError: can't delete Tcl command``。
+        """
         try:
             for aid in self.tk.call("after", "info"):
                 try:
-                    self.after_cancel(aid)
+                    self.tk.call("after", "cancel", aid)
                 except tk.TclError:
                     pass
         except tk.TclError:

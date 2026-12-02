@@ -77,6 +77,16 @@ class DaemonStateTest(unittest.TestCase):
         self.assertTrue(os.path.exists(path + ".1"))
         self.assertIn("hello", daemon.tail_log())
 
+    def test_plugin_status_and_autostart_no_name_error(self):
+        """回归：拆出 collector 后 keymouse.status() / autostart_enabled() 不得抛 NameError。"""
+        from core.plugins import keymouse
+
+        self.assertIsInstance(keymouse.autostart_enabled(), bool)
+        st = keymouse.status()
+        self.assertEqual(st["key"], "keymouse")
+        self.assertIn("running", st)
+        self.assertIn("autostart", st)
+
 
 if __name__ == "__main__":
     unittest.main()

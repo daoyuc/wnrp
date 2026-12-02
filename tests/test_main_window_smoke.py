@@ -285,6 +285,15 @@ class MainWindowSmokeTest(unittest.TestCase):
         self.assertEqual(thread_errors, [], "worker 线程内抛错：%s" % thread_errors)
         self.assertTrue(app.mail_panel._state.cget("text"), "邮件页状态行应已渲染")
 
+    def test_destroy_does_not_raise_tcl_error(self):
+        """回归：MainWindow.destroy() 取消挂起 after 后不得抛 TclError: can't delete Tcl command。"""
+        app = self._build()
+        # 触发子控件挂起 after，确保 destroy 路径覆盖子控件 _tclCommands 清理
+        app.nav.select_key("settings")
+        app.update()
+        app.destroy()
+        self.app = None
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,6 +18,7 @@ from ... import app_paths, autostart
 from ..base import PluginSpec
 from .collector import (
     IS_MAC,
+    IS_WIN,
     open_permission_settings,
     permission_state,
     request_permission,
