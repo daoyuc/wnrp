@@ -8,13 +8,12 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from core import hosts_manager
-from core import run_log
 from core.diag import level_label
 from core.i18n import t
 from core.php_manager import PhpManager
 from core.vhost_manager import VhostManager
 from . import theme
-from .window_utils import fit_window
+from .window_utils import QueueDrainer, fit_window
 
 _PAD = theme.PAD_MD
 
@@ -29,7 +28,7 @@ class DiagDialog(tk.Toplevel):
         self.deps: dict = {}
         self._busy = False
         self._queue: queue.Queue = queue.Queue()  # 唯一消费者是主线程 drain
-        self._draining = False
+        self._drainer = QueueDrainer(self, self._queue, lambda item: self._dispatch(*item))
 
         self.title(t("一键体检") + (f" · {entry.server_name}" if entry else t(" · 全部站点")))
         self.resizable(True, True)
@@ -117,41 +116,20 @@ class DiagDialog(tk.Toplevel):
 
     # ------------------------------------------------------------------ #
     def _start_drain(self) -> None:
-        if self._draining:
-            return
-        self._draining = True
-        self.after(80, self._drain)
+        self._drainer.start()
 
-    def _drain(self) -> None:
-        # 整个循环包在 try 里：窗口销毁 / after 失败时必须停摆，不能让异常冒出
-        # Tk 回调 —— 否则末尾的重排不执行，drain 链断裂、_draining 永为 True，
-        # 队列消息被永久静默丢弃（busy 不复位、修复后自动复检停摆）
-        try:
-            if not self.winfo_exists():
-                self._draining = False
-                return
-            while True:
-                try:
-                    kind, payload = self._queue.get_nowait()
-                except queue.Empty:
-                    break
-                try:
-                    if kind == "data":
-                        self._render(payload)
-                    elif kind == "error":
-                        self._status.configure(text=payload)
-                    elif kind == "fix_done":
-                        self.notify(payload)
-                        self._status.configure(text=payload)
-                        self._busy = False
-                        self._start()          # 修复后重新体检
-                    else:  # done：无论成败都放开按钮
-                        self.btn_rerun.configure(state="normal")
-                except Exception as e:  # noqa: BLE001 - 单条消息失败只丢这一条
-                    run_log.error("ui", t("内部错误：{err}", err=e))
-            self.after(80 if self.winfo_ismapped() else 400, self._drain)
-        except tk.TclError:  # 窗口已销毁：排不了定时器，永久停摆
-            self._draining = False
+    def _dispatch(self, kind: str, payload) -> None:
+        if kind == "data":
+            self._render(payload)
+        elif kind == "error":
+            self._status.configure(text=payload)
+        elif kind == "fix_done":
+            self.notify(payload)
+            self._status.configure(text=payload)
+            self._busy = False
+            self._start()          # 修复后重新体检
+        else:  # done：无论成败都放开按钮
+            self.btn_rerun.configure(state="normal")
 
     @staticmethod
     def _diagnose(entry, php_versions, nginx_running, logs_dir, hosts_map):

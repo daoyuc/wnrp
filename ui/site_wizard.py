@@ -27,7 +27,7 @@ from core.vhost_manager import (
     valid_domain,
 )
 from . import theme
-from .window_utils import fit_window
+from .window_utils import fit_window, rearm_poll
 
 STEP_TITLES = ["基本信息", "应用模板", "确认创建"]
 
@@ -489,12 +489,15 @@ class SiteWizardDialog(tk.Toplevel):
         self._poll()
 
     def _poll(self) -> None:
-        if not self.winfo_exists():  # 窗口已关闭：停止轮询
+        try:
+            if not self.winfo_exists():  # 窗口已关闭：停止轮询
+                return
+        except tk.TclError:
             return
         try:
             kind, payload = self._queue.get_nowait()
         except queue.Empty:
-            self.after(100, self._poll)
+            rearm_poll(self, self._poll, 100)
             return
         if kind == "phps":
             self._render_phps(payload)

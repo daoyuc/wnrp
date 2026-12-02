@@ -14,8 +14,12 @@
 按钮会被挤出可视区域（即「右下角按钮被遮挡」）。
 """
 import ctypes
+import queue
 import sys
 import tkinter as tk
+
+from core import run_log
+from core.i18n import t
 
 # 非 Windows 平台的保守预留（像素）：顶部面板/菜单栏、底部任务栏/Dock
 _TOP_RESERVE = 28
@@ -76,6 +80,117 @@ def rearm_poll(win, fn, interval_ms: int = 80) -> bool:
         return True
     except tk.TclError:
         return False
+
+
+class QueueDrainer:
+    """主线程安全消费 worker 队列的单一权威循环（遵守 ARCHITECTURE §3 drain 契约）。
+
+    封装全部易错细节，消除各面板/对话框各自手写 ``_start_drain`` / ``_drain``：
+
+    1. **幂等启动**：``active`` 守卫防止挂起两个循环抢同一队列、互相吞消息；
+    2. **单条异常隔离**：处理某条消息抛错只记录日志（或走 ``on_error``），绝不打断续排；
+    3. **隐藏页降频**：可见时按 ``active_ms``、不可见时按 ``idle_ms`` 轮询；
+    4. **销毁自动撤回**：监听目标控件的 ``<Destroy>`` 立即 ``after_cancel`` 并置停，
+       避免销毁竞态及关闭窗口后的 ``invalid command name`` 噪音。
+    """
+
+    def __init__(self, widget: tk.Misc, q: queue.Queue, on_item, *,
+                 active_ms: int = 80, idle_ms: int = 400,
+                 on_error=None, batch: bool = False, use_mapped: bool = True):
+        self._widget = widget
+        self._queue = q
+        self._on_item = on_item
+        self._active_ms = active_ms
+        self._idle_ms = idle_ms
+        self._on_error = on_error
+        self._batch = batch
+        self._use_mapped = use_mapped
+        self.active = False
+        self._after_id = None
+        self._bound_destroy = False
+
+    def start(self) -> None:
+        """幂等启动常驻 drain 循环。"""
+        if self.active:
+            return
+        if not self._bound_destroy:
+            try:
+                self._widget.bind("<Destroy>", self._on_destroy, add="+")
+                self._bound_destroy = True
+            except tk.TclError:
+                return
+        self.active = True
+        try:
+            self._after_id = self._widget.after(self._active_ms, self.step)
+        except tk.TclError:
+            self.active = False
+            self._after_id = None
+
+    def stop(self) -> None:
+        """停止循环并取消未触发的 after 定时器。"""
+        self.active = False
+        aid, self._after_id = self._after_id, None
+        if aid is not None:
+            try:
+                self._widget.after_cancel(aid)
+            except tk.TclError:
+                pass
+
+    def _on_destroy(self, event) -> None:
+        # <Destroy> 会冒泡到父控件：只有目标控件自身销毁时才停摆
+        if getattr(event, "widget", None) is self._widget:
+            self.stop()
+
+    def _report_error(self, err: Exception) -> None:
+        if self._on_error is not None:
+            try:
+                self._on_error(err)
+                return
+            except Exception:  # noqa: BLE001
+                pass
+        run_log.error("ui", t("内部错误：{err}", err=err))
+
+    def step(self) -> None:
+        """排空当前队列并续排下一轮（可由单测同步调用）。"""
+        prev_id, self._after_id = self._after_id, None
+        if prev_id is not None:
+            try:
+                self._widget.after_cancel(prev_id)
+            except tk.TclError:
+                pass
+        try:
+            if not self._widget.winfo_exists():
+                self.active = False
+                return
+            if self._batch:
+                items = []
+                while True:
+                    try:
+                        items.append(self._queue.get_nowait())
+                    except queue.Empty:
+                        break
+                if items:
+                    try:
+                        self._on_item(items)
+                    except Exception as e:  # noqa: BLE001
+                        self._report_error(e)
+            else:
+                while True:
+                    try:
+                        item = self._queue.get_nowait()
+                    except queue.Empty:
+                        break
+                    try:
+                        self._on_item(item)
+                    except Exception as e:  # noqa: BLE001 - 单条消息失败只丢这一条
+                        self._report_error(e)
+            delay = self._active_ms
+            if self._use_mapped and not self._widget.winfo_ismapped():
+                delay = self._idle_ms
+            self._after_id = self._widget.after(delay, self.step)
+        except tk.TclError:  # 窗口已销毁：排不了定时器，永久停摆
+            self.active = False
+            self._after_id = None
 
 
 def fit_window(win, master=None, width=None, height=None,

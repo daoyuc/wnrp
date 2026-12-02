@@ -515,3 +515,10 @@ class SqlitePanel(ttk.Frame):
     def _clear_result(self) -> None:
         self.result_tree.delete(*self.result_tree.get_children())
         self.result_tree.configure(columns=())
+
+    def refresh_theme(self) -> None:
+        self.schema_info.configure(foreground=theme.TEXT_DIM)
+        self.sql_text.configure(
+            background=theme.CARD_BG, foreground=theme.TEXT,
+            insertbackground=theme.TEXT,
+        )

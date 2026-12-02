@@ -12,13 +12,14 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
-from core import hosts_manager, process_utils as pu, project_config, run_log, site_service
+from core import hosts_manager, process_utils as pu, project_config, site_service
 from core.i18n import t
 from core.vhost_manager import VhostEntry, VhostManager
 from .site_wizard import SiteWizardDialog
 from .diag_dialog import DiagDialog
 from . import theme
 from . import widgets as w
+from .window_utils import QueueDrainer
 
 COLUMNS = [
     ("server_name", t("域名"), 230, "w"),
@@ -45,7 +46,7 @@ class VhostPanel(ttk.Frame):
         self._busy = False
         self._entries: list[VhostEntry] = []
         self._view: list[VhostEntry] = []  # 过滤后实际展示的行（选中索引以它为准）
-        self._draining = False  # 队列 drain 是否已启动（唯一消费者）
+        self._drainer = QueueDrainer(self, self._queue, lambda item: self._dispatch(*item))
         self._fixing = False    # include 一键修复进行中
 
         self._build()
@@ -186,30 +187,7 @@ class VhostPanel(ttk.Frame):
     # 既等扫描结果又等操作结果，并发时会把消息串味（op 当 data、data 过期）。
     # ------------------------------------------------------------------ #
     def _start_drain(self) -> None:
-        if self._draining:
-            return
-        self._draining = True
-        self.after(80, self._drain)
-
-    def _drain(self) -> None:
-        # 整个循环包在 try 里：窗口销毁 / after 失败时必须停摆，不能让异常冒出
-        # Tk 回调 —— 否则末尾的重排不执行，drain 链断裂、_draining 永为 True，
-        # 队列消息被永久静默丢弃（busy 不复位、自动刷新停摆）
-        try:
-            if not self.winfo_exists():
-                self._draining = False
-                return
-            while True:
-                try:
-                    self._dispatch(*self._queue.get_nowait())
-                except queue.Empty:
-                    break
-                except Exception as e:  # noqa: BLE001 - 单条消息失败只丢这一条
-                    run_log.error("ui", t("内部错误：{err}", err=e))
-            # 不可见页签降频：drain 只是空转取消息，不必跟着 80ms 跑
-            self.after(80 if self.winfo_ismapped() else 400, self._drain)
-        except tk.TclError:  # 窗口已销毁：排不了定时器，永久停摆
-            self._draining = False
+        self._drainer.start()
 
     def _dispatch(self, kind: str, payload) -> None:
         if kind == "data":

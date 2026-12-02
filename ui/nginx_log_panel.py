@@ -393,3 +393,12 @@ class LogPanel(ttk.Frame):
         """主窗口 tick 调用：仅「自动跟随」勾选时增量刷新。"""
         if self.follow_var.get():
             self.reload()
+
+    def refresh_theme(self) -> None:
+        self.text.configure(background=theme.LOG_BG, foreground=theme.LOG_FG)
+        self.text.tag_configure("err", foreground=theme.ERR)
+        self.text.tag_configure("warn", foreground=theme.WARN)
+        self.text.tag_configure("ts", foreground=theme.LOG_ACCENT)
+        self.text.tag_configure("code4", foreground=theme.WARN)
+        self.text.tag_configure("code5", foreground=theme.ERR)
+        self.text.tag_configure("hl", background=theme.HL_BG)

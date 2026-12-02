@@ -16,6 +16,7 @@ from core.i18n import t
 from core.mysql_manager import MysqlInstance, MysqlManager, is_admin
 from . import theme
 from . import widgets as w
+from .window_utils import QueueDrainer
 
 # 状态卡信息行：(内部键, 标签 msgid)
 _INFO_ROWS = [
@@ -56,9 +57,13 @@ class MysqlPanel(ttk.Frame):
         self.notify = notify
         self._queue: queue.Queue[Any] = queue.Queue()
         self._busy = False
+        self._running = False
+        self._drainer = QueueDrainer(
+            self, self._queue, lambda item: self._dispatch(*item), active_ms=120,
+        )
         self._build()
         self.refresh_status()
-        self._drain()
+        self._drainer.start()
 
     # ------------------------------------------------------------------ #
     def _build(self) -> None:
@@ -186,6 +191,7 @@ class MysqlPanel(ttk.Frame):
             self._set_ctrl(False)
             return
         inst, running, pids = payload
+        self._running = running
         self.dot_label.configure(foreground=theme.OK if running else theme.GRAY)
         self.state_label.configure(
             text=t("运行中") if running else t("已停止"))
@@ -278,12 +284,7 @@ class MysqlPanel(ttk.Frame):
     # ------------------------------------------------------------------ #
     # 队列 / 辅助
     # ------------------------------------------------------------------ #
-    def _drain(self) -> None:
-        try:
-            kind, payload = self._queue.get_nowait()
-        except queue.Empty:
-            self.after(120, self._drain)
-            return
+    def _dispatch(self, kind: str, payload) -> None:
         self._set_busy(False)
         if kind == "status":
             self._sync_instance_choices()
@@ -299,7 +300,17 @@ class MysqlPanel(ttk.Frame):
         elif kind == "error":
             self.state_label.configure(text=t("检测失败"))
             self._append_log(payload, "err")
-        self.after(120, self._drain)
+
+    def refresh_theme(self) -> None:
+        self.dot_label.configure(
+            background=theme.CARD_BG,
+            foreground=theme.OK if self._running else theme.GRAY,
+        )
+        self.hint_label.configure(foreground=theme.WARN)
+        self.log_text.configure(background=theme.LOG_BG, foreground=theme.LOG_FG)
+        self.log_text.tag_configure("ok", foreground=theme.OK)
+        self.log_text.tag_configure("err", foreground=theme.ERR)
+        self.log_text.tag_configure("info", foreground=theme.LOG_ACCENT)
 
     def _append_log(self, text: str, tag: str = "") -> None:
         self.log_text.configure(state="normal")

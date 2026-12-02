@@ -16,12 +16,12 @@ from tkinter import messagebox, ttk
 
 from core import mail_catcher
 from core import process_utils as pu
-from core import run_log
 from core.config import Config
 from core.i18n import t
 from core.php_manager import PhpManager
 from . import theme
 from . import widgets as w
+from .window_utils import QueueDrainer
 
 COLUMNS = [
     ("time", t("时间"), 130, "w"),
@@ -53,7 +53,7 @@ class MailPanel(ttk.Frame):
         self._mails: list[dict] = []
         self._iid_to_mail: dict[str, dict] = {}
         self._busy = False
-        self._draining = False
+        self._drainer = QueueDrainer(self, self._queue, lambda item: self._dispatch(*item))
 
         self._build()
         self.refresh()
@@ -132,30 +132,15 @@ class MailPanel(ttk.Frame):
     # ------------------------------------------------------------------ #
     # 后台刷新（队列 + drain，与其它面板一致）
     # ------------------------------------------------------------------ #
+    @property
+    def _draining(self) -> bool:
+        return self._drainer.active
+
     def _start_drain(self) -> None:
-        if self._draining:
-            return
-        self._draining = True
-        self.after(80, self._drain)
+        self._drainer.start()
 
     def _drain(self) -> None:
-        # 整个循环包在 try 里：窗口销毁 / after 失败时必须停摆，不能让异常冒出
-        # Tk 回调 —— 否则末尾的重排不执行，drain 链断裂、_draining 永为 True，
-        # 队列消息被永久静默丢弃（busy 不复位、自动刷新停摆）
-        try:
-            if not self.winfo_exists():
-                self._draining = False
-                return
-            while True:
-                try:
-                    self._dispatch(*self._queue.get_nowait())
-                except queue.Empty:
-                    break
-                except Exception as e:  # noqa: BLE001 - 单条消息失败只丢这一条
-                    run_log.error("ui", t("内部错误：{err}", err=e))
-            self.after(80 if self.winfo_ismapped() else 400, self._drain)
-        except tk.TclError:  # 窗口已销毁：排不了定时器，永久停摆
-            self._draining = False
+        self._drainer.step()
 
     def _dispatch(self, kind: str, payload) -> None:
         if kind == "data":

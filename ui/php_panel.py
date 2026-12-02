@@ -13,7 +13,6 @@ from tkinter import messagebox, ttk
 
 from core import crash_watchdog
 from core import process_utils as pu
-from core import run_log
 from core import service_group
 from core import xdebug
 from core.config import Config, IS_WIN
@@ -27,6 +26,7 @@ from .tuning_dialog import TuningDialog
 from .xdebug_dialog import XdebugDialog
 from . import theme
 from . import widgets as w
+from .window_utils import QueueDrainer
 
 #: 列表列：状态 / 标识 / 端口进程 + 4 项最常用的 ini 指标 + 扩展数 / 调试开关。
 #: 完整指标与路径放在下方「常用指标」栏，避免列过宽挤占比较视图。
@@ -101,7 +101,7 @@ class PhpPanel(ttk.Frame):
         self._versions: list[PhpVersion] = []
         self._name_to_iid: dict[str, str] = {}
         self._pending_row_refresh = False
-        self._draining = False  # 队列 drain 是否已启动（唯一消费者）
+        self._drainer = QueueDrainer(self, self._queue, lambda item: self._dispatch(*item))
         #: 常用指标缓存：{版本名: 指标}，按 ini 的 (mtime, size) 失效
         self._metrics: dict[str, dict] = {}
         #: 正在后台计算的版本名（同一版本不重复排队）
@@ -249,30 +249,7 @@ class PhpPanel(ttk.Frame):
     # 一个 after 轮询抢同一个队列，会互相吞掉消息，导致状态永久刷不出来。
     # ------------------------------------------------------------------ #
     def _start_drain(self) -> None:
-        if self._draining:
-            return
-        self._draining = True
-        self.after(80, self._drain)
-
-    def _drain(self) -> None:
-        # 整个循环包在 try 里：窗口销毁 / after 失败时必须停摆，不能让异常冒出
-        # Tk 回调 —— 否则末尾的重排不执行，drain 链断裂、_draining 永为 True，
-        # 队列消息被永久静默丢弃（busy 不复位、自动刷新停摆）
-        try:
-            if not self.winfo_exists():
-                self._draining = False
-                return
-            while True:
-                try:
-                    self._dispatch(*self._queue.get_nowait())
-                except queue.Empty:
-                    break
-                except Exception as e:  # noqa: BLE001 - 单条消息失败只丢这一条
-                    run_log.error("ui", t("内部错误：{err}", err=e))
-            # 不可见页签降频：drain 只是空转取消息，不必跟着 80ms 跑
-            self.after(80 if self.winfo_ismapped() else 400, self._drain)
-        except tk.TclError:  # 窗口已销毁：排不了定时器，永久停摆
-            self._draining = False
+        self._drainer.start()
 
     def _dispatch(self, kind: str, payload) -> None:
         if kind == "versions":

@@ -5,12 +5,12 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from core import run_log
 from core.i18n import t
 from core.nginx_manager import NginxManager
 from . import theme
 from . import widgets as w
 from .tuning_dialog import TuningDialog
+from .window_utils import QueueDrainer
 
 # 左侧信息卡：行 ID -> (显示标签 msgid, 占位)
 _INFO_ROWS = [("pid", "PID"), ("ver", "版本"), ("prefix", "前缀")]
@@ -27,11 +27,11 @@ class NginxPanel(ttk.Frame):
         self._busy = False
         self._pending_refresh = False
         self._running = False
-        self._draining = False  # 队列 drain 是否已启动（唯一消费者）
+        self._drainer = QueueDrainer(self, self._queue, lambda item: self._dispatch(*item))
 
         self._build()
         self.refresh_status()
-        self._start_drain()
+        self._drainer.start()
 
     # ------------------------------------------------------------------ #
     def _build(self) -> None:
@@ -153,30 +153,16 @@ class NginxPanel(ttk.Frame):
     # 抢同一个队列，会互相吞掉消息，导致状态永久刷不出来。
     # ------------------------------------------------------------------ #
     def _start_drain(self) -> None:
-        if self._draining:
-            return
-        self._draining = True
-        self.after(80, self._drain)
+        self._drainer.start()
 
-    def _drain(self) -> None:
-        # 整个循环包在 try 里：窗口销毁 / after 失败时必须停摆，不能让异常冒出
-        # Tk 回调 —— 否则末尾的重排不执行，drain 链断裂、_draining 永为 True，
-        # 队列消息被永久静默丢弃（busy 不复位、自动刷新停摆）
-        try:
-            if not self.winfo_exists():
-                self._draining = False
-                return
-            while True:
-                try:
-                    self._dispatch(*self._queue.get_nowait())
-                except queue.Empty:
-                    break
-                except Exception as e:  # noqa: BLE001 - 单条消息失败只丢这一条
-                    run_log.error("ui", t("内部错误：{err}", err=e))
-            # 不可见页签降频：drain 只是空转取消息，不必跟着 80ms 跑
-            self.after(80 if self.winfo_ismapped() else 400, self._drain)
-        except tk.TclError:  # 窗口已销毁：排不了定时器，永久停摆
-            self._draining = False
+    def refresh_theme(self) -> None:
+        self.dot_label.configure(foreground=theme.OK if self._running else theme.GRAY)
+        self.state_label.configure(foreground=theme.PRIMARY_DARK)
+        self.log_text.configure(background=theme.LOG_BG, foreground=theme.LOG_FG)
+        self.log_text.tag_configure("ok", foreground=theme.OK)
+        self.log_text.tag_configure("err", foreground=theme.ERR)
+        self.log_text.tag_configure("warn", foreground=theme.WARN)
+        self.log_text.tag_configure("info", foreground=theme.LOG_ACCENT)
 
     def _dispatch(self, kind: str, payload) -> None:
         if kind == "status":

@@ -252,3 +252,9 @@
 - **背景**：静态依赖分析发现 `core/` 虽然没有顶层循环，但存在 4 处靠函数内延迟导入掩盖的双向依赖：`core.modules ↔ core.plugins`、`core.plugins.keymouse ↔ daemon`、`core.mail_catcher ↔ core.mail_sink`、`core.crash_watchdog ↔ core.service_group`（后者还迫使守护进程构造 `ServiceGroup(pm, None, None)` 假对象）。
 - **决策**：按单一职责把共享低层逻辑下沉到被依赖方，消除全部 4 处循环：① 拆出 `core/plugins/discovery.py` 承载 `discover/reload/get`，`core/modules.py` 单向依赖 `discovery`，`core/plugins/__init__.py` 单向依赖 `modules` 与 `discovery`；② 将 `keymouse` 平台能力与权限判定迁至 `core/plugins/keymouse/collector.py`，`daemon.py` 不再反向 import 包根；③ 将 `mail_dir()` 收敛到 `core/mail_sink.py`，`mail_catcher` 单向依赖 `mail_sink`；④ 拆出 `core/php_scope.py` 承载 PHP 启动范围策略，`service_group` 与 `crash_watchdog` 均单向依赖 `php_scope`（不再需要 `ServiceGroup(pm, None, None)`）。
 - **影响**：`core/` 全量依赖图（含函数内延迟导入）成为严格 DAG；所有既有公开函数名与行为保持向后兼容，后续新增跨模块调用禁止再以延迟导入掩盖循环依赖。
+
+## 36. UI 主线程队列消费统一收敛为 `QueueDrainer` 并补齐面板主题刷新钩子
+
+- **背景**：`ui/` 中 10 个常驻队列面板与对话框各自复制粘贴了 25 行 `_start_drain()`/`_drain()` 样板，且出现两类真实缺陷：① `ui/mysql_panel.py::_drain()` 未隔离单条异常、未做幂等守卫、未做销毁兜底，违反 drain 自愈契约；② 所有手写 `_drain()` 均未在 `<Destroy>` 时 `after_cancel`，关闭窗口或测试销毁时刷出大量 `invalid command name "..._drain"` 噪音；此外 `MysqlPanel`、`NginxPanel`、`LogPanel`、`SqlitePanel` 含 `tk.Text` 等原色控件却缺少 `refresh_theme()` 钩子，切换暗黑主题时不会即时重绘。
+- **决策**：① 在 `ui/window_utils.py` 新增 `QueueDrainer` 作为常驻队列消费的单一权威原语：封装幂等 `start()`、单条/批量排空、单条异常隔离、不可见降频，以及监听目标控件自身 `<Destroy>`（过滤子控件冒泡）自动 `after_cancel` 与停摆。② 将全部 10 个 `_drain` 面板/对话框（`MailPanel` / `MysqlPanel` / `NginxPanel` / `OverviewPanel` / `PhpPanel` / `RedisPanel` / `RunLogPanel` / `VhostPanel` / `DiagDialog` / `ExtensionDialog`）迁移至 `QueueDrainer`，并将 `SiteWizardDialog._poll()` 迁至 `rearm_poll()`。③ 为 `MysqlPanel`、`NginxPanel`、`LogPanel`、`SqlitePanel` 补齐 `refresh_theme()`。
+- **影响**：消除约 220 行重复 `_drain` 样板及全部面板级 `_drain` 销毁定时器残留；`MysqlPanel` 完整遵守 drain 自愈契约；暗黑/浅色主题切换覆盖全部含 `tk.Text` 面板。`tests/test_ui_stability.py` 新增 `QueueDrainer` 单元测试（子控件销毁不误停、批量模式与异常隔离）。

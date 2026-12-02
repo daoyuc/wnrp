@@ -12,11 +12,11 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from core import i18n, overview as ovmod
-from core import run_log
 from core.resource_monitor import format_rss as _format_rss
 
 from . import theme
 from . import widgets as w
+from .window_utils import QueueDrainer
 
 t = i18n.t
 
@@ -37,7 +37,9 @@ class OverviewPanel(ttk.Frame):
         self._busy = False
         self._action_busy = False
         self._queue: queue.Queue = queue.Queue()
-        self._draining = False
+        self._drainer = QueueDrainer(
+            self, self._queue, lambda item: self._dispatch_one(*item), active_ms=120,
+        )
         # 按 (kind, rname) 复用 MetricCard，避免 8s 刷新 destroy/重建闪动
         self._svc_cards: dict[tuple[str, str], w.MetricCard] = {}
         self._svc_foot_var = tk.StringVar(value="")
@@ -45,7 +47,7 @@ class OverviewPanel(ttk.Frame):
         self._list_cache: dict[int, tuple] = {}
         self._build()
         self.auto_refresh()
-        self._start_drain()
+        self._drainer.start()
 
     def _build(self) -> None:
         self._header = w.PageHeader(
@@ -153,28 +155,7 @@ class OverviewPanel(ttk.Frame):
         self._start_drain()
 
     def _start_drain(self) -> None:
-        if self._draining:
-            return
-        self._draining = True
-        self.after(120, self._drain)
-
-    def _drain(self) -> None:
-        try:
-            if not self.winfo_exists():
-                self._draining = False
-                return
-            while True:
-                try:
-                    kind, payload = self._queue.get_nowait()
-                except queue.Empty:
-                    break
-                try:
-                    self._dispatch_one(kind, payload)
-                except Exception as e:  # noqa: BLE001
-                    run_log.error("ui", t("内部错误：{err}", err=e))
-            self.after(120 if self.winfo_ismapped() else 400, self._drain)
-        except tk.TclError:
-            self._draining = False
+        self._drainer.start()
 
     def _dispatch_one(self, kind: str, payload) -> None:
         if kind == "data":

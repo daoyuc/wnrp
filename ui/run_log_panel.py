@@ -19,6 +19,7 @@ from core.i18n import t
 
 from . import theme
 from . import widgets as w
+from .window_utils import QueueDrainer
 
 MAX_VIEW = 2000  # 视图最多保留条数（与 run_log 内存上限一致）
 FILTER_ALL = "全部"
@@ -33,7 +34,9 @@ class RunLogPanel(ttk.Frame):
         self.notify = notify or (lambda msg: None)
         self._queue: queue.Queue = queue.Queue()
         self._entries: list = []
-        self._draining = False
+        self._drainer = QueueDrainer(
+            self, self._queue, self._on_entries_batch, batch=True,
+        )
         self._render_key: tuple[str, str] | None = None  # 上次全量重绘的过滤条件
         self._build()
         self._entries = run_log.snapshot(MAX_VIEW)
@@ -147,41 +150,21 @@ class RunLogPanel(ttk.Frame):
         self._queue.put(("entry", entry))
 
     def _start_drain(self) -> None:
-        if self._draining:
-            return
-        self._draining = True
-        self.after(80, self._drain)
+        self._drainer.start()
 
-    def _drain(self) -> None:
-        # 整个循环包在 try 里：面板销毁 / after 失败时必须停摆，不能让异常冒出
-        # Tk 回调 —— 否则末尾的重排不执行，drain 链断裂、_draining 永为 True，
-        # 面板会静默停止接收新日志（用户以为程序卡死）
-        try:
-            if not self.winfo_exists():  # 面板已销毁：停止轮询
-                self._draining = False
-                return
-            added: list = []
-            try:
-                while True:
-                    kind, payload = self._queue.get_nowait()
-                    if kind == "entry":
-                        added.append(payload)
-            except queue.Empty:
-                pass
-            if added:
-                self._entries.extend(added)
-                trimmed = len(self._entries) > MAX_VIEW
-                if trimmed:
-                    self._entries = self._entries[-MAX_VIEW:]
-                # 过滤条件未变且未截断 → 只追加新行；否则全量重绘
-                if not trimmed and self._filter_key() == self._render_key:
-                    self._append_rows(added)
-                else:
-                    self._render()
-            # 不可见页签降频：drain 只是空转取消息，不必跟着 80ms 跑
-            self.after(80 if self.winfo_ismapped() else 400, self._drain)
-        except tk.TclError:  # 面板已销毁：排不了定时器，永久停摆
-            self._draining = False
+    def _on_entries_batch(self, items: list) -> None:
+        added = [payload for kind, payload in items if kind == "entry"]
+        if not added:
+            return
+        self._entries.extend(added)
+        trimmed = len(self._entries) > MAX_VIEW
+        if trimmed:
+            self._entries = self._entries[-MAX_VIEW:]
+        # 过滤条件未变且未截断 → 只追加新行；否则全量重绘
+        if not trimmed and self._filter_key() == self._render_key:
+            self._append_rows(added)
+        else:
+            self._render()
 
     def reload(self) -> None:
         """重新回填内存日志（面板订阅期间漏掉的消息也一并补齐）。"""

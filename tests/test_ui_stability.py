@@ -32,7 +32,7 @@ try:
     from core.php_manager import PhpManager
     from core.redis_manager import RedisManager
     from ui.site_wizard import SiteWizardDialog
-    from ui.window_utils import rearm_poll
+    from ui.window_utils import QueueDrainer, rearm_poll
 except Exception:  # noqa: BLE001 - 极简安装 / 无 tkinter 时整体跳过
     _IMPORT_ERROR = True
 else:
@@ -133,6 +133,57 @@ class DrainContractTest(unittest.TestCase):
         win = tk.Toplevel(self.app)
         win.destroy()
         self.assertFalse(rearm_poll(win, lambda: None))
+
+    def test_queue_drainer_child_destroy_does_not_stop_parent(self):
+        """子控件销毁触发的 <Destroy> 冒泡不得停掉父容器的 QueueDrainer。"""
+        import queue
+        frame = tk.Frame(self.app)
+        child = tk.Label(frame, text="x")
+        q = queue.Queue()
+        seen = []
+        drainer = QueueDrainer(frame, q, seen.append, active_ms=50)
+        drainer.start()
+        self.assertTrue(drainer.active)
+        child.destroy()
+        self.assertTrue(drainer.active, "子控件销毁不应停掉父容器的 drainer")
+        q.put("ok")
+        drainer.step()
+        self.assertEqual(seen, ["ok"])
+        frame.destroy()
+        self.assertFalse(drainer.active, "宿主销毁后 drainer 必须自动停摆并取消定时器")
+        self.assertIsNone(drainer._after_id)
+
+    def test_queue_drainer_batch_mode_and_error_isolation(self):
+        """batch 模式一次排空多条消息；单条模式异常隔离不中断后续消息。"""
+        import queue
+        frame = tk.Frame(self.app)
+        q = queue.Queue()
+        batches = []
+        drainer = QueueDrainer(frame, q, batches.append, batch=True, active_ms=50)
+        drainer.start()
+        q.put("a")
+        q.put("b")
+        drainer.step()
+        self.assertEqual(batches, [["a", "b"]])
+
+        q2 = queue.Queue()
+        seen = []
+        errs = []
+
+        def on_item(x):
+            if x == "bad":
+                raise ValueError("boom")
+            seen.append(x)
+
+        d2 = QueueDrainer(frame, q2, on_item, on_error=errs.append, active_ms=50)
+        d2.start()
+        q2.put("bad")
+        q2.put("good")
+        d2.step()
+        self.assertEqual(seen, ["good"])
+        self.assertEqual(len(errs), 1)
+        self.assertTrue(d2.active)
+        frame.destroy()
 
 
 class SiteWizardFatalTest(unittest.TestCase):
