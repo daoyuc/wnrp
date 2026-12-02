@@ -20,7 +20,7 @@ from . import app_paths, file_backup, mail_sink
 from .config import IS_WIN
 from .i18n import t
 
-MAIL_DIR_NAME = "mail"
+MAIL_DIR_NAME = mail_sink.MAIL_DIR_NAME
 SHIM_NAME = "phpvm-sendmail.sh"
 
 #: 我们写入 ini 的标记行（成对出现：标记 + sendmail_path）
@@ -88,13 +88,8 @@ def smtp_port() -> int:
 
 
 def mail_dir() -> str:
-    """捕获目录（``<数据目录>/mail``，必要时创建）。"""
-    base = app_paths.data_file(MAIL_DIR_NAME)
-    try:
-        os.makedirs(base, exist_ok=True)
-    except OSError:
-        pass
-    return base
+    """捕获目录（``<数据目录>/mail``，必要时创建；单一来源在 :mod:`core.mail_sink`）。"""
+    return mail_sink.mail_dir()
 
 
 def shim_path() -> str:

@@ -6916,7 +6916,7 @@
  "插件 key 重复：{key}（{name} 已跳过）": {
   "count": 1,
   "files": [
-   "core/plugins/__init__.py"
+   "core/plugins/discovery.py"
   ]
  },
  "插件 {key} 已{action}，重启 phpvm 后生效": {
@@ -6928,13 +6928,13 @@
  "插件 {name} 加载失败：{err}": {
   "count": 1,
   "files": [
-   "core/plugins/__init__.py"
+   "core/plugins/discovery.py"
   ]
  },
  "插件 {name} 缺少有效的 MANIFEST，已跳过": {
   "count": 1,
   "files": [
-   "core/plugins/__init__.py"
+   "core/plugins/discovery.py"
   ]
  },
  "插件 {name} 面板加载失败：{err}": {
@@ -7794,7 +7794,7 @@
  "未勾选任何开机自启的 PHP 版本，已按「仅最新版本」处理": {
   "count": 1,
   "files": [
-   "core/service_group.py"
+   "core/php_scope.py"
   ]
  },
  "未勾选任何版本，开机时按「仅最新版本」处理": {
@@ -7957,7 +7957,7 @@
  "未找到 PHP 版本：{names}": {
   "count": 2,
   "files": [
-   "core/service_group.py"
+   "core/php_scope.py"
   ]
  },
  "未找到 error.log，跳过": {
@@ -8374,7 +8374,7 @@
  "未知的 PHP 启动策略：{scope}，已按「仅最新版本」处理": {
   "count": 1,
   "files": [
-   "core/service_group.py"
+   "core/php_scope.py"
   ]
  },
  "未知的面板消息：{kind}": {

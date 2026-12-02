@@ -67,7 +67,7 @@
 |---|---|---|---|---|
 | Batch 0 | 架构台账建立 + 修复 `DEFAULT_SETTINGS` 遗漏与 i18n CI 门禁 | `core/config.py`、`i18n/*/01b_managers.json`、`docs/GOVERNANCE.md`、`docs/README.md` | 已完成 | 已清基线缺陷，恢复全绿 CI |
 | Batch 1 | 基础设施归一：文件原子写/私有权限、隐藏窗口标志、Quota Helper 调用 | `core/file_backup.py`、`core/process_utils.py`、`core/ssh_store.py`、`core/db/*`、`core/quota_hard.py`、`core/disk_quota.py` 等 | 已完成 | 已消除 `core.db -> core.ssh_store` 耦合与重复原子写/helper 调用（ADR 34） |
-| Batch 2 | 消除 `core/` 全部 4 处循环依赖，达成严格 DAG | `core/modules.py`、`core/plugins/*`、`core/mail_*`、`core/crash_watchdog.py`、`core/service_group.py` | 待执行 | 保持全部对外 API 与单测兼容 |
+| Batch 2 | 消除 `core/` 全部 4 处循环依赖，达成严格 DAG | `core/modules.py`、`core/plugins/*`、`core/mail_*`、`core/crash_watchdog.py`、`core/service_group.py`、`core/php_scope.py` | 已完成 | `core/` 顶层与延迟循环均清零（ADR 35） |
 | Batch 3 | 统一 UI 队列消费原语 `QueueDrainer` + 修复 `MysqlPanel` 契约与主题钩子 | `ui/window_utils.py`、各 `ui/*_panel.py` / `ui/*_dialog.py` | 待执行 | 消除销毁竞态 Tcl 噪音与双轨轮询 |
 | Batch 4 | 解耦 `cli.py` 巨石为 `cli_app/` 领域模块（契约字节级等价） | `cli.py`、`cli_app/*` | 待执行 | 支持多 Agent 按领域并行演进 CLI |
 | Batch 5 | 解耦 `ui/main_window.py`（抽离设置页、关于页与托盘菜单构建） | `ui/main_window.py`、独立设置与关于面板、`ui/tray.py` | 待执行 | 主窗口收敛为纯壳层协调者 |
@@ -84,3 +84,4 @@
 - **基线验证（`d30e082`）**：在隔离 worktree `refactor/arch-governance` 测得单元测试 836 通过（15 跳过），`_docs_cli.py --check` 通过，`_i18n_scan.py --fail-under=0` 失败（缺失 1 条），`DEFAULT_SETTINGS` 漏登 3 项设置。
 - **Batch 0（完成）**：建立 `docs/GOVERNANCE.md` 并在 `docs/README.md` 登记；在 `core/config.py::DEFAULT_SETTINGS` 补登 `last_page` / `log_last_source` / `mail_php` 并补 `tests/test_config.py` 跨重启持久化回归测试；补齐 4 语言 `01b_managers.json` 缺失词条，恢复 `_i18n_scan.py --fail-under=0` 零缺失通过。
 - **Batch 1（完成）**：收敛 `set_secret_permissions` / `atomic_write_json` / `backup(..., secret=True)` 至 `core/file_backup.py`，迁移 `ssh_store` / `ssh_manager` / `db/{store,audit,mysql_cli}` / `config` / `crash_watchdog` / `recover_history`，消除 `core.db -> core.ssh_store` 跨领域依赖并修复 `db_connections.json.bak` 权限缺口；收敛 `no_window_flags()` 至 `core/process_utils.py` 并清理全部散落 `CREATE_NO_WINDOW`/`0x08000000`；收敛 `quota_hard.invoke_helper()` 消除 `disk_quota._invoke` 重复；沉淀 ADR 34。
+- **Batch 2（完成）**：拆出 `core/plugins/discovery.py` 与 `core/php_scope.py`，下沉 `keymouse` 能力判定至 `collector.py`、下沉 `mail_dir()` 至 `mail_sink.py`，将 `core/` 全部 4 处延迟导入循环清零为严格 DAG（移除 `ServiceGroup(pm, None, None)` 临时拼装）；沉淀 ADR 35。

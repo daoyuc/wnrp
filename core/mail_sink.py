@@ -21,9 +21,11 @@ import socketserver
 import threading
 import time
 
+from . import app_paths
 from .i18n import t
 
 DEFAULT_PORT = 1025
+MAIL_DIR_NAME = "mail"
 
 _server = None
 _thread = None
@@ -43,11 +45,14 @@ def _install_atexit() -> None:
         _atexit_installed = True
 
 
-def _mail_dir() -> str:
-    """捕获目录（延迟导入 ``mail_catcher`` 以避免循环依赖）。"""
-    from . import mail_catcher
-
-    return mail_catcher.mail_dir()
+def mail_dir() -> str:
+    """捕获目录（``<数据目录>/mail``，必要时创建）。"""
+    base = app_paths.data_file(MAIL_DIR_NAME)
+    try:
+        os.makedirs(base, exist_ok=True)
+    except OSError:
+        pass
+    return base
 
 
 def _next_name() -> str:
@@ -67,7 +72,7 @@ def _store(envelope_from: str, envelope_to: list[str], lines: list[str]) -> str:
         "X-phpvm-Envelope-To: %s" % ", ".join(envelope_to),
     ]
     body = "\r\n".join(lines)
-    path = os.path.join(_mail_dir(), _next_name())
+    path = os.path.join(mail_dir(), _next_name())
     with open(path, "wb") as f:
         f.write(("\r\n".join(head) + "\r\n" + body).encode("utf-8", "replace"))
     return path

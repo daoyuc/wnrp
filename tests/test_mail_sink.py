@@ -31,7 +31,7 @@ class MailSinkTest(unittest.TestCase):
         _i18n.set_language("zh_CN")
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        patches = [mock.patch.object(mail_catcher, "mail_dir", lambda: self.dir.name)]
+        patches = [mock.patch.object(mail_sink, "mail_dir", lambda: self.dir.name)]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)

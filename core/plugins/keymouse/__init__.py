@@ -13,13 +13,16 @@
 导入本模块**不得**装钩子、不得起线程 —— 面板与 CLI 会 import 它读 MANIFEST。
 """
 import os
-import sys
 
 from ... import app_paths, autostart
-from ...config import IS_WIN
 from ..base import PluginSpec
-
-IS_MAC = sys.platform == "darwin"
+from .collector import (
+    IS_MAC,
+    open_permission_settings,
+    permission_state,
+    request_permission,
+    supported,
+)
 
 MANIFEST = PluginSpec(
     key="keymouse",
@@ -39,38 +42,6 @@ PAUSE_FILE_NAME = os.path.join("plugins", "keymouse", "paused")
 # --------------------------------------------------------------------------- #
 # 平台 / 后台进程
 # --------------------------------------------------------------------------- #
-def supported() -> bool:
-    """当前平台是否支持采集（Windows 低层钩子 / macOS CGEventTap）。"""
-    return IS_WIN or IS_MAC
-
-
-def permission_state() -> dict:
-    """采集授权状态：macOS 需「输入监控」，Windows 无需授权。"""
-    if IS_MAC:
-        from . import collector_mac
-
-        return collector_mac.permission()
-    return {"required": False, "granted": True, "settings_url": ""}
-
-
-def request_permission() -> bool:
-    """触发一次系统授权（仅 macOS 有意义），已授权返回 True。"""
-    if not IS_MAC:
-        return True
-    from . import collector_mac
-
-    return collector_mac.request_trust()
-
-
-def open_permission_settings() -> bool:
-    """打开系统设置里的「输入监控」授权面板（仅 macOS）。"""
-    if not IS_MAC:
-        return False
-    from . import collector_mac
-
-    return collector_mac.open_permission_settings()
-
-
 def daemon_script_path() -> str:
     return os.path.join(app_paths.package_dir(), "core", "plugins", "keymouse",
                         "daemon.py")

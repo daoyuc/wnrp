@@ -372,11 +372,11 @@ def _boot_php_names(cfg: Config, pm: PhpManager, versions: dict) -> set[str]:
     复用已扫描结果（写入 pm.versions）避免重复扫描；策略解析失败时抛异常，
     由调用方决定保守策略。
     """
-    from core.service_group import PHP_SCOPE_NEWEST, ServiceGroup
+    from core.php_scope import PHP_SCOPE_NEWEST, select_php_targets
 
     scope = cfg.get_setting("autostart_php_scope", PHP_SCOPE_NEWEST)
     pm.versions = list(versions.values())
-    targets, _ = ServiceGroup(pm, None, None).php_targets(scope)
+    targets, _ = select_php_targets(pm, scope)
     return {v.name for v in targets}
 
 

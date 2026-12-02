@@ -41,19 +41,15 @@ class FakePhp:
         return (v.name in self._running), []
 
 
-def _stub_group(boot_names, boom=False):
-    """替身 ServiceGroup：php_targets 直接回放「本次开机集合」。"""
+def _stub_selector(boot_names, boom=False):
+    """替身 php_scope.select_php_targets：直接回放「本次开机集合」。"""
 
-    class Stub:
-        def __init__(self, mgr, *rest):
-            self.pm = mgr
+    def _select(mgr, scope, names=None):
+        if boom:
+            raise RuntimeError("bad scope")
+        return [FakeVersion(n) for n in boot_names], []
 
-        def php_targets(self, scope, names=None):
-            if boom:
-                raise RuntimeError("bad scope")
-            return [FakeVersion(n) for n in boot_names], []
-
-    return Stub
+    return _select
 
 
 class PruneWatchTest(unittest.TestCase):
@@ -67,8 +63,8 @@ class PruneWatchTest(unittest.TestCase):
         pm = FakePhp(names, running)
         versions = {v.name: v for v in pm.versions}
         state = {"watch": {n: {"count": 0} for n in (watch if watch is not None else names)}}
-        with mock.patch("core.service_group.ServiceGroup",
-                        _stub_group(boot or [], boom)):
+        with mock.patch("core.php_scope.select_php_targets",
+                        _stub_selector(boot or [], boom)):
             cw._prune_watch_for_boot(cfg, pm, versions, state)
         return state["watch"]
 
@@ -109,15 +105,12 @@ class PruneWatchTest(unittest.TestCase):
         versions = {v.name: v for v in pm.versions}
         seen: dict = {}
 
-        class Stub:
-            def __init__(self, mgr, *rest):
-                seen["mgr"] = mgr
+        def _fake_select(mgr, scope, names=None):
+            seen["mgr"] = mgr
+            seen["scope"] = scope
+            return [FakeVersion("php74")], []
 
-            def php_targets(self, scope, names=None):
-                seen["scope"] = scope
-                return [FakeVersion("php74")], []
-
-        with mock.patch("core.service_group.ServiceGroup", Stub):
+        with mock.patch("core.php_scope.select_php_targets", _fake_select):
             boot = cw._boot_php_names(cfg, pm, versions)
         self.assertEqual(boot, {"php74"})
         self.assertEqual(seen["scope"], "custom")

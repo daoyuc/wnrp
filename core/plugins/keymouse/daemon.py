@@ -30,7 +30,7 @@ from core import process_utils as pu  # noqa: E402
 from core.config import Config, IS_WIN  # noqa: E402
 from core.plugins import settings as plugin_settings  # noqa: E402
 from core.plugins.keymouse import collector as collector_mod  # noqa: E402
-from core.plugins.keymouse import permission_state, supported  # noqa: E402
+from core.plugins.keymouse.collector import permission_state, supported  # noqa: E402
 from core.plugins.keymouse import store  # noqa: E402
 
 STATE_DIR_NAME = os.path.join("plugins", "keymouse")

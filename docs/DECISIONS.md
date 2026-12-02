@@ -246,3 +246,9 @@
 - **背景**：代码演进过程中出现三处明显的平行实现与跨领域耦合：① `core/db/store.py`、`core/db/audit.py`、`core/db/mysql_cli.py` 直接从 `core/ssh_store.py` 导入 `set_secret_permissions`，且 `ssh_store` 与 `db/store` 各复制了一份 `_atomic_write*`（而 `db/store` 漏给 `.bak` 收紧权限），`config` / `crash_watchdog` / `recover_history` 也各自手写 JSON 落盘；② `CREATE_NO_WINDOW` 与魔数 `0x08000000` 散落 7 个模块；③ `core/disk_quota.py::_invoke` 与 `core/quota_hard.py::_invoke` 完全重复。
 - **决策**：① 将 `set_secret_permissions()`、`atomic_write_json()` 与 `backup(..., secret=True)` 收敛到 `core/file_backup.py`（保持纯标准库叶子模块，零内部依赖），全部配置/凭据/状态 JSON 落盘迁移到该单一实现，彻底消除 `core.db -> core.ssh_store` 跨领域耦合。② 在 `core/process_utils.py` 提供 `no_window_flags()`，全部隐藏子进程窗口调用统一经此获取。③ 在 `core/quota_hard.py` 暴露 `invoke_helper()`，由 `core/disk_quota.py` 复用，不引入多余浅包装模块。
 - **影响**：`core/file_backup.py` 成为写安全与私有权限的唯一落点，后续新增凭据存储或原子 JSON 状态文件禁止再手写 `mkstemp + os.replace` 或 `icacls`；`db_connections.json.bak` 同步获得与主文件一致的私有权限。`tests/test_file_backup.py` 覆盖跨平台权限收紧、秘密备份与原子 JSON 落盘。
+
+## 35. `core/` 依赖收敛为严格无环 DAG（消除 4 处延迟导入循环）
+
+- **背景**：静态依赖分析发现 `core/` 虽然没有顶层循环，但存在 4 处靠函数内延迟导入掩盖的双向依赖：`core.modules ↔ core.plugins`、`core.plugins.keymouse ↔ daemon`、`core.mail_catcher ↔ core.mail_sink`、`core.crash_watchdog ↔ core.service_group`（后者还迫使守护进程构造 `ServiceGroup(pm, None, None)` 假对象）。
+- **决策**：按单一职责把共享低层逻辑下沉到被依赖方，消除全部 4 处循环：① 拆出 `core/plugins/discovery.py` 承载 `discover/reload/get`，`core/modules.py` 单向依赖 `discovery`，`core/plugins/__init__.py` 单向依赖 `modules` 与 `discovery`；② 将 `keymouse` 平台能力与权限判定迁至 `core/plugins/keymouse/collector.py`，`daemon.py` 不再反向 import 包根；③ 将 `mail_dir()` 收敛到 `core/mail_sink.py`，`mail_catcher` 单向依赖 `mail_sink`；④ 拆出 `core/php_scope.py` 承载 PHP 启动范围策略，`service_group` 与 `crash_watchdog` 均单向依赖 `php_scope`（不再需要 `ServiceGroup(pm, None, None)`）。
+- **影响**：`core/` 全量依赖图（含函数内延迟导入）成为严格 DAG；所有既有公开函数名与行为保持向后兼容，后续新增跨模块调用禁止再以延迟导入掩盖循环依赖。

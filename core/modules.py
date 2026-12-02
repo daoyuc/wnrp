@@ -47,11 +47,11 @@ def _load_modules() -> list[dict]:
     """内置模块 + 插件声明投影（插件发现失败时退化为仅内置）。"""
     items = [dict(m) for m in _BUILTIN]
     try:
-        from . import plugins
+        from .plugins import discovery
     except Exception:  # noqa: BLE001 - 插件子系统不可用不应阻断主程序
         return items
     try:
-        specs = plugins.discover()
+        specs = discovery.discover()
     except Exception:  # noqa: BLE001
         return items
     for spec in specs:
