@@ -37,7 +37,7 @@ class DiskQuotaTest(unittest.TestCase):
         payload = json.dumps({"ok": True, "supported": True, "fs_type": "xfs"})
         with mock.patch.object(disk_quota.quota_hard, "available",
                                return_value=(True, "")), \
-                mock.patch.object(disk_quota.pu, "run_cmd",
+                mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")) as run:
             ok, data = disk_quota.probe(cfg, "/www/app.test")
         self.assertTrue(ok)
@@ -59,7 +59,7 @@ class DiskQuotaTest(unittest.TestCase):
         payload = json.dumps({"ok": True, "report": "Project Used\n10001 2G"})
         with mock.patch.object(disk_quota.quota_hard, "available",
                                return_value=(True, "")), \
-                mock.patch.object(disk_quota.pu, "run_cmd",
+                mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")) as run:
             ok, data = disk_quota.status(cfg, "/www/app.test")
         self.assertTrue(ok)
@@ -72,7 +72,7 @@ class DiskQuotaTest(unittest.TestCase):
                               "reason": "需 prjquota"})
         with mock.patch.object(disk_quota.quota_hard, "available",
                                return_value=(True, "")), \
-                mock.patch.object(disk_quota.pu, "run_cmd",
+                mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")):
             data = disk_quota.report(cfg, "/www/app.test")
         self.assertEqual(data["backend"], "project")
@@ -85,7 +85,7 @@ class DiskQuotaTest(unittest.TestCase):
         payload = json.dumps({"ok": True})
         with mock.patch.object(disk_quota.quota_hard, "available",
                                return_value=(True, "")), \
-                mock.patch.object(disk_quota.pu, "run_cmd",
+                mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")) as run:
             disk_quota.probe(cfg, "/www/app.test")
             disk_quota.status(cfg, "/www/app.test")

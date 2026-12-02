@@ -11,9 +11,10 @@
 docroot 白名单校验在 helper 内做，见 tools/phpvm_quota_helper.py）。
 真正的 `disk-set`（写配额）留到 P2b，等环境确认支持后再做。
 """
-from . import process_utils as pu
-from .i18n import t
+import sys
+
 from . import quota_hard
+from .i18n import t
 
 BACKEND_KEY = "disk_quota_backend"   # "off" | "project"
 ROOT_KEY = "disk_quota_root"         # docroot 白名单根
@@ -42,7 +43,6 @@ def quota_root(config=None) -> str:
 
 def available(config=None) -> tuple[bool, str]:
     """探测前提：Linux + helper 可执行（与 cgroup 硬限制共用同一 helper）。"""
-    import sys
     if not sys.platform.startswith("linux"):
         return False, t("磁盘配额仅 Linux 支持")
     ok, reason = quota_hard.available(config)
@@ -52,25 +52,10 @@ def available(config=None) -> tuple[bool, str]:
 
 
 def _invoke(config, action: str, docroot: str) -> tuple[bool, dict]:
-    ok, reason = available(config)
-    if not ok:
-        return False, {"ok": False, "error": reason}
-    cmd = ["sudo", "-n", quota_hard.helper_path(config), action,
-           docroot, quota_root(config)]
-    code, out, err_text = pu.run_cmd(cmd, timeout=20)
-    text = (out or "").strip()
-    import json
-    try:
-        data = json.loads(text) if text else {}
-    except (ValueError, TypeError):
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
-    if code != 0 or not data.get("ok"):
-        data["ok"] = False
-        data["error"] = data.get("error") or err_text.strip() or out.strip() \
-            or t("helper 调用失败（sudo 需要 root 或 sudoers 授权）")
-    return bool(data.get("ok")), data
+    return quota_hard.invoke_helper(
+        config, action, docroot, quota_root(config),
+        timeout=20, available_fn=available,
+    )
 
 
 def probe(config, docroot: str) -> tuple[bool, dict]:

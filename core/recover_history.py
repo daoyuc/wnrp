@@ -9,7 +9,7 @@ import os
 import threading
 import time
 
-from . import app_paths
+from . import app_paths, file_backup
 
 # 落盘到可写数据目录（安装包场景包目录只读，见 core/app_paths.py）
 _HISTORY_FILE = app_paths.data_file("recover_history.json")
@@ -50,8 +50,9 @@ def append(version: str, action: str, detail: str) -> list[dict]:
         history.insert(0, entry)
         del history[_MAX_ENTRIES:]
         try:
-            with open(_HISTORY_FILE, "w", encoding="utf-8") as f:
-                json.dump(history, f, ensure_ascii=False, indent=1)
+            file_backup.atomic_write_json(
+                _HISTORY_FILE, history, indent=1, fsync=False, prefix=".recover-",
+            )
         except OSError:
             pass
         return history

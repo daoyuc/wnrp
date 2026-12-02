@@ -13,8 +13,7 @@ import os
 import time
 from typing import Any, Optional
 
-from core import app_paths
-from core.ssh_store import set_secret_permissions
+from core import app_paths, file_backup
 
 AUDIT_DIR_NAME = "db_audit"
 MAX_SQL_CHARS = 8000
@@ -66,7 +65,7 @@ def append(entry: dict) -> dict:
         f.write(line)
         f.flush()
         os.fsync(f.fileno())
-    set_secret_permissions(path)
+    file_backup.set_secret_permissions(path)
     rec["_path"] = path
     return rec
 

@@ -14,10 +14,70 @@
 - 调用方判断「文件是否存在」的语义不变：源文件不存在时 :func:`backup`
   返回空串且不创建备份（如「仅覆盖时才备份」的 vhost 写入）。
 """
+import json
 import os
 import shutil
+import subprocess
+import sys
+import tempfile
 
 DEFAULT_SUFFIX = ".bak"
+IS_WIN = sys.platform.startswith("win")
+
+
+def set_secret_permissions(path: str) -> bool:
+    """收紧为「仅当前用户可读写」；失败静默返回 False（不影响写入成功）。
+
+    - POSIX：``chmod 0600``；
+    - Windows：``icacls /inheritance:r /grant:r <当前用户>:F``（隐藏窗口）。
+    """
+    if not path or not os.path.exists(path):
+        return False
+    try:
+        if IS_WIN:
+            user = (os.environ.get("USERNAME") or "").strip()
+            if not user:
+                return False
+            subprocess.run(
+                ["icacls", path, "/inheritance:r", "/grant:r", f"{user}:F"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                check=False, timeout=10,
+            )
+            return True
+        os.chmod(path, 0o600)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def atomic_write_json(path: str, payload, *, indent: int | None = 2,
+                      secret: bool = False, fsync: bool = True,
+                      prefix: str = ".phpvm-") -> None:
+    """原子写入 JSON（同目录临时文件 + ``os.replace``），写一半崩溃不损毁原文件。
+
+    ``secret=True`` 时在替换前后均收紧文件权限（0600 / Windows icacls）。
+    """
+    parent = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=prefix, suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=indent)
+            f.flush()
+            if fsync:
+                os.fsync(f.fileno())
+        if secret:
+            set_secret_permissions(tmp)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    if secret:
+        set_secret_permissions(path)
 
 
 def backup_path(path: str, suffix: str = DEFAULT_SUFFIX) -> str:
@@ -30,16 +90,20 @@ def has_backup(path: str, suffix: str = DEFAULT_SUFFIX) -> bool:
     return bool(path) and os.path.exists(backup_path(path, suffix))
 
 
-def backup(path: str, suffix: str = DEFAULT_SUFFIX) -> str:
+def backup(path: str, suffix: str = DEFAULT_SUFFIX, *,
+           secret: bool = False) -> str:
     """把 ``path`` 备份为 ``<path><suffix>``，返回备份路径。
 
     - ``path`` 为空或不存在：返回空串（不创建备份，语义同「无需备份」）；
+    - ``secret=True``：对备份文件同样收紧权限（凭据文件必选）；
     - 复制失败：抛出 OSError（调用方应中止写入，不要在没有备份时改文件）。
     """
     if not path or not os.path.exists(path):
         return ""
     target = backup_path(path, suffix)
     shutil.copy2(path, target)
+    if secret:
+        set_secret_permissions(target)
     return target
 
 

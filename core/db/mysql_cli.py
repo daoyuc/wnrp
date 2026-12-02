@@ -15,8 +15,8 @@ import tempfile
 import time
 from typing import Optional
 
+from core import file_backup
 from core.i18n import t
-from core.ssh_store import set_secret_permissions
 
 from .base import (
     SYSTEM_SCHEMAS_MYSQL,
@@ -268,7 +268,7 @@ class MysqlCliDriver:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines) + "\n")
-            set_secret_permissions(path)
+            file_backup.set_secret_permissions(path)
         except OSError:
             try:
                 os.remove(path)

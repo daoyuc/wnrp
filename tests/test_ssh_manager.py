@@ -141,7 +141,8 @@ class _Base(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"PHPVM_SSH_KNOWN_HOSTS": self.known})
         env.start()
         self.addCleanup(env.stop)
-        perm = mock.patch.object(ssh_store, "set_secret_permissions", return_value=True)
+        from core import file_backup
+        perm = mock.patch.object(file_backup, "set_secret_permissions", return_value=True)
         self.perm = perm.start()
         self.addCleanup(perm.stop)
         self.key_path = os.path.join(self.root, "id_test")

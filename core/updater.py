@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
-from . import app_paths
+from . import app_paths, process_utils as pu
 from .i18n import t
 from .net_ssl import ssl_context
 from .version import (APP_NAME, GITHUB_REPO, PLATFORM_SUFFIX, RELEASES_API,
@@ -342,7 +342,7 @@ def _apply_windows(pkg_path: str) -> tuple[bool, str]:
     except OSError as e:
         return False, t("无法创建升级脚本：{err}", err=e)
 
-    flags = 0x08000000  # CREATE_NO_WINDOW：不弹出控制台窗口
+    flags = pu.no_window_flags()
     try:
         subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True)
     except OSError as e:

@@ -20,7 +20,8 @@ class DbStoreTest(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"PHPVM_DB_CONNECTIONS": self.path})
         env.start()
         self.addCleanup(env.stop)
-        mock.patch.object(store, "set_secret_permissions", return_value=True).start()
+        from core import file_backup
+        mock.patch.object(file_backup, "set_secret_permissions", return_value=True).start()
         self.addCleanup(mock.patch.stopall)
 
     def test_add_mysql_hides_password_in_public(self):

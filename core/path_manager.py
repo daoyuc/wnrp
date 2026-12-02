@@ -14,6 +14,7 @@ import re
 import sys
 import threading
 
+from . import process_utils as pu
 from .config import IS_WIN, WNRP_ROOT
 
 # 终端 PHP 二进制文件名
@@ -253,8 +254,9 @@ def _run_php_v(d: str) -> str:
         import subprocess
 
         kw: dict = {"capture_output": True, "text": True, "timeout": 10}
-        if IS_WIN:
-            kw["creationflags"] = subprocess.CREATE_NO_WINDOW
+        flags = pu.no_window_flags()
+        if flags:
+            kw["creationflags"] = flags
         proc = subprocess.run([os.path.join(d, _PHP_BIN), "-v"], **kw)
         text = proc.stdout or proc.stderr
         m = re.search(r"PHP\s+([0-9]+\.[0-9]+\.[0-9]+)", text)

@@ -17,6 +17,8 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from core import process_utils as pu
+
 GIT = "git"
 DEFAULT_TIMEOUT = 6.0
 DEFAULT_WORKERS = 4
@@ -96,8 +98,9 @@ def _run(path: str, args: list[str], timeout: float = DEFAULT_TIMEOUT):
     cmd = [exe, "--no-optional-locks", "-c", "core.quotePath=false",
            "-C", path, *args]
     kwargs: dict = {}
-    if os.name == "nt":
-        kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+    flags = pu.no_window_flags()
+    if flags:
+        kwargs["creationflags"] = flags
     return subprocess.run(
         cmd, capture_output=True, text=True, timeout=timeout, env=_env(),
         encoding="utf-8", errors="replace", **kwargs)

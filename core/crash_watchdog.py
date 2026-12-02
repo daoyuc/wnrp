@@ -29,7 +29,7 @@ _APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # phpvm 
 if _APP_DIR not in sys.path:
     sys.path.insert(0, _APP_DIR)
 
-from core import app_paths  # noqa: E402
+from core import app_paths, file_backup  # noqa: E402
 from core import process_utils as pu  # noqa: E402
 from core import recover_history  # noqa: E402
 from core.config import Config, IS_WIN  # noqa: E402
@@ -131,7 +131,7 @@ def spawn() -> tuple[bool, str]:
                 pyw = "pythonw"
             subprocess.Popen(
                 [pyw, script],
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=pu.no_window_flags(),
                 close_fds=True,
             )
         else:
@@ -216,16 +216,12 @@ def _load_state() -> dict:
 
 
 def _save_state(state: dict) -> None:
-    tmp = STATE_FILE + ".tmp"
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(state, f, ensure_ascii=False)
-        os.replace(tmp, STATE_FILE)
+        file_backup.atomic_write_json(
+            STATE_FILE, state, indent=None, fsync=False, prefix=".watchdog-",
+        )
     except OSError:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
+        pass
 
 
 def _ensure_watch(state: dict, version: str, rec: dict | None = None) -> None:

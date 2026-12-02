@@ -17,7 +17,8 @@ class DbAuditTest(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        mock.patch.object(audit, "set_secret_permissions", return_value=True).start()
+        from core import file_backup
+        mock.patch.object(file_backup, "set_secret_permissions", return_value=True).start()
         self.addCleanup(mock.patch.stopall)
 
     def test_append_and_list(self):

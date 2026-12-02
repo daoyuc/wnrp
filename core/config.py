@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-from . import app_paths
+from . import app_paths, file_backup
 
 IS_WIN = sys.platform.startswith("win")
 
@@ -172,17 +172,12 @@ class Config:
 
     def save(self) -> None:
         data = {"ports": self.ports, "settings": self.settings}
-        # 原子写：先写临时文件再 os.replace，写一半崩溃/断电也不会损坏正式配置
-        tmp = self.config_path + ".tmp"
         try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, self.config_path)
+            file_backup.atomic_write_json(
+                self.config_path, data, indent=2, fsync=False, prefix=".config-",
+            )
         except OSError:
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
+            pass
 
     def get_setting(self, key: str, default=None):
         return self.settings.get(key, DEFAULT_SETTINGS.get(key, default))

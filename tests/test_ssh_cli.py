@@ -48,9 +48,10 @@ class SshCliTest(_Lang):
         # 播种行为本身由 test_snippet_list_seeds_builtin_snippets_on_first_use 守。
         self.cfg = FakeConfig(
             settings={"ssh_snippets_builtin": ssh_store.BUILTIN_SNIPPETS_VERSION})
+        from core import file_backup
         patches = [
             mock.patch.object(cli, "Config", return_value=self.cfg),
-            mock.patch.object(ssh_store, "set_secret_permissions", return_value=True),
+            mock.patch.object(file_backup, "set_secret_permissions", return_value=True),
         ]
         for p in patches:
             p.start()

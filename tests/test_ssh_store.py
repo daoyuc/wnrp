@@ -43,8 +43,9 @@ class _StoreBase(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         # 真正收紧权限在 Windows 上要起 icacls，测试里只验证「被调用」；
-        # 权限实现本身另有 PermissionsTest 逐分支验证。
-        perm = mock.patch.object(ssh_store, "set_secret_permissions", return_value=True)
+        # 权限实现本身另有 tests/test_file_backup.py 逐分支验证。
+        from core import file_backup
+        perm = mock.patch.object(file_backup, "set_secret_permissions", return_value=True)
         self.perm = perm.start()
         self.addCleanup(perm.stop)
         self.cfg = FakeConfig()
@@ -373,46 +374,6 @@ class BuiltinSnippetTest(unittest.TestCase):
                 self.assertNotIn("\n", snip["command"])
                 self.assertNotIn("rm ", snip["command"])
                 self.assertLessEqual(len(snip["command"]), ssh_store.MAX_COMMAND)
-
-
-class PermissionsTest(unittest.TestCase):
-    """权限收紧的两种平台实现（不依赖真实 chmod / icacls）。"""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.path = os.path.join(self._tmp.name, "secret.json")
-        with open(self.path, "w", encoding="utf-8") as f:
-            f.write("{}")
-
-    def test_posix_uses_0600(self):
-        with mock.patch.object(ssh_store, "IS_WIN", False), \
-                mock.patch.object(ssh_store.os, "chmod") as chmod:
-            self.assertTrue(ssh_store.set_secret_permissions(self.path))
-        chmod.assert_called_once_with(self.path, 0o600)
-
-    def test_windows_uses_icacls(self):
-        with mock.patch.object(ssh_store, "IS_WIN", True), \
-                mock.patch.dict(os.environ, {"USERNAME": "bob"}), \
-                mock.patch.object(ssh_store.subprocess, "run") as run:
-            self.assertTrue(ssh_store.set_secret_permissions(self.path))
-        cmd = run.call_args.args[0]
-        self.assertEqual(cmd[0], "icacls")
-        self.assertIn("bob:F", cmd)
-        self.assertIn("/inheritance:r", cmd)
-
-    def test_missing_file_or_user_is_false(self):
-        self.assertFalse(ssh_store.set_secret_permissions(""))
-        self.assertFalse(ssh_store.set_secret_permissions(
-            os.path.join(self._tmp.name, "nope")))
-        with mock.patch.object(ssh_store, "IS_WIN", True), \
-                mock.patch.dict(os.environ, {"USERNAME": ""}):
-            self.assertFalse(ssh_store.set_secret_permissions(self.path))
-
-    def test_chmod_failure_is_silent(self):
-        with mock.patch.object(ssh_store, "IS_WIN", False), \
-                mock.patch.object(ssh_store.os, "chmod", side_effect=OSError("denied")):
-            self.assertFalse(ssh_store.set_secret_permissions(self.path))
 
 
 if __name__ == "__main__":

@@ -12,16 +12,12 @@
 import json
 import os
 import re
-import subprocess
-import sys
-import tempfile
 import time
 import uuid
 
 from . import app_paths, file_backup
 from .i18n import t
 
-IS_WIN = sys.platform.startswith("win")
 HOSTS_FILE = "ssh_hosts.json"
 SNIPPETS_KEY = "ssh_snippets"
 DATA_VERSION = 1
@@ -64,48 +60,6 @@ def default_key_path() -> str:
         if os.path.isfile(path):
             return path
     return ""
-
-
-def set_secret_permissions(path: str) -> bool:
-    """收紧为「仅当前用户可读写」；失败静默返回 False（不影响写入成功）。"""
-    if not path or not os.path.exists(path):
-        return False
-    try:
-        if IS_WIN:
-            user = (os.environ.get("USERNAME") or "").strip()
-            if not user:
-                return False
-            subprocess.run(
-                ["icacls", path, "/inheritance:r", "/grant:r", f"{user}:F"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                check=False, timeout=10,
-            )
-            return True
-        os.chmod(path, 0o600)
-        return True
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
-def _atomic_write_json(path: str, payload: dict) -> None:
-    parent = os.path.dirname(os.path.abspath(path)) or "."
-    os.makedirs(parent, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".ssh-", suffix=".tmp", dir=parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        set_secret_permissions(tmp)
-        os.replace(tmp, path)
-    except OSError:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        raise
-    set_secret_permissions(path)
 
 
 def _now() -> str:
@@ -268,10 +222,11 @@ def load_hosts() -> list[dict]:
 def save_hosts(hosts: list[dict]) -> None:
     """整表落盘（先备份，再原子替换；备份同样收紧权限）。"""
     path = hosts_path()
-    bak = file_backup.backup(path)
-    if bak:
-        set_secret_permissions(bak)
-    _atomic_write_json(path, {"version": DATA_VERSION, "hosts": list(hosts)})
+    file_backup.backup(path, secret=True)
+    file_backup.atomic_write_json(
+        path, {"version": DATA_VERSION, "hosts": list(hosts)},
+        secret=True, prefix=".ssh-",
+    )
 
 
 def find_host(hosts: list[dict], target: str) -> dict | None:

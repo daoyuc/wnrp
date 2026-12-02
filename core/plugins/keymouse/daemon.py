@@ -204,8 +204,9 @@ def spawn() -> tuple[bool, str]:
     script = os.path.abspath(__file__)
     args = autostart.hidden_python_args(script)
     kwargs = {"cwd": _APP_DIR, "close_fds": True}
-    if IS_WIN:
-        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+    flags = pu.no_window_flags()
+    if flags:
+        kwargs["creationflags"] = flags
     try:
         subprocess.Popen(args, **kwargs)
     except OSError as e:

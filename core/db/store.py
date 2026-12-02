@@ -9,13 +9,11 @@ from __future__ import annotations
 import json
 import os
 import re
-import tempfile
 import time
 import uuid
 
 from core import app_paths, file_backup
 from core.i18n import t
-from core.ssh_store import set_secret_permissions
 
 from .base import ENGINES
 
@@ -43,26 +41,6 @@ def new_id() -> str:
     return f"conn-{uuid.uuid4().hex[:8]}"
 
 
-def _atomic_write(path: str, payload: dict) -> None:
-    parent = os.path.dirname(os.path.abspath(path)) or "."
-    os.makedirs(parent, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".dbconn-", suffix=".tmp", dir=parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        set_secret_permissions(tmp)
-        os.replace(tmp, path)
-    except OSError:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        raise
-    set_secret_permissions(path)
-
-
 def load_all() -> dict:
     path = connections_path()
     if not os.path.isfile(path):
@@ -84,12 +62,12 @@ def load_all() -> dict:
 
 def save_all(data: dict) -> None:
     path = connections_path()
-    file_backup.backup(path)
+    file_backup.backup(path, secret=True)
     payload = {
         "version": DATA_VERSION,
         "connections": list(data.get("connections") or []),
     }
-    _atomic_write(path, payload)
+    file_backup.atomic_write_json(path, payload, secret=True, prefix=".dbconn-")
 
 
 def list_connections(*, include_secret: bool = False) -> list[dict]:

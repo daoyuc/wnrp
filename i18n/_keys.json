@@ -1307,9 +1307,8 @@
   ]
  },
  "helper 调用失败（sudo 需要 root 或 sudoers 授权）": {
-  "count": 2,
+  "count": 1,
   "files": [
-   "core/disk_quota.py",
    "core/quota_hard.py"
   ]
  },

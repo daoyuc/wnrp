@@ -27,7 +27,7 @@ import subprocess
 import sys
 import time
 
-from . import app_paths, process_utils, ssh_store
+from . import app_paths, file_backup, process_utils, ssh_store
 from .i18n import t
 
 IS_WIN = sys.platform.startswith("win")
@@ -179,7 +179,7 @@ def _connect(host: dict, timeout: float = DEFAULT_TIMEOUT, trust: bool = False):
         path = known_hosts_path()
         try:
             client.save_host_keys(path)
-            ssh_store.set_secret_permissions(path)
+            file_backup.set_secret_permissions(path)
         except Exception:  # noqa: BLE001 - 写指纹失败不该让已成功的连接失败
             pass
     return client

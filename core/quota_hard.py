@@ -78,13 +78,18 @@ def unit_for(config, site_key: str) -> str:
     return str(mapping.get(str(site_key), "") or "").strip()
 
 
-def _invoke(config, action: str, *args: str) -> tuple[bool, dict]:
-    """通过 sudo -n 调用 helper；返回 (是否成功, 解析后的 JSON)。"""
-    ok, reason = available(config)
+def invoke_helper(config, action: str, *args: str, timeout: int = 25,
+                  available_fn=None) -> tuple[bool, dict]:
+    """通过 sudo -n 调用极窄配额 helper；返回 ``(是否成功, 解析后的 JSON)``。
+
+    ``core/quota_hard.py`` 与 ``core/disk_quota.py`` 共用的唯一 helper 调用入口。
+    """
+    check = available_fn or available
+    ok, reason = check(config)
     if not ok:
         return False, {"ok": False, "error": reason}
     cmd = ["sudo", "-n", helper_path(config), action, *args]
-    code, out, err_text = pu.run_cmd(cmd, timeout=25)
+    code, out, err_text = pu.run_cmd(cmd, timeout=timeout)
     text = (out or "").strip()
     try:
         data = json.loads(text) if text else {}
@@ -117,7 +122,7 @@ def apply(config, site_key: str, quota: dict) -> tuple[bool, dict]:
         args += ["--cpu", cpu]
     if mem:
         args += ["--mem", mem]
-    ok, data = _invoke(config, "set", *args)
+    ok, data = invoke_helper(config, "set", *args)
     data["unit"] = unit
     return ok, data
 
@@ -128,7 +133,7 @@ def clear(config, site_key: str) -> tuple[bool, dict]:
     if not unit:
         return True, {"ok": True, "skipped": True,
                       "message": t("站点未配置 unit，无需清除")}
-    ok, data = _invoke(config, "clear", unit)
+    ok, data = invoke_helper(config, "clear", unit)
     data["unit"] = unit
     return ok, data
 
@@ -139,7 +144,7 @@ def status(config, site_key: str) -> dict:
     if not unit:
         return {"ok": False, "unit": "",
                 "error": t("站点未配置 systemd unit")}
-    ok, data = _invoke(config, "show", unit)
+    ok, data = invoke_helper(config, "show", unit)
     data["unit"] = unit
     return data
 

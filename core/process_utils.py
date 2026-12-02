@@ -60,12 +60,22 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+def no_window_flags() -> int:
+    """Windows 下隐藏控制台子进程窗口的 creationflags；非 Windows 返回 0。
+
+    所有需要静默启动子进程的模块统一走本函数，避免散落 ``CREATE_NO_WINDOW``
+    或硬编码魔数 ``0x08000000``。
+    """
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
+
+
 def run_cmd(args: list[str], timeout: int = 15) -> tuple[int, str, str]:
     """执行命令，返回 (returncode, stdout, stderr)，均按文本解码。"""
     try:
         kw: dict = {"capture_output": True, "timeout": timeout}
-        if IS_WIN:
-            kw["creationflags"] = subprocess.CREATE_NO_WINDOW
+        flags = no_window_flags()
+        if flags:
+            kw["creationflags"] = flags
         p = subprocess.run(args, **kw)
         return p.returncode, _decode(p.stdout), _decode(p.stderr)
     except subprocess.TimeoutExpired:
@@ -88,8 +98,9 @@ def run_cmd_stdin(args: list[str], stdin_text: str = "", timeout: int = 15) -> t
             "capture_output": True,
             "timeout": timeout,
         }
-        if IS_WIN:
-            kw["creationflags"] = subprocess.CREATE_NO_WINDOW
+        flags = no_window_flags()
+        if flags:
+            kw["creationflags"] = flags
         p = subprocess.run(args, **kw)
         return p.returncode, _decode(p.stdout), _decode(p.stderr)
     except subprocess.TimeoutExpired:
@@ -725,7 +736,7 @@ def start_hidden(exe: str, args: list[str], workdir: str | None = None) -> tuple
             subprocess.Popen(
                 cmd,
                 cwd=workdir,
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=no_window_flags(),
                 close_fds=True,
             )
         else:
