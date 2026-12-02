@@ -577,6 +577,18 @@
    "core/project_config.py"
   ]
  },
+ "PHP {new}": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
+ "PHP {old} → {new}": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
  "PHP {php}（端口 {port}）当前未运行，访问会返回 502；请先在「PHP 版本管理」页启动该版本。": {
   "count": 1,
   "files": [
@@ -614,10 +626,9 @@
   ]
  },
  "PHP 版本": {
-  "count": 5,
+  "count": 4,
   "files": [
    "ui/dialogs.py",
-   "ui/download_dialog.py",
    "ui/php_panel.py",
    "ui/vhost_panel.py",
    "core/health_monitor.py"
@@ -1670,6 +1681,12 @@
    "core/project_config.py"
   ]
  },
+ "{k} 个已装版本可更新": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
  "{mark} 生效主配置已 include 站点目录 {dir}\n{main}  → include：{lines}": {
   "count": 1,
   "files": [
@@ -1775,6 +1792,12 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "{n} 条安全修复": {
+  "count": 1,
+  "files": [
+   "core/php_changelog.py"
+  ]
+ },
  "{n} 行": {
   "count": 1,
   "files": [
@@ -1845,6 +1868,12 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "{v} 个版本 · {i} 条变更": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
   ]
  },
  "· {d} → 已指向 127.0.0.1（自动跳过）": {
@@ -3848,6 +3877,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "含 {n} 条安全修复": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
  "启停 Windows 服务需要管理员权限。\n请以「管理员身份运行」phpvm 后再停止 {svc} 服务。": {
   "count": 1,
   "files": [
@@ -4513,6 +4548,18 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "官方完整日志": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
+ "官方日志中暂无 PHP {ver} 的更新说明": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
   ]
  },
  "官方模板 {name}": {
@@ -5387,7 +5434,7 @@
   ]
  },
  "已安装": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/download_dialog.py",
    "cli_app/cmd_data.py"
@@ -7323,6 +7370,12 @@
    "core/backup_bundle.py"
   ]
  },
+ "无法打开浏览器：{err}": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
  "无法打开终端": {
   "count": 3,
   "files": [
@@ -7641,6 +7694,18 @@
    "core/hosts_manager.py"
   ]
  },
+ "更新内容": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
+ "更新日志页面结构无法识别": {
+  "count": 1,
+  "files": [
+   "core/php_changelog.py"
+  ]
+ },
  "更新说明": {
   "count": 1,
   "files": [
@@ -7669,6 +7734,12 @@
   "count": 1,
   "files": [
    "ui/main_window.py"
+  ]
+ },
+ "最新版本": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
   ]
  },
  "最近 {n} 行错误日志中未发现与该域名相关的 5xx": {
@@ -8467,6 +8538,12 @@
    "ui/download_dialog.py"
   ]
  },
+ "本机版本": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
  "本次操作已写入部分文件。\n\n是否在关闭前还原（回滚）已写入的内容？\n（选择「否」将保留已写入的文件）": {
   "count": 1,
   "files": [
@@ -8955,6 +9032,12 @@
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
+  ]
+ },
+ "正在获取 PHP {ver} 的更新内容…": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
   ]
  },
  "正在获取可用版本…": {
@@ -10470,6 +10553,12 @@
    "core/php_extension.py"
   ]
  },
+ "获取更新内容失败：{err}（可点「官方完整日志」在浏览器查看）": {
+  "count": 1,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
  "获取版本列表失败：{err}（请检查网络后重试）": {
   "count": 1,
   "files": [
@@ -11514,6 +11603,12 @@
    "ui/sqlite_panel.py"
   ]
  },
+ "选择一个版本查看更新内容": {
+  "count": 2,
+  "files": [
+   "ui/download_dialog.py"
+  ]
+ },
  "选择左侧主机查看详情": {
   "count": 3,
   "files": [
@@ -12027,8 +12122,9 @@
   ]
  },
  "非法版本系列：{series}": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "core/php_changelog.py",
    "core/php_installer.py"
   ]
  },

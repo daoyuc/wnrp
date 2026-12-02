@@ -2,7 +2,7 @@
 """PHP 版本与推荐调优命令：php / tune。"""
 import os
 
-from core import xdebug
+from core import php_changelog, xdebug
 from core.config import Config, WNRP_ROOT
 from core.health_monitor import HealthMonitor
 from core.i18n import t
@@ -36,6 +36,51 @@ def cmd_php_list(a, r: Result) -> Result:
             r.say(f"    ⚠ {t('运行依赖异常：{err}', err=v.error)}")
         r.say(f"    目录 {v.dir}")
         r.say(f"    ini  {v.ini or '（未使用独立配置）'}")
+    return r
+
+
+def cmd_php_changelog(a, r: Result) -> Result:
+    """只读：查询 php.net 官方更新日志，回答「升级到某版本会带来什么」。"""
+    series = str(a.series or "").strip()
+    parts = series.split(".")
+    if len(parts) != 2 or not all(p.isdigit() for p in parts):
+        return r.fail("--series 必须形如 8.4（主版本.次版本）：" + series)
+    try:
+        releases = php_changelog.fetch_major(int(parts[0]))
+    except Exception as e:  # noqa: BLE001 —— 联网 / 解析失败：给出官方页链接兜底
+        return r.fail(f"获取更新日志失败：{type(e).__name__}: {e}",
+                      url=php_changelog.CHANGELOG_URL.format(major=int(parts[0])))
+    latest = (php_changelog.core_version(a.to_version)
+              or php_changelog.latest_in_series(releases, series))
+    if not latest or latest not in releases:
+        known = sorted((v for v in releases if v.startswith(series + ".")),
+                       key=php_changelog.version_key)
+        return r.fail(f"官方日志里没有 PHP {latest or series} 的记录", available=known)
+    base = php_changelog.core_version(a.from_version)
+    if base and base not in releases:
+        r.note(f"日志里没有 {base}，按其版本号比较取其后的全部版本")
+    notes = php_changelog.select_notes(releases, series, base, latest,
+                                       max_versions=a.limit)
+    info = php_changelog.summarize(notes)
+    r.data = {
+        "series": series, "from": base, "to": latest, **info,
+        "url": php_changelog.changelog_url(latest),
+        "releases": [php_changelog.notes_to_dict(n) for n in notes],
+    }
+    head = f"PHP {base} → {latest}" if base and base != latest else f"PHP {latest}"
+    r.say(f"{head} · {info['versions']} 个版本 · {info['items']} 条变更"
+          f" · {info['security']} 条安全相关（CVE/GHSA）")
+    if not a.summary:
+        for kind, text in php_changelog.view_lines(notes):
+            if kind == php_changelog.LINE_VERSION:
+                r.say("")
+                r.say(text)
+            elif kind == php_changelog.LINE_COMPONENT:
+                r.say(f"  [{text}]")
+            else:
+                r.say(f"    - {text}")
+    r.say("")
+    r.say(f"官方完整日志：{php_changelog.changelog_url(latest)}")
     return r
 
 
@@ -412,6 +457,16 @@ def register_php(sub) -> None:
     p = _leaf(gs, "list", cmd_php_list, "php.list", "列出所有 PHP 版本与运行状态")
     p.add_argument("--no-status", action="store_true", help="不探测运行状态（更快）")
     p.add_argument("--precise", action="store_true", help="精确状态判定（校验进程命令行，较慢）")
+    p = _leaf(gs, "changelog", cmd_php_changelog, "php.changelog",
+              "查询 php.net 官方更新日志（只读联网；--from 已装版本 → --to 目标版本的累计变更）")
+    p.add_argument("--series", required=True, help="版本系列，如 8.4")
+    p.add_argument("--from", dest="from_version", metavar="VERSION",
+                   help="已装版本（不含）；省略则只看目标版本本身的变更")
+    p.add_argument("--to", dest="to_version", metavar="VERSION",
+                   help="目标版本（含）；省略取该系列日志里的最新版")
+    p.add_argument("--limit", type=int, default=php_changelog.MAX_VERSIONS,
+                   help=f"最多展示的版本数（默认 {php_changelog.MAX_VERSIONS}，新到旧）")
+    p.add_argument("--summary", action="store_true", help="只输出统计，不逐条列出（文本模式）")
     p = _leaf(gs, "status", cmd_php_status, "php.status", "查看单个版本状态")
     p.add_argument("name", help="版本名，如 php82 / 8.2 / 82")
     for act, fn, hlp in (("start", cmd_php_start, "启动版本（name 可为 all）"),

@@ -50,7 +50,7 @@
 | `mysql` | MySQL 管理 | `list` · `log` · `restart` · `start` · `status` · `stop` |
 | `nginx` | Nginx 管理 | `logs` · `reload` · `start` · `status` · `stop` · `test` |
 | `overview` | 首页总览仪表盘（只读快照） | `summary` |
-| `php` | PHP 版本管理 | `check` · `ext-list` · `ext-set` · `ini` · `list` · `port` · `restart` · `start` · `status` · `stop` · `xdebug-disable` · `xdebug-enable` · `xdebug-status` |
+| `php` | PHP 版本管理 | `changelog` · `check` · `ext-list` · `ext-set` · `ini` · `list` · `port` · `restart` · `start` · `status` · `stop` · `xdebug-disable` · `xdebug-enable` · `xdebug-status` |
 | `plugin` | 内置插件管理 | `disable` · `enable` · `list` · `status` |
 | `ports` | 端口占用（只读 netstat / lsof） | `list` |
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
@@ -559,6 +559,16 @@
 （无参数）
 
 ## `php` — PHP 版本管理
+
+### `php changelog` — 查询 php.net 官方更新日志（只读联网；--from 已装版本 → --to 目标版本的累计变更）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--series` | 是 |  | 版本系列，如 8.4 |
+| `--from` |  |  | 已装版本（不含）；省略则只看目标版本本身的变更 |
+| `--to` |  |  | 目标版本（含）；省略取该系列日志里的最新版 |
+| `--limit` |  | 40 | 最多展示的版本数（默认 40，新到旧） |
+| `--summary` |  |  | 只输出统计，不逐条列出（文本模式） |
 
 ### `php check` — 版本自检（版本/扩展/配置加载）
 

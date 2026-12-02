@@ -67,6 +67,9 @@ python3 cli.py site create --domain app.test --root ~/wnrp/www/app \
 python3 cli.py site php app.test --php php83
 python3 cli.py site sync-port --old 9082 --new 9083 --reload
 
+# 升级前看 PHP 更新了什么（只读联网 php.net 官方 ChangeLog，不写任何文件；--from 为已装版本）
+python3 cli.py php changelog --series 8.4 --from 8.4.1 --json
+
 # 只读查库（不会写 settings.sqlite_last_db）
 python3 cli.py sqlite query /path/database.sqlite "select * from users limit 5" --json
 

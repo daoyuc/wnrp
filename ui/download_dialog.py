@@ -3,6 +3,8 @@
 
 - 候选列表：releases.json 为主源 + archives/ 补充 7.x 旧版，标注 已安装/可更新/可安装
 - 线程安全模式：默认 NTS（FastCGI 官方推荐），可手动切换 TS
+- 更新内容：选中版本后在列表下方展示 php.net 官方更新日志——「可更新」显示
+  已装版本 → 最新版之间的全部变更（含安全修复统计），「可安装」显示该版本说明
 - 下载进度条 + 阶段文字；完成后回调刷新版本列表
 """
 import queue
@@ -10,11 +12,22 @@ import threading
 import time
 import tkinter as tk
 import tkinter.ttk as ttk
+import webbrowser
 from tkinter import messagebox
 
 from core import run_log
 from core.config import Config
 from core.i18n import t
+from core.php_changelog import (
+    LINE_COMPONENT,
+    LINE_ITEM,
+    LINE_SECURITY,
+    LINE_VERSION,
+    changelog_url,
+    notes_for_upgrade,
+    summarize,
+    view_lines,
+)
 from core.php_downloader import (
     build_candidates,
     detect_arch,
@@ -56,6 +69,29 @@ _STAGE_TEXT = {
 }
 
 
+def _load_worker(q, php_mgr):
+    """后台拉候选列表 + 解析已装版本号（只持有队列与 PhpManager，不持有对话框）。"""
+    try:
+        candidates = build_candidates(include_legacy=True)
+        versions = php_mgr.scan_versions()
+        # 解析已装版本号（php -v，带 mtime 缓存 + 并发）：scan_versions 不解析，
+        # display 恒为空串会让旧版本永远显示「已安装」而看不到「可更新」
+        php_mgr.resolve(refresh_status=False)
+        installed = {v.name: v.display for v in versions}
+        q.put(("loaded", candidates, installed))
+    except Exception as e:  # noqa: BLE001
+        q.put(("load_error", f"{type(e).__name__}: {e}"))
+
+
+def _notes_worker(q, seq, series, latest, base):
+    """后台取更新日志，结果以 ("notes", …) 回投队列（联网失败只提示，不影响安装）。"""
+    try:
+        notes = notes_for_upgrade(series, base, latest)
+        q.put(("notes", seq, latest, base, notes, ""))
+    except Exception as e:  # noqa: BLE001
+        q.put(("notes", seq, latest, base, [], f"{type(e).__name__}: {e}"))
+
+
 class DownloadDialog(tk.Toplevel):
     """下载并安装新版 PHP 的模态对话框。"""
 
@@ -78,6 +114,8 @@ class DownloadDialog(tk.Toplevel):
         self._stop = threading.Event()   # 置位后 worker 中断下载
         self._pending_close = False      # 取消后自动关窗
         self._indeterminate = False      # 进度条是否处于不确定模式
+        self._notes_seq = 0              # 更新内容请求序号（只采纳最新一次，丢弃过期结果）
+        self._notes_key = None           # 最近一次请求的 (系列, 已装版本, 目标版本)，去重用
 
         self.title(t("下载 PHP 版本"))
         self.resizable(True, True)
@@ -113,7 +151,8 @@ class DownloadDialog(tk.Toplevel):
 
         # 候选列表区
         list_frame = ttk.Frame(root, style="Card.TFrame")
-        list_frame.pack(fill="both", expand=True, pady=(0, 12))
+        # 候选列表固定 5 行高度（可滚动）；窗口多出来的空间全部让给下方「更新内容」
+        list_frame.pack(fill="x", pady=(0, 12))
         self._hint_bar = ttk.Frame(list_frame, style="Card.TFrame")
         self._hint_bar.pack(fill="x", pady=(0, 6))
         self._hint = ttk.Label(self._hint_bar, text=t("正在获取可用版本…"),
@@ -124,15 +163,16 @@ class DownloadDialog(tk.Toplevel):
         self._retry_btn.pack(side="right")
         self._retry_btn.pack_forget()
 
-        cols = ("series", "ts", "compiler", "size", "state")
-        widths = {"series": 150, "ts": 70, "compiler": 90, "size": 90, "state": 110}
+        cols = ("series", "installed", "ts", "compiler", "size", "state")
+        widths = {"series": 110, "installed": 100, "ts": 60, "compiler": 80,
+                  "size": 80, "state": 100}
         self._tree = ttk.Treeview(
             list_frame, columns=cols, show="headings", selectmode="browse",
-            height=10,
+            height=5,
         )
-        col_text = {"series": t("PHP 版本"), "ts": t("线程"),
-                    "compiler": t("编译器"), "size": t("大小"),
-                    "state": t("状态")}
+        col_text = {"series": t("最新版本"), "installed": t("本机版本"),
+                    "ts": t("线程"), "compiler": t("编译器"),
+                    "size": t("大小"), "state": t("状态")}
         for col in cols:
             self._tree.heading(col, text=col_text[col])
             self._tree.column(col, width=widths[col], anchor="w" if col == "series" else "center",
@@ -145,6 +185,41 @@ class DownloadDialog(tk.Toplevel):
         self._tree.pack(side="left", fill="both", expand=True)
         vsb.pack(side="right", fill="y")
         self._tree.bind("<<TreeviewSelect>>", self._on_select)
+
+        # 更新内容区：选中版本的官方更新日志（升级时为「已装 → 最新」的累计变更）
+        notes_box = ttk.Frame(root, style="Card.TFrame")
+        notes_box.pack(fill="both", expand=True, pady=(0, 12))
+        notes_head = ttk.Frame(notes_box, style="Card.TFrame")
+        notes_head.pack(fill="x", pady=(0, 4))
+        ttk.Label(notes_head, text=t("更新内容"), style="Section.TLabel").pack(side="left")
+        self._btn_changelog = ttk.Button(notes_head, text=t("官方完整日志"),
+                                         command=self._open_changelog)
+        self._btn_changelog.pack(side="right")
+        self._btn_changelog.state(["disabled"])
+        self._notes_summary = ttk.Label(notes_box, text=t("选择一个版本查看更新内容"),
+                                        style="SubTitle.TLabel", anchor="w")
+        self._notes_summary.pack(fill="x", pady=(0, 4))
+        notes_wrap = ttk.Frame(notes_box, style="Card.TFrame")
+        notes_wrap.pack(fill="both", expand=True)
+        self._notes = tk.Text(
+            notes_wrap, height=8, wrap="word", font=(theme.FONT, 9),
+            background=theme.PANEL_ALT, foreground=theme.TEXT, relief="flat",
+            padx=10, pady=6, state="disabled", cursor="arrow",
+        )
+        notes_vsb = ttk.Scrollbar(notes_wrap, orient="vertical", command=self._notes.yview)
+        self._notes.configure(yscrollcommand=notes_vsb.set)
+        notes_vsb.pack(side="right", fill="y")
+        self._notes.pack(side="left", fill="both", expand=True)
+        self._notes.tag_configure(
+            LINE_VERSION, font=(theme.FONT, 10, "bold"), foreground=theme.PRIMARY,
+            spacing1=8, spacing3=2)
+        self._notes.tag_configure(
+            LINE_COMPONENT, font=(theme.FONT, 9, "bold"), foreground=theme.TEXT,
+            spacing1=4)
+        self._notes.tag_configure(LINE_ITEM, lmargin1=14, lmargin2=24)
+        self._notes.tag_configure(
+            LINE_SECURITY, lmargin1=14, lmargin2=24, foreground=theme.WARN)
+        self._notes.tag_configure("hint", foreground=theme.GRAY)
 
         # 配置区（卡片）
         cfg = ttk.Frame(root, style="Card.TFrame", relief="solid", padding=12)
@@ -192,31 +267,20 @@ class DownloadDialog(tk.Toplevel):
 
     def _center(self):
         """按屏幕可用工作区收敛窗口大小并居中，保证右下角按钮可见。"""
-        fit_window(self, self.master, width=780, height=700,
-                   min_width=620, min_height=540)
+        fit_window(self, self.master, width=820, height=820,
+                   min_width=640, min_height=600)
 
     # ---------------------------------------------------------- 加载候选列表 #
     def _start_load(self):
         # 线程变量不能叫 t：会遮蔽模块级的 i18n 函数 t()（整个函数域内变局部变量）
-        th = threading.Thread(target=self._load_worker, daemon=True)
+        th = threading.Thread(target=_load_worker, args=(self.queue, self.php_mgr),
+                              daemon=True)
         th.start()
 
     def _on_retry(self):
         self._retry_btn.pack_forget()
         self._hint.config(text=t("正在获取可用版本…"))
         self._start_load()
-
-    def _load_worker(self):
-        try:
-            candidates = build_candidates(include_legacy=True)
-            versions = self.php_mgr.scan_versions()
-            # 解析已装版本号（php -v，带 mtime 缓存 + 并发）：scan_versions 不解析，
-            # display 恒为空串会让旧版本永远显示「已安装」而看不到「可更新」
-            self.php_mgr.resolve(refresh_status=False)
-            installed = {v.name: v.display for v in versions}
-            self.queue.put(("loaded", candidates, installed))
-        except Exception as e:  # noqa: BLE001
-            self.queue.put(("load_error", f"{type(e).__name__}: {e}"))
 
     def _state_for(self, cand) -> tuple[str, str]:
         name = install_dir_for(cand.series)
@@ -226,21 +290,31 @@ class DownloadDialog(tk.Toplevel):
 
     def _render_candidates(self):
         self._tree.delete(*self._tree.get_children())
+        updatable = 0
         for cand in self._candidates:
             name = install_dir_for(cand.series)
             pkg = cand.package("nts", self.arch) or cand.package("ts", self.arch)
             if pkg is None:
                 continue
             state, tag = self._state_for(cand)
+            if state == STATE_UPDATE:
+                updatable += 1
             ts = "NTS" if pkg.ts_mode == "nts" else "TS"
+            local = (self._installed.get(name) or "").strip()
+            if name in self._installed and not local:
+                local = t("已安装")  # php -v 解析失败：只知道目录在
             self._tree.insert(
                 "", "end",
                 iid=cand.series,
-                values=(cand.version, ts, pkg.compiler.upper(), pkg.size or "-", state),
+                values=(cand.version, local or "-", ts, pkg.compiler.upper(),
+                        pkg.size or "-", state),
                 tags=(tag,),
             )
         if self._candidates:
-            self._hint.config(text=t("共 {n} 个可用版本（含历史归档）", n=len(self._candidates)))
+            text = t("共 {n} 个可用版本（含历史归档）", n=len(self._candidates))
+            if updatable:
+                text += " · " + t("{k} 个已装版本可更新", k=updatable)
+            self._hint.config(text=text)
         else:
             self._hint.config(text=t("暂无可安装的版本"))
 
@@ -250,6 +324,10 @@ class DownloadDialog(tk.Toplevel):
             self._selected = None
             self._btn_install.state(["disabled"])
             self._summary.config(text=t("请选择一个版本"))
+            self._notes_seq += 1  # 作废在途的更新内容请求
+            self._notes_key = None
+            self._set_notes_text([], t("选择一个版本查看更新内容"))
+            self._btn_changelog.state(["disabled"])
             return
         series = sel[0]
         cand = next((c for c in self._candidates if c.series == series), None)
@@ -262,6 +340,76 @@ class DownloadDialog(tk.Toplevel):
         else:
             self._btn_install.state(["!disabled"])
         self._update_summary()
+        self._load_notes(cand)
+
+    # ------------------------------------------------------------ 更新内容 #
+    def _load_notes(self, cand):
+        """后台拉取选中版本的官方更新日志（升级取「已装 → 最新」的累计变更）。"""
+        state = self._selected_state
+        installed = (self._installed.get(install_dir_for(cand.series)) or "").strip()
+        base = installed if state == STATE_UPDATE else None
+        key = (cand.series, base, cand.version)
+        self._btn_changelog.state(["!disabled"])
+        if key == self._notes_key:
+            return  # 同一选择的重复事件（selection_set 会触发 <<TreeviewSelect>>）
+        self._notes_key = key
+        self._notes_seq += 1
+        seq = self._notes_seq
+        self._notes_summary.config(text=t("正在获取 PHP {ver} 的更新内容…", ver=cand.version))
+        self._set_notes_text([], "")
+        # worker 只持有队列、不持有对话框：对话框先于 worker 结束时，
+        # 若线程是最后一个引用者，Tk 变量会在非主线程析构并触发 Tcl 异步句柄崩溃
+        threading.Thread(
+            target=_notes_worker,
+            args=(self.queue, seq, cand.series, cand.version, base),
+            daemon=True).start()
+
+    def _handle_notes(self, seq, latest, base, notes, err):
+        if seq != self._notes_seq:
+            return  # 用户已切换选择：丢弃过期结果
+        if err:
+            self._notes_key = None  # 失败不缓存：再次选中同一版本时允许重试
+            self._notes_summary.config(
+                text=t("获取更新内容失败：{err}（可点「官方完整日志」在浏览器查看）", err=err))
+            self._set_notes_text([], "")
+            return
+        if not notes:
+            self._notes_summary.config(text=t("官方日志中暂无 PHP {ver} 的更新说明", ver=latest))
+            self._set_notes_text([], "")
+            return
+        info = summarize(notes)
+        head = (t("PHP {old} → {new}", old=base, new=latest) if base
+                else t("PHP {new}", new=latest))
+        text = head + " · " + t("{v} 个版本 · {i} 条变更", v=info["versions"], i=info["items"])
+        if info["security"]:
+            text += " · " + t("含 {n} 条安全修复", n=info["security"])
+        self._notes_summary.config(text=text)
+        self._set_notes_text(view_lines(notes), "")
+
+    def _set_notes_text(self, lines, placeholder: str):
+        """重绘更新内容文本框（只读；按行类型套样式）。"""
+        w = self._notes
+        w.configure(state="normal")
+        w.delete("1.0", "end")
+        if placeholder:
+            w.insert("end", placeholder, "hint")
+        for kind, text in lines:
+            if kind in (LINE_ITEM, LINE_SECURITY):
+                w.insert("end", "• " + text + "\n", kind)
+            else:
+                w.insert("end", text + "\n", kind)
+        w.configure(state="disabled")
+        w.yview_moveto(0)
+
+    def _open_changelog(self):
+        """在浏览器打开官方完整更新日志（定位到选中版本）。"""
+        cand = self._selected
+        if cand is None:
+            return
+        try:
+            webbrowser.open(changelog_url(cand.version))
+        except Exception as e:  # noqa: BLE001
+            run_log.error("ui", t("无法打开浏览器：{err}", err=e))
 
     def _on_ts_change(self):
         if self._selected:
@@ -355,18 +503,23 @@ class DownloadDialog(tk.Toplevel):
                     self._installed = installed
                     self._render_candidates()
                     if candidates:
-                        # 默认选中第一个未安装的版本
-                        for cand in candidates:
-                            if install_dir_for(cand.series) not in installed:
-                                self._tree.selection_set(cand.series)
-                                self._tree.see(cand.series)
-                                self._on_select()
-                                break
+                        # 默认选中：优先已装且「可更新」的最新系列，其次第一个未安装的版本
+                        pick = next((c for c in candidates
+                                     if self._state_for(c)[0] == STATE_UPDATE), None)
+                        if pick is None:
+                            pick = next((c for c in candidates
+                                         if install_dir_for(c.series) not in installed), None)
+                        if pick is not None:
+                            self._tree.selection_set(pick.series)
+                            self._tree.see(pick.series)
+                            self._on_select()
                 elif kind == "load_error":
                     _, err = msg
                     self._hint.config(text=t("获取版本列表失败：{err}（请检查网络后重试）", err=err))
                     self._tree.delete(*self._tree.get_children())
                     self._retry_btn.pack(side="right")
+                elif kind == "notes":
+                    self._handle_notes(*msg[1:])
                 elif kind == "progress":
                     self._render_progress(*msg[1:])
                 elif kind == "installed":

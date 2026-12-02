@@ -118,6 +118,11 @@ def _http_get(url: str, timeout: int = TIMEOUT) -> bytes:
         return resp.read()
 
 
+#: 公开别名：其它模块（如 ``php_changelog``）只读抓取官方页面时复用，
+#: 保证 UA / SSL 上下文 / 超时口径与下载器一致，不再各写一份 urlopen
+http_get = _http_get
+
+
 def fetch_releases_json(timeout: int = TIMEOUT) -> dict:
     """拉取官方 releases.json。失败时抛异常（由上层转为友好提示）。"""
     data = _http_get(RELEASES_URL, timeout)
