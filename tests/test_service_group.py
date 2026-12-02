@@ -435,6 +435,39 @@ class FormatPhpBootPreviewTest(unittest.TestCase):
         self.assertIn("php85", text)
         self.assertIn("不可用", text)
 
+    # ---- 触发开关：名单正常但两个开关都关时必须提示「未生效」 -------------
+    def _preview(self, group, services_task: bool):
+        from core import service_group as sg
+
+        with mock.patch("core.autostart.services_enabled",
+                        lambda: services_task):
+            return sg.boot_preview_text(group, PHP_SCOPE_CUSTOM)
+
+    def test_preview_warns_when_no_trigger_enabled(self):
+        group = self._group(["php74", "php82"])
+        text = self._preview(group, services_task=False)
+        self.assertIn("php74、php82", text)
+        self.assertIn("未生效", text)
+
+    def test_preview_silent_when_launch_switch_on(self):
+        cfg = FakeConfig(settings={
+            "autostart_php_versions": ["php74"],
+            "autostart_php_scope": PHP_SCOPE_CUSTOM,
+            "start_services_on_launch": True,
+        })
+        _, group = make_group([self.v74, self.v82, self.v85], config=cfg)
+        self.assertNotIn("未生效", self._preview(group, services_task=False))
+
+    def test_preview_silent_when_boot_task_on(self):
+        group = self._group(["php74"])
+        self.assertNotIn("未生效", self._preview(group, services_task=True))
+
+    def test_preview_placeholder_never_gets_hint(self):
+        from core import service_group as sg
+
+        with mock.patch("core.autostart.services_enabled", lambda: False):
+            self.assertNotIn("未生效", sg.boot_preview_text(None))
+
 
 if __name__ == "__main__":
     unittest.main()

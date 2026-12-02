@@ -69,6 +69,42 @@ def format_php_boot_preview(group, php_scope: str | None = None) -> str:
     return t("开机将启动：{names}", names=joined)
 
 
+def boot_trigger_enabled(cfg) -> bool:
+    """是否至少有一个「会真正触发启动」的开关处于开启状态。
+
+    两个触发源互相独立，任一开启即可：
+    - ``start_services_on_launch``：phpvm 界面启动时自动启动全部服务；
+    - 开机自启服务（Windows 启动目录里的 VBS，调用 ``--start-all``）。
+    两者都关时，PHP 页勾选的「开机自启」名单不会在任何时机被执行。
+    """
+    if cfg is not None and cfg.get_setting("start_services_on_launch", False):
+        return True
+    try:
+        from . import autostart
+
+        return bool(autostart.services_enabled())
+    except Exception:  # noqa: BLE001 —— 探测失败按「未开启」保守提示
+        return False
+
+
+def boot_preview_text(group, php_scope: str | None = None) -> str:
+    """设置页 / PHP 页共用的「开机将启动」文案（在名单后补充触发状态）。
+
+    名单正常但两个触发开关都关时，追加一句说明，避免用户看到「开机将启动：…」
+    却什么都不会发生（这正是「勾选了开机自启却没自启」的常见原因）。
+    占位文案（无版本 / 未扫描）不追加，避免与「尚未扫描」的状态混淆。
+    """
+    text = format_php_boot_preview(group, php_scope)
+    placeholders = {t("开机将启动：（当前无可用 PHP 版本）"),
+                    t("开机将启动：（扫描版本后显示）")}
+    if text in placeholders:
+        return text
+    cfg = getattr(getattr(group, "php_mgr", None), "config", None)
+    if boot_trigger_enabled(cfg):
+        return text
+    return text + t("（未生效：请在设置中开启「开机自动启动全部服务」或「启动 phpvm 时自动启动全部服务」）")
+
+
 def sync_crash_watch(names, watched: bool) -> None:
     """同步崩溃自愈守护进程（core.crash_watchdog）的看护名单。
 

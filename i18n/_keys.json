@@ -6214,16 +6214,17 @@
   ]
  },
  "开机将启动：（当前无可用 PHP 版本）": {
-  "count": 3,
+  "count": 4,
   "files": [
    "core/service_group.py"
   ]
  },
  "开机将启动：（扫描版本后显示）": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/main_window.py",
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "core/service_group.py"
   ]
  },
  "开机自动启动 phpvm（当前用户）": {
@@ -12443,6 +12444,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_data.py"
+  ]
+ },
+ "（未生效：请在设置中开启「开机自动启动全部服务」或「启动 phpvm 时自动启动全部服务」）": {
+  "count": 1,
+  "files": [
+   "core/service_group.py"
   ]
  },
  "（未能读取版本）": {

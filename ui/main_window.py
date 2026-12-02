@@ -22,7 +22,7 @@ from core.nginx_manager import NginxManager
 from core.php_manager import PhpManager
 from core.redis_manager import RedisManager
 from core.service_group import (PHP_SCOPE_CUSTOM, PHP_SCOPE_NEWEST, PHP_SCOPES,
-                                ServiceGroup, format_php_boot_preview,
+                                ServiceGroup, boot_preview_text,
                                 scope_label)
 from core.vhost_manager import VhostManager
 from .about_panel import AboutPanel
@@ -679,7 +679,7 @@ class MainWindow(tk.Tk):
         """
         versions = getattr(self.php_mgr, "versions", None) or []
         if versions or getattr(self, "_php_versions_scanned", False):
-            text = format_php_boot_preview(self.services, self._autostart_php_scope())
+            text = boot_preview_text(self.services, self._autostart_php_scope())
         else:
             text = t("开机将启动：（扫描版本后显示）")
         sp = getattr(self, "settings_panel", None)

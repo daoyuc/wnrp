@@ -632,7 +632,7 @@ class PhpPanel(ttk.Frame):
         scope = self.config.get_setting(
             "autostart_php_scope", service_group.PHP_SCOPE_NEWEST)
         self.set_boot_preview(
-            service_group.format_php_boot_preview(self.services, scope))
+            service_group.boot_preview_text(self.services, scope))
 
     def _reload_autostart(self) -> None:
         """从配置重读勾选名单（渲染前调用，保证列表与配置一致）。"""
