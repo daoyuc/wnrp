@@ -8,6 +8,7 @@ from unittest import mock
 from core import i18n as _i18n
 from core import modules
 from core.db import store
+from tests import tk_support
 
 
 class DbModuleTest(unittest.TestCase):
@@ -80,13 +81,12 @@ class DbPanelSmokeTest(unittest.TestCase):
         _i18n.set_language(self._lang)
 
     def test_panel_builds_and_reloads(self):
+        if not tk_support.has_display():
+            self.skipTest("no display")
         try:
-            import tkinter as tk
-            root = tk.Tk()
-            root.withdraw()
+            root = tk_support.new_root()
         except Exception:  # noqa: BLE001
             self.skipTest("no display")
-            return
         try:
             from ui.db_panel import DbPanel
             store.add({"name": "app", "engine": "sqlite",
@@ -101,7 +101,7 @@ class DbPanelSmokeTest(unittest.TestCase):
             panel.refresh_theme()
             panel.destroy()
         finally:
-            root.destroy()
+            tk_support.destroy_root(root)
 
 
 if __name__ == "__main__":

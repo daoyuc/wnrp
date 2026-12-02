@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """ui.widgets 冒烟：在无显示环境可跳过；有 Tk 时建一次原语。"""
-import os
 import unittest
 
 from core import theme as core_theme
+from tests import tk_support
 from ui.widgets import parse_metric_number
 
 
@@ -30,20 +30,7 @@ class ParseMetricNumberTest(unittest.TestCase):
         self.assertIsNone(parse_metric_number("mem 12"))
 
 
-def _tk_available() -> bool:
-    if os.environ.get("PHPVM_SKIP_GUI") == "1":
-        return False
-    try:
-        import tkinter as tk
-        root = tk.Tk()
-        root.withdraw()
-        root.destroy()
-        return True
-    except Exception:  # noqa: BLE001
-        return False
-
-
-@unittest.skipUnless(_tk_available(), "无 Tk 显示环境")
+@unittest.skipUnless(tk_support.has_display(), "无 Tk 显示环境")
 class WidgetsSmokeTest(unittest.TestCase):
     def setUp(self):
         import tkinter as tk
@@ -53,16 +40,15 @@ class WidgetsSmokeTest(unittest.TestCase):
         self.tk = tk
         self.theme = theme
         self.widgets = widgets
-        self.root = tk.Tk()
-        self.root.withdraw()
+        try:
+            self.root = tk_support.new_root()
+        except tk.TclError as e:  # pragma: no cover - 环境判断通过但 Tk 不可用
+            self.skipTest(str(e))
         theme.set_mode("light")
         theme.setup_style(self.root)
 
     def tearDown(self):
-        try:
-            self.root.destroy()
-        except Exception:  # noqa: BLE001
-            pass
+        tk_support.destroy_root(self.root)
 
     def test_page_header_toolbar_empty_metric_pill(self):
         w = self.widgets

@@ -38,6 +38,8 @@ def has_display() -> bool:
 def _probe_display() -> bool:
     if tk is None:
         return False
+    if os.environ.get("PHPVM_SKIP_GUI") == "1":
+        return False
     if sys.platform == "win32":
         return True
     if sys.platform == "darwin":
@@ -52,10 +54,15 @@ def _probe_display() -> bool:
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
-def new_root():
-    """创建并隐藏一个测试用 Tk root；失败时抛 ``tk.TclError`` 由调用方 skip。"""
+def new_root(withdraw: bool = True):
+    """创建测试用 Tk root；失败时抛 ``tk.TclError`` 由调用方 skip。
+
+    ``withdraw=False``：需要子控件真正 map（例如依赖 ``winfo_ismapped``）时使用。
+    退到后台的 root 里子控件永远不会 map（见 tests/test_nav.py）。
+    """
     root = tk.Tk()
-    root.withdraw()
+    if withdraw:
+        root.withdraw()
     return root
 
 

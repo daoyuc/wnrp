@@ -9,10 +9,9 @@
 - ``restore`` 对失效 key 回落首页（模块被停用后不能出现空白内容区）；
 - ``set_state`` 幂等（每 8 秒 tick 调用一次，状态不变不能重绘）。
 """
-import os
-import subprocess
-import sys
 import unittest
+
+from tests import tk_support
 
 try:
     import tkinter as tk
@@ -30,19 +29,8 @@ except Exception as e:  # noqa: BLE001 - pragma: no cover
 
 
 def _has_display() -> bool:
-    """是否有可用 Tk 显示环境（只做环境判断，不创建窗口）。"""
-    if SideNav is None:
-        return False
-    if sys.platform == "win32":
-        return True
-    if sys.platform == "darwin":
-        try:
-            return subprocess.run(["pgrep", "-qx", "WindowServer"],
-                                  stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL).returncode == 0
-        except OSError:  # pragma: no cover
-            return True
-    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    """是否有可用 Tk 显示环境（统一走 tests/tk_support，只判断不建窗）。"""
+    return SideNav is not None and tk_support.has_display()
 
 
 @unittest.skipUnless(_has_display(), "无可用 Tk 显示环境（或未安装 tkinter）")
@@ -51,18 +39,15 @@ class SideNavTest(unittest.TestCase):
     def setUpClass(cls):
         # 整个测试类共用一个 Tk 解释器：macOS + Tk 9 上同一进程反复 Tk()
         # / destroy 会 SIGSEGV（见 test_main_window_smoke._has_display 的说明）
-        cls.root = tk.Tk()
         # 不能 withdraw()：退到后台的 root 里子控件永远不会 map，
         # winfo_ismapped() 恒为 0，就测不出「只有当前页被映射」这个关键语义
+        cls.root = tk_support.new_root(withdraw=False)
         cls.root.geometry("900x600+40+40")
         theme.setup_style(cls.root)
 
     @classmethod
     def tearDownClass(cls):
-        try:
-            cls.root.destroy()
-        except Exception:  # noqa: BLE001
-            pass
+        tk_support.destroy_root(cls.root)
 
     def setUp(self):
         self.root = type(self).root

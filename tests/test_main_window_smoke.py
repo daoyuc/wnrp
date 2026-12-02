@@ -8,9 +8,6 @@
 
 无显示环境（CI / Linux 无 X）自动跳过。
 """
-import os
-import subprocess
-import sys
 import threading
 import time
 import unittest
@@ -21,6 +18,7 @@ from core.mysql_manager import MysqlManager
 from core.nginx_manager import NginxManager
 from core.php_manager import PhpManager
 from core.redis_manager import RedisManager
+from tests import tk_support
 
 try:  # 无 tkinter（极简安装）时整个模块跳过
     import tkinter as tk
@@ -45,17 +43,8 @@ def _has_display() -> bool:
     """
     if MainWindow is None:
         return False
-    if sys.platform == "win32":
-        return True
-    if sys.platform == "darwin":
-        # macOS：Aqua 依赖 GUI 会话（WindowServer）；纯 SSH 登录时 Tk() 会直接中止
-        try:
-            return subprocess.run(["pgrep", "-qx", "WindowServer"],
-                                  stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL).returncode == 0
-        except OSError:  # pragma: no cover - pgrep 缺失时保守放行
-            return True
-    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    # 平台判断（win32 / macOS WindowServer / DISPLAY）统一在 tests/tk_support.py
+    return tk_support.has_display()
 
 
 @unittest.skipUnless(_has_display(), "无可用 Tk 显示环境（或未安装 tkinter）")
