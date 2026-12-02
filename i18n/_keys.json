@@ -213,13 +213,14 @@
  "Composer": {
   "count": 3,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/php_panel_tools.py"
   ]
  },
  "Composer（{ver}）已在终端打开 · PHP 版本：{name}": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "DB 键空间": {
@@ -370,7 +371,7 @@
  "MySQL 管理": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/mysql_panel.py"
   ]
  },
@@ -498,7 +499,7 @@
  "Nginx 管理": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/nginx_panel.py"
   ]
  },
@@ -535,7 +536,7 @@
  "OPcache": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "PECL 无适配本机 {series} {ts} {arch} 的 {ext} 构建（已尝试版本：{vers}）。\n该扩展可能尚未提供当前 PHP 主版本的 Windows 包。": {
@@ -628,14 +629,14 @@
  "PHP 推荐设置 · {name}": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "PHP 版本": {
   "count": 4,
   "files": [
    "ui/dialogs.py",
-   "ui/php_panel.py",
+   "ui/php_panel_consts.py",
    "ui/vhost_panel.py",
    "core/health_monitor.py"
   ]
@@ -649,14 +650,14 @@
  "PHP 版本管理": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/php_panel.py"
   ]
  },
  "PHP 版本管理器": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_layout.py"
   ]
  },
  "PHP 版本运行": {
@@ -747,7 +748,7 @@
  "Redis 管理": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/redis_panel.py"
   ]
  },
@@ -791,7 +792,7 @@
   "count": 3,
   "files": [
    "ui/db_panel.py",
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/sqlite_panel.py"
   ]
  },
@@ -819,7 +820,7 @@
  "SSH 管理": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/ssh_panel.py"
   ]
  },
@@ -892,7 +893,7 @@
  "Xdebug {state}": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "Xdebug 调试": {
@@ -910,7 +911,7 @@
  "Zip 压缩包": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "[dry-run] 将{action}插件 {key}": {
@@ -1067,7 +1068,7 @@
  "[{name}] 已有配置文件：{path}": {
   "count": 2,
   "files": [
-   "ui/php_panel.py",
+   "ui/php_panel_tools.py",
    "core/php_manager.py"
   ]
  },
@@ -1080,7 +1081,7 @@
  "[{name}] 当前没有生效的 php.ini，「编辑配置 / 推荐设置」不可用。\n\n将生成：{path}\n来源：{src}\n\n生成后需重启该版本生效。是否继续？": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "[{name}] 捕获：{state}": {
@@ -1134,7 +1135,7 @@
  "[{name}] 的 php.ini 已经符合开发环境推荐值，无需改动。": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "[{name}] 端口 {port} 已被占用：{names}\n请先停止占用进程，或修改 {conf} 中的 port 配置。": {
@@ -1164,7 +1165,7 @@
  "[{name}] 运行于 macOS，扩展不再使用 Windows .dll 安装页：\n\n已随 brew 公式编译的扩展（redis/memcached/imap 等）装好即默认加载；\n其它 PECL 扩展请在终端安装（默认装到当前 brew 默认 PHP，多版本并存时\n建议先切 keg：brew link php@8.1 --force）：\n  pecl install redis\n\n启用/禁用请点上方「编辑配置」改对应 php.ini：\n  extension=redis.so\nbrew 的 ini 一般在 /opt/homebrew/etc/php/<版本>/php.ini（Intel 前缀为 /usr/local）。": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "[{name}] 还没有生效的 php.ini，无需关闭调试。": {
@@ -1188,7 +1189,7 @@
  "[{name}] 还没有生效的 php.ini：{path}\n请先点「初始化 php.ini」生成配置，再使用该功能。": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "[{name}] 邮件捕获：{state}": {
@@ -1398,19 +1399,19 @@
  "macOS 下请用 Homebrew 安装，phpvm 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "macOS 安装 PHP 版本": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "macOS 扩展管理": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "macOS 需要「输入监控」授权才能记录按键。现在打开系统设置并授权？": {
@@ -1536,7 +1537,7 @@
  "php-cgi 崩溃告警": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "phpvm {ver} 启动（{platform} · 语言 {lang}）": {
@@ -1549,7 +1550,7 @@
   "count": 2,
   "files": [
    "ui/about_panel.py",
-   "ui/main_window.py"
+   "ui/main_window_consts.py"
   ]
  },
  "phpvm 已在运行，本次启动已退出": {
@@ -1780,7 +1781,7 @@
  "{name}：{text}": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_tray.py",
    "ui/nginx_log_panel.py"
   ]
  },
@@ -1837,19 +1838,19 @@
  "{prefix}：{name} · PHP {version}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "{prefix}：未启用 wnrp 版本": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "{prefix}：检测中…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_layout.py"
   ]
  },
  "{reason} → {err}": {
@@ -1879,13 +1880,13 @@
  "{time} {ver}{app} 异常码 {code}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "{title}失败：{msg}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_services.py"
   ]
  },
  "{total} · 关键扩展核对 {count} 项{tail}": {
@@ -1951,7 +1952,7 @@
  "…共 {count} 次": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "① 写入 vhost 配置": {
@@ -1994,7 +1995,7 @@
  "⚠ php-cgi 崩溃 {n} 次，点击查看": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "✓ 本机": {
@@ -2018,7 +2019,7 @@
  "「自动启动服务的 PHP 版本」已切换为：按 PHP 页勾选": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_boot.py"
   ]
  },
  "一次 accept 全部新连接，减少事件循环往返": {
@@ -2073,7 +2074,8 @@
  "上传上限": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_consts.py",
+   "ui/php_panel_metrics.py"
   ]
  },
  "下一步": {
@@ -2176,7 +2178,7 @@
  "下载缓存目录": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "不使用 PHP": {
@@ -2194,7 +2196,7 @@
  "不可用": {
   "count": 2,
   "files": [
-   "ui/php_panel.py",
+   "ui/php_panel_table.py",
    "ui/plugins/site_health_panel.py"
   ]
  },
@@ -2400,7 +2402,7 @@
  "从备份恢复": {
   "count": 3,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "从备份恢复…": {
@@ -2485,7 +2487,7 @@
  "保存上次页面失败：{err}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_nav.py"
   ]
  },
  "保存主机失败：{err}": {
@@ -2744,7 +2746,7 @@
  "全部停止": {
   "count": 3,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_services.py",
    "ui/overview_panel.py",
    "ui/settings_panel.py"
   ]
@@ -2770,7 +2772,7 @@
  "全部启动": {
   "count": 3,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_services.py",
    "ui/overview_panel.py",
    "ui/settings_panel.py"
   ]
@@ -2832,7 +2834,7 @@
  "共 {n} 个": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "共 {n} 个可用版本（含历史归档）": {
@@ -2886,13 +2888,14 @@
  "关": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py",
+   "ui/php_panel_table.py"
   ]
  },
  "关于": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_layout.py"
   ]
  },
  "关联主机": {
@@ -2916,7 +2919,7 @@
  "关键扩展 {hit}/{total}": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "关键服务未运行，请检查 Nginx / PHP": {
@@ -2959,7 +2962,7 @@
  "关闭 phpvm": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tray.py"
   ]
  },
  "关闭向导": {
@@ -3002,19 +3005,21 @@
  "内存 {pct}% · {used}/{total}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "内存 —": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window.py",
+   "ui/main_window_monitor.py"
   ]
  },
  "内存上限": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_consts.py",
+   "ui/php_panel_metrics.py"
   ]
  },
  "内存与交换分区": {
@@ -3199,7 +3204,7 @@
  "切换": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_layout.py"
   ]
  },
  "切换 PHP 版本": {
@@ -3284,7 +3289,8 @@
  "初始化 php.ini": {
   "count": 5,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/php_panel_tools.py"
   ]
  },
  "删除": {
@@ -3403,7 +3409,7 @@
  "刷新失败：{err}": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_nav.py"
   ]
  },
  "刷新审计": {
@@ -3624,13 +3630,13 @@
  "发现新版本 {ver}，可点击状态栏提示升级": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "发现新版本 {ver}，点击升级": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "取消": {
@@ -3641,7 +3647,7 @@
    "ui/dialogs.py",
    "ui/download_dialog.py",
    "ui/extension_dialog.py",
-   "ui/main_window.py",
+   "ui/main_window_tray.py",
    "ui/site_wizard.py",
    "ui/ssh_panel.py",
    "ui/plugins/project_launcher_panel.py"
@@ -3759,7 +3765,7 @@
  "可最小化到系统托盘后台运行，或完全退出。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tray.py"
   ]
  },
  "可查看的日志源：": {
@@ -4008,7 +4014,7 @@
  "启动时自动启动全部服务失败：{msg}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_services.py"
   ]
  },
  "启动时自动启动全部服务已关闭": {
@@ -4026,7 +4032,7 @@
  "启动时自动启动全部服务：开始（PHP：{scope}）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_services.py"
   ]
  },
  "启动时自动检查更新已关闭": {
@@ -4394,7 +4400,7 @@
  "外观": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "外观主题：": {
@@ -4406,13 +4412,13 @@
  "外观已切换为{name}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "外观已跟随系统切换为{name}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "大小": {
@@ -4484,7 +4490,7 @@
  "安装 / 更新 Adminer": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "安装 / 更新 Adminer…": {
@@ -4699,7 +4705,7 @@
  "导出环境配置": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "导出配置…": {
@@ -4711,19 +4717,20 @@
  "导航状态探测失败：{err}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_nav.py"
   ]
  },
  "将 PHP 放进环境根目录，或使用「更多 → 下载新版本」": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/php_panel_table.py"
   ]
  },
  "将下载 Adminer 单文件并创建站点 http://{domain}，同时写入 hosts（可能请求系统授权）。\n\n确定继续？": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "将下载 Adminer 并创建站点 http://{domain}（PHP {php} :{port}）": {
@@ -4909,7 +4916,7 @@
  "将用备份覆盖当前环境配置（config.json / 站点配置 / nginx.conf / php.ini）。\n恢复前会备份现有文件，nginx -t 失败会整体回滚。\n\n确定继续？": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "将用系统终端连接 {target}，密码需在终端窗口内输入。继续吗？": {
@@ -4951,7 +4958,7 @@
  "尚未安装 Adminer，是否现在安装？": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "尚未设置任何站点配额": {
@@ -5050,13 +5057,13 @@
  "崩溃自愈已关闭（守护进程将自动退出）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "崩溃自愈已开启，正在启动守护进程…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "巡检 {n} 个站点：正常 {up} · 异常 {warn} · 不可用 {down}": {
@@ -5129,7 +5136,7 @@
   "count": 7,
   "files": [
    "ui/dialogs.py",
-   "ui/main_window.py",
+   "ui/main_window_tray.py",
    "ui/mysql_panel.py",
    "ui/nginx_panel.py",
    "ui/overview_panel.py",
@@ -5326,7 +5333,7 @@
  "已勾选 [{name}] 的开机自启": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_boot.py"
   ]
  },
  "已发现 {count} 个 PHP 版本": {
@@ -5344,7 +5351,7 @@
  "已取消 [{name}] 的开机自启": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_boot.py"
   ]
  },
  "已取消下载": {
@@ -5414,7 +5421,7 @@
  "已在浏览器打开 {url}": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_tools.py",
    "ui/vhost_panel.py"
   ]
  },
@@ -5629,7 +5636,7 @@
  "已打开终端：{name}（PATH 已前置该版本目录）": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "已打开终端：{path}": {
@@ -5671,7 +5678,7 @@
  "已按推荐值更新 {count} 项配置（{name}）": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "已捕获 {n} 封邮件": {
@@ -5721,7 +5728,7 @@
   "count": 2,
   "files": [
    "ui/dialogs.py",
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "已更新 {count} 项配置，备份保留于：\n{backup}\n\n点左侧「平滑重载」即可生效（未运行时启动后生效）。": {
@@ -5782,7 +5789,7 @@
  "已检测到 Composer：{path}\n{ver}\n\n无法自动打开终端，可手动执行：\n  set PATH={dir};%PATH%\n  composer -V": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "已检测到 mkcert：{path}（生成的证书会被本机自动信任）": {
@@ -5833,7 +5840,7 @@
  "已清空崩溃告警记录": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "已清空私钥路径": {
@@ -6035,13 +6042,13 @@
  "帮助": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "常用指标": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "常用探测": {
@@ -6150,7 +6157,8 @@
  "开": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py",
+   "ui/php_panel_table.py"
   ]
  },
  "开发必须开启：检查文件修改时间，改了代码自动失效，不用手动清缓存": {
@@ -6258,8 +6266,9 @@
  "开机将启动：（扫描版本后显示）": {
   "count": 4,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_services.py",
    "ui/php_panel.py",
+   "ui/php_panel_boot.py",
    "core/service_group.py"
   ]
  },
@@ -6278,7 +6287,7 @@
  "开机自启": {
   "count": 2,
   "files": [
-   "ui/php_panel.py",
+   "ui/php_panel_consts.py",
    "ui/settings_panel.py"
   ]
  },
@@ -6291,7 +6300,7 @@
  "开机自启勾选的 PHP 版本：{names}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_services.py"
   ]
  },
  "开机自启启动服务失败：{msg}": {
@@ -6517,7 +6526,7 @@
  "总览": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/overview_panel.py"
   ]
  },
@@ -6594,7 +6603,7 @@
  "打开 Adminer": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_tools.py",
    "ui/settings_panel.py"
   ]
  },
@@ -6790,7 +6799,8 @@
  "执行时限": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_consts.py",
+   "ui/php_panel_metrics.py"
   ]
  },
  "扩展": {
@@ -6798,7 +6808,8 @@
   "files": [
    "ui/dialogs.py",
    "ui/extension_dialog.py",
-   "ui/php_panel.py"
+   "ui/php_panel_consts.py",
+   "ui/php_panel_metrics.py"
   ]
  },
  "扩展加载失败：\n{detail}": {
@@ -6810,7 +6821,7 @@
  "扩展目录": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "扫描 {files} 个日志文件 · {entries} 条错误 · {lines} 行已读": {
@@ -6958,13 +6969,14 @@
   "count": 5,
   "files": [
    "ui/nginx_panel.py",
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/php_panel_tools.py"
   ]
  },
  "提交上限": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "提示": {
@@ -7030,13 +7042,13 @@
  "插件 {name} 面板加载失败：{err}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_nav.py"
   ]
  },
  "插件后台启动失败：{err}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_nav.py"
   ]
  },
  "搜索": {
@@ -7076,7 +7088,7 @@
   "count": 7,
   "files": [
    "ui/mail_panel.py",
-   "ui/main_window.py",
+   "ui/main_window_tools.py",
    "ui/php_panel.py",
    "ui/vhost_panel.py",
    "core/service_group.py"
@@ -7154,7 +7166,7 @@
   "count": 4,
   "files": [
    "ui/db_panel.py",
-   "ui/main_window.py"
+   "ui/main_window_layout.py"
   ]
  },
  "数据库 GUI：": {
@@ -7258,7 +7270,7 @@
  "新版本已安装，正在刷新列表…": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "新版本缺少旧版已加载的模块：{mods}（请检查扩展文件与 php.ini）": {
@@ -7283,6 +7295,7 @@
   "count": 3,
   "files": [
    "ui/main_window.py",
+   "ui/main_window_services.py",
    "core/crash_watchdog.py"
   ]
  },
@@ -7295,7 +7308,7 @@
  "无匹配版本": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_table.py"
   ]
  },
  "无匹配站点": {
@@ -7398,7 +7411,7 @@
  "无法启动新进程：{msg}": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tray.py"
   ]
  },
  "无法复制": {
@@ -7429,7 +7442,7 @@
   "count": 3,
   "files": [
    "ui/dialogs.py",
-   "ui/php_panel.py",
+   "ui/php_panel_tools.py",
    "ui/vhost_panel.py"
   ]
  },
@@ -7490,7 +7503,7 @@
  "无独立配置文件": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "无站点": {
@@ -7527,7 +7540,7 @@
  "日志": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/nginx_log_panel.py"
   ]
  },
@@ -7566,7 +7579,7 @@
  "时区": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "时间": {
@@ -7613,7 +7626,7 @@
  "显示 {n} / {total}": {
   "count": 3,
   "files": [
-   "ui/php_panel.py",
+   "ui/php_panel_table.py",
    "ui/vhost_panel.py"
   ]
  },
@@ -7638,7 +7651,7 @@
  "显示错误": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "暂不支持自动修复该项": {
@@ -7776,13 +7789,13 @@
  "最大上传文件数": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "最小化到托盘": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tray.py"
   ]
  },
  "最新版本": {
@@ -7920,7 +7933,7 @@
  "未勾选任何版本，开机时按「仅最新版本」处理": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_boot.py"
   ]
  },
  "未匹配到站点（域名：{doms}），跳过 PHP 切换": {
@@ -7939,6 +7952,7 @@
   "count": 3,
   "files": [
    "ui/php_panel.py",
+   "ui/php_panel_table.py",
    "ui/site_wizard.py"
   ]
  },
@@ -8001,7 +8015,7 @@
  "未在运行": {
   "count": 4,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_tray.py",
    "ui/nginx_panel.py",
    "ui/redis_panel.py",
    "core/redis_manager.py"
@@ -8236,7 +8250,7 @@
  "未找到可用的终端程序。可手动执行：\n  set PATH={dir};%PATH%": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "未找到可用的编辑器（可在设置里填写编辑器命令）": {
@@ -8437,7 +8451,7 @@
  "未检测到 Composer": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "未检测到 Composer。可任选一种方式安装：\n  · macOS：brew install composer\n  · Linux：sudo apt install composer（或按 getcomposer.org 官方指引安装）\n安装后重启 phpvm 即自动识别。": {
@@ -8479,7 +8493,8 @@
  "未知": {
   "count": 15,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_monitor.py",
+   "ui/main_window_tools.py",
    "ui/overview_panel.py",
    "ui/widgets.py",
    "core/diag.py",
@@ -8694,7 +8709,7 @@
  "检查更新": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_menu.py",
    "ui/settings_panel.py"
   ]
  },
@@ -8728,13 +8743,13 @@
  "检测到 php-cgi 崩溃（{n} 次），详见状态栏告警": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "检测到 php-cgi 崩溃（{n} 次）：\n{detail}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "检测失败": {
@@ -8802,7 +8817,7 @@
  "正在{title}…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_services.py"
   ]
  },
  "正在下载": {
@@ -8881,7 +8896,7 @@
  "正在启动全部服务…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_services.py"
   ]
  },
  "正在启用 HTTPS…": {
@@ -8905,7 +8920,7 @@
  "正在安装 Adminer…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "正在安装 {name} …": {
@@ -8917,7 +8932,7 @@
  "正在导出环境配置…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "正在巡检…": {
@@ -8929,7 +8944,7 @@
  "正在恢复环境配置…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tools.py"
   ]
  },
  "正在打开…": {
@@ -9140,7 +9155,7 @@
  "正在重启 phpvm（拉起新进程后退出当前实例）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tray.py"
   ]
  },
  "正在重新连接…": {
@@ -9413,7 +9428,7 @@
   "count": 2,
   "files": [
    "ui/dialogs.py",
-   "ui/php_panel.py"
+   "ui/php_panel_consts.py"
   ]
  },
  "版本自检 · {name} (PHP {display})": {
@@ -9428,7 +9443,7 @@
    "ui/dialogs.py",
    "ui/download_dialog.py",
    "ui/extension_dialog.py",
-   "ui/php_panel.py",
+   "ui/php_panel_consts.py",
    "ui/plugins/cert_watch_panel.py"
   ]
  },
@@ -9569,7 +9584,7 @@
  "环境根目录 {dir}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_layout.py"
   ]
  },
  "环境正常 · 全部在线 · 共 {n} 个站点": {
@@ -9624,7 +9639,7 @@
  "用户退出 phpvm": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tray.py"
   ]
  },
  "用编辑器打开": {
@@ -9636,13 +9651,14 @@
  "界面回调异常：{name}：{msg}": {
   "count": 4,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window.py",
+   "ui/main_window_monitor.py"
   ]
  },
  "界面语言已保存为 {name}。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "界面语言：": {
@@ -9998,7 +10014,7 @@
  "站点映射": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/vhost_panel.py"
   ]
  },
@@ -10043,7 +10059,7 @@
   "files": [
    "ui/db_panel.py",
    "ui/dialogs.py",
-   "ui/php_panel.py",
+   "ui/php_panel_consts.py",
    "ui/ssh_panel.py",
    "ui/vhost_panel.py",
    "ui/plugins/port_scan_panel.py"
@@ -10201,7 +10217,7 @@
  "系统内存采集失败：{err}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "系统概览": {
@@ -10274,7 +10290,7 @@
  "终端 php": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_consts.py"
   ]
  },
  "终端 生效": {
@@ -10514,7 +10530,8 @@
  "自动启动服务的 PHP 版本：{scope}": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window.py",
+   "ui/main_window_services.py"
   ]
  },
  "自动补 include 并校验": {
@@ -10545,13 +10562,13 @@
  "自愈守护异常：{msg}": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "自愈守护进程异常：{msg}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_monitor.py"
   ]
  },
  "自愈操作历史（防抖/限次/重启/失败，存于 recover_history.json）": {
@@ -10653,7 +10670,7 @@
  "要如何关闭 phpvm？": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_tray.py"
   ]
  },
  "视图": {
@@ -10720,7 +10737,7 @@
  "设置": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/settings_panel.py"
   ]
  },
@@ -10836,7 +10853,7 @@
  "试试清空搜索，或换个关键字": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_table.py"
   ]
  },
  "该 server 块位于主配置（nginx.conf）中，无法自动启用 HTTPS；请先为它单独建立站点配置。": {
@@ -10964,13 +10981,13 @@
  "语言": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "语言已切换": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window_menu.py"
   ]
  },
  "说明": {
@@ -11252,7 +11269,8 @@
  "调试": {
   "count": 2,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/php_panel_consts.py"
   ]
  },
  "调试/断点/慢脚本不至于 30 秒被掐断": {
@@ -11372,7 +11390,7 @@
  "输入超时": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "输出": {
@@ -11416,7 +11434,7 @@
  "运行依赖": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "运行依赖异常：{err}": {
@@ -11428,7 +11446,7 @@
  "运行日志": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_layout.py",
    "ui/run_log_panel.py"
   ]
  },
@@ -11528,9 +11546,9 @@
  "进行中…": {
   "count": 4,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_nav.py",
    "ui/overview_panel.py",
-   "ui/php_panel.py",
+   "ui/php_panel_table.py",
    "ui/vhost_panel.py"
   ]
  },
@@ -11630,14 +11648,14 @@
  "退出": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_tray.py",
    "ui/tray.py"
   ]
  },
  "选中一个版本查看常用指标": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "选中扩展后点击「下载并安装」，下载完成后自动写入 php.ini。": {
@@ -11717,7 +11735,7 @@
   "count": 2,
   "files": [
    "ui/mail_panel.py",
-   "ui/main_window.py"
+   "ui/main_window_layout.py"
   ]
  },
  "邮件原文（.eml）": {
@@ -11803,7 +11821,8 @@
   "files": [
    "ui/dialogs.py",
    "ui/mysql_panel.py",
-   "ui/php_panel.py",
+   "ui/php_panel_consts.py",
+   "ui/php_panel_metrics.py",
    "ui/vhost_panel.py"
   ]
  },
@@ -11842,7 +11861,7 @@
   "count": 2,
   "files": [
    "ui/nginx_panel.py",
-   "ui/php_panel.py"
+   "ui/php_panel_tools.py"
   ]
  },
  "配置文件：{path}": {
@@ -11954,7 +11973,7 @@
  "重启": {
   "count": 8,
   "files": [
-   "ui/main_window.py",
+   "ui/main_window_tray.py",
    "ui/php_panel.py",
    "ui/redis_panel.py",
    "ui/tray_menu.py"
@@ -12053,7 +12072,7 @@
  "错误级别": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "错误请求（最近 {n} 条）：": {
@@ -12387,7 +12406,7 @@
  "默认字符集": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "（systemd 写操作通常需要 root 或 polkit 授权）": {
@@ -12460,7 +12479,7 @@
  "（无生效配置文件，请先「初始化 php.ini」）": {
   "count": 1,
   "files": [
-   "ui/php_panel.py"
+   "ui/php_panel_metrics.py"
   ]
  },
  "（无）": {

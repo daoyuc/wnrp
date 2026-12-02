@@ -37,7 +37,7 @@ python/phpvm.bat 启动
 | 触发 | 入口 | 时机 |
 |---|---|---|
 | 登录静默启动（仅 Windows） | 启动目录 vbs → `main.py --start-all` | 当前用户登录时，无界面 |
-| 启动 phpvm 时自动启动 | `ui/main_window.py::_maybe_start_services_on_launch()` → `ServiceGroup.start_all()` | 主窗口创建后 1.2 秒（后台线程） |
+| 启动 phpvm 时自动启动 | `ui/main_window_services.py::ServicesMixin._maybe_start_services_on_launch()` → `ServiceGroup.start_all()` | 主窗口创建后 1.2 秒（后台线程） |
 
 ```
 ServiceGroup.start_all(php_scope=…)

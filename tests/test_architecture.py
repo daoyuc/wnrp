@@ -317,10 +317,16 @@ class UiContractTest(unittest.TestCase):
     def test_panels_with_raw_tk_text_or_canvas_implement_refresh_theme(self):
         """使用 tk.Text / tk.Canvas 的面板必须实现 refresh_theme() 防止暗色主题漏色。"""
         missing: list[str] = []
-        for path in sorted((ROOT / "ui").glob("*_panel.py")):
+        # 面板及其拆出的 mixin（php_panel_*.py / main_window_*.py）同样受约束：
+        # 拆分后 Text/Canvas 可能落在 mixin 里，只看 *_panel.py 会留下漏洞
+        paths = sorted(set((ROOT / "ui").glob("*_panel.py"))
+                       | set((ROOT / "ui").glob("*panel*.py"))
+                       | set((ROOT / "ui").glob("main_window*.py")))
+        for path in paths:
             tree = ast.parse(path.read_text("utf-8"), filename=str(path))
             rel = path.relative_to(ROOT).as_posix()
-            for cls in [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name.endswith("Panel")]:
+            for cls in [n for n in tree.body if isinstance(n, ast.ClassDef)
+                        and n.name.endswith(("Panel", "Mixin", "MainWindow"))]:
                 uses_raw = False
                 for node in ast.walk(cls):
                     if (

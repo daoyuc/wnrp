@@ -6,7 +6,7 @@
 ## 1. 主窗口结构
 
 页面由 `core/modules.py` 的模块开关动态构建，**左侧竖向导航**（`ui/nav.py::SideNav`）按固定分组与顺序排列
-（括号为模块 key / 分组来源，`ui/main_window.py::_build()`）：
+（括号为模块 key / 分组来源，`ui/main_window_layout.py::LayoutMixin._build()`）：
 
 ```
 服务  总览(overview) │ PHP 版本管理(php,刚需) │ Nginx 管理(nginx,刚需) │ Redis 管理(redis) │ MySQL 管理(mysql)
@@ -28,7 +28,7 @@
 - 服务状态圆点（PHP / Nginx / Redis / MySQL）：`MainWindow._refresh_nav_states()` 在 worker 线程探测、主线程
   写 UI，复用 `_tick()` 的 4 轮降频（≈32s）；状态未变化不重绘。
 - 托盘（Windows）：动态菜单 —— 一键启停整套服务、Nginx 子菜单、各 PHP 版本、Redis 子菜单、显示/隐藏/退出。
-- 导航构建在 `ui/main_window.py::_build()`；「设置」页独立为 `ui/settings_panel.py::SettingsPanel`（Notebook：「功能模块」两列勾选 / 「常规」左右两列：自启·主题·更新·服务编排·备份·Adminer），「关于」页独立为 `ui/about_panel.py::AboutPanel`（产品说明与环境信息），托盘动态菜单构建独立为 `ui/tray_menu.py::build_tray_menu`。设置紧挨关于之前，页内用页签拆开以避免整页纵向滚动。
+- 导航构建在 `ui/main_window_layout.py::LayoutMixin._build()`；「设置」页独立为 `ui/settings_panel.py::SettingsPanel`（Notebook：「功能模块」两列勾选 / 「常规」左右两列：自启·主题·更新·服务编排·备份·Adminer），「关于」页独立为 `ui/about_panel.py::AboutPanel`（产品说明与环境信息），托盘动态菜单构建独立为 `ui/tray_menu.py::build_tray_menu`。设置紧挨关于之前，页内用页签拆开以避免整页纵向滚动。
 
 ## 2. 能力 → 落点对照表
 
@@ -74,7 +74,7 @@
 | 托盘 | `ui/tray.py`（Windows） | `icon.py` | `phpvm.ico`（生成） | 最小化即隐藏到托盘；关闭框提供「重启」 |
 | CLI（AI / 脚本通道） | `cli.py` | 全部 `core/*` | 同 GUI（共用 config.json） | 不 import tkinter；写操作支持 `--dry-run` |
 | 打包与发布 | `packaging/build.py`、`packaging/phpvm.iss` | `.github/workflows/release.yml` | `dist/` | 打 tag 自动构建双平台并发布 Release |
-| 状态栏整机内存槽位 | 主窗口底部状态栏（`ui/main_window.py::_refresh_memory()`） | `core/system_memory.py` | 只读（不写文件、不缓存进程状态） | Windows `GlobalMemoryStatusEx` / Linux `/proc/meminfo` / macOS `sysctl`+`vm_stat`；每 8s 由 worker 采集、只经 `_post()` 回主线程写 `StringVar`；取不到显示「内存 —」而非报错；与 `core/resource_monitor.py` 的「phpvm 管理进程 RSS/CPU」不是一回事 |
+| 状态栏整机内存槽位 | 主窗口底部状态栏（`ui/main_window_monitor.py::MonitorMixin._refresh_memory()`） | `core/system_memory.py` | 只读（不写文件、不缓存进程状态） | Windows `GlobalMemoryStatusEx` / Linux `/proc/meminfo` / macOS `sysctl`+`vm_stat`；每 8s 由 worker 采集、只经 `_post()` 回主线程写 `StringVar`；取不到显示「内存 —」而非报错；与 `core/resource_monitor.py` 的「phpvm 管理进程 RSS/CPU」不是一回事 |
 | 插件框架（发现 / 开关 / 设置 / 后台拉起） | 设置页「功能模块」（自动并入） | `core/plugins/__init__.py`、`base.py`、`settings.py`、`core/modules.py` | `settings.disabled_modules`、`settings.plugin_settings` | 内置目录只声明 `MANIFEST: PluginSpec`，`pkgutil` + `importlib` 发现；单插件导入失败只 warn、不阻断启动；设置页与启动快照无需各写一遍枚举 |
 | 键鼠统计（今日 / 本周 / 本月 / 本年 / 全部） | `ui/plugins/keymouse_panel.py` / `plugin`、`keymouse` 命令组 | `core/plugins/keymouse/`（`collector`、`store`、`stats`、`daemon`、`keymap`） | `<数据目录>/plugins/keymouse/stats.db` + `daemon.*` / `paused` | 独立守护进程写库，GUI / CLI 只读 `mode=ro`；Windows / macOS 采集（macOS 需「输入监控」授权）；只落 vkCode + 时间戳；插件停用后守护进程 ≤60s 自行退出 |
 | 项目启动器（本地项目 → 站点 / 命令 / 编辑器 → 浏览器、终端或 IDE） | `ui/plugins/project_launcher_panel.py` / `launcher` 命令组 | `core/plugins/project_launcher/`（`projects`、`commands`、`editor`）、`core/process_utils.py::open_terminal()` | `settings.plugin_settings.project_launcher.www_dir` / `custom_commands` / `editor` / `recent` / `recent_first` | 只读扫描 `www_dir`（默认 `<WNRP_ROOT>/www`，可在面板或 `launcher set-www` 改）+ vhost root 并去重；站点 URL 只由 vhost 的 `server_name` 生成（`launcher browse` / 面板按钮、双击、右键），命令只来自内置白名单或用户手动添加，编辑器只来自内置探测或用户模板且按 argv 启动（不拼 shell），**绝不读 `.phpvm.json` 当命令或 URL 来源**（ADR 16 / ADR 19）；无后台进程、无自动执行 |

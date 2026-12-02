@@ -20,16 +20,20 @@ from core.php_manager import PhpManager
 from core.redis_manager import RedisManager
 from tests import tk_support
 
-try:  # 无 tkinter（极简安装）时整个模块跳过
-    import tkinter as tk
-
-    from core import modules as modules_mod
-    from ui.main_window import MainWindow
+try:  # 仅「没有 tkinter」（极简安装）才跳过整个模块
+    import tkinter as tk  # noqa: F401
 
     _TK_IMPORT_ERROR = ""
-except Exception as e:  # noqa: BLE001 - pragma: no cover
+except ImportError as e:  # pragma: no cover
     _TK_IMPORT_ERROR = str(e)
+
+# 注意：ui.main_window 的导入错误（如漏导入）必须直接失败，而不是被吞掉后静默跳过——
+# 这正是本测试要守住的「GUI 启动崩溃」场景（拆分时曾因此漏报）。
+if _TK_IMPORT_ERROR:
     MainWindow = None  # type: ignore[assignment]
+else:
+    from core import modules as modules_mod
+    from ui.main_window import MainWindow
 
 
 def _has_display() -> bool:

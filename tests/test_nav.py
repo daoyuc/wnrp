@@ -23,7 +23,7 @@ try:
     from ui.nav import SideNav
 
     _TK_IMPORT_ERROR = ""
-except Exception as e:  # noqa: BLE001 - pragma: no cover
+except ImportError as e:  # pragma: no cover - 仅「无 tkinter」才跳过；其它导入错误必须失败
     _TK_IMPORT_ERROR = str(e)
     SideNav = None  # type: ignore[assignment]
 
