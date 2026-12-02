@@ -270,3 +270,9 @@
 - **背景**：`ui/main_window.py` 长达 1,946 行，同时承载导航壳层、8 秒状态调度、350+ 行设置页 UI 与开关逻辑、关于页构建、136 行托盘菜单拼装以及两套独立的手写 `_drain_ui`/`_drain_tray` 循环；且关闭主窗口时未取消根窗口 `after` 定时器，销毁期持续刷出大量 `invalid command name` Tcl 回调噪音。
 - **决策**：① 将设置页抽离为 `ui/settings_panel.py::SettingsPanel`（自包含功能模块勾选与常规页签，经清晰回调契约与主窗口交互），保留 `MainWindow._settings_nb` 属性兼容既有契约；② 将关于页抽离为 `ui/about_panel.py::AboutPanel`（实现 `refresh_theme()`）；③ 将托盘菜单数据拼装抽离为平台无关的 `ui/tray_menu.py::build_tray_menu`（不引入 Win32 `ctypes.windll`，全平台可直接单测）；④ 将 `MainWindow` 的 `_ui_queue` 与 `_tray_queue` 迁至 `QueueDrainer`，并在 `MainWindow.destroy()` 统一取消全部挂起 `after` 定时器。
 - **影响**：`ui/main_window.py` 缩减约 580 行，收敛为清晰的主窗口壳层协调者；全部手写 `_drain` 循环在代码库中清零；主窗口销毁后 Tcl 定时器残留清零；新增 `tests/test_tray_menu.py` 守护托盘菜单结构。
+
+## 39. 机器可执行架构守卫（`tests/test_architecture.py`）与 `redis cmd --command` 契约修复
+
+- **背景**：仓库在 `AGENTS.md`、`docs/ARCHITECTURE.md` 与历次 ADR 中沉淀了大量横切架构铁律（分层无 GUI 依赖、`paramiko` 延迟导入、`core/` 与 `cli_app/` 严格 DAG、`DEFAULT_SETTINGS` 全量登记、基础设施单一权威源、凭据不入安装包、UI 面板 `QueueDrainer` 与 `refresh_theme()` 契约、CLI 参数不得覆盖 `Result.command`），但此前仅靠人工评审维护，容易在多 Agent 并行演进中回归。
+- **决策**：① 新增纯标准库 AST + 契约单测套件 `tests/test_architecture.py`（自动随 CI `unittest discover` 执行），将上述 11 条核心架构边界固化为机器门禁。② 在首次执行该门禁时即暴露并修复了一处潜伏缺陷：`redis cmd --command` 此前未指定 `dest`，导致覆盖 `Result.command`（使 `--json` 返回 `"command": "PING"` 而非 `"redis.cmd"`，并在 `docs/CLI.md` 留下错误默认值 `redis.cmd`）；已改为 `dest="redis_command"` 并重生成 `docs/CLI.md`。
+- **影响**：后续任何新增代码若引入循环依赖、遗漏 `DEFAULT_SETTINGS`、跨层导入 `tkinter`/`ui`、散落 `CREATE_NO_WINDOW`/`icacls`、手写 `_drain` 循环或覆盖 `dest="command"`，CI 将在数秒内直接拦截。

@@ -15,8 +15,8 @@ DOCS = sorted(glob.glob(os.path.join(ROOT, "docs", "*.md")))
 ROOT_DOCS = [os.path.join(ROOT, "README.md"), os.path.join(ROOT, "AGENTS.md")]
 ALL_DOCS = ROOT_DOCS + DOCS
 
-#: 文档里引用的代码文件（`core/xxx.py` 形式）
-CODE_REF = re.compile(r"\b((?:core|ui|tests|packaging)/[A-Za-z_]+\.py)\b")
+#: 文档里引用的代码文件（`core/xxx.py` 等形式）
+CODE_REF = re.compile(r"\b((?:core|ui|cli_app|tests|packaging)/[A-Za-z_]+\.py)\b")
 #: Markdown 行内链接
 LINK = re.compile(r"\]\(([^)\s]+?)\)")
 

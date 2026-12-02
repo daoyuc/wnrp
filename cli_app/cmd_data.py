@@ -230,7 +230,7 @@ def cmd_redis_cmd(a, r: Result) -> Result:
     mgr, inst = _redis_target(a, r)
     if inst is None:
         return r
-    cmd = (a.command or "").strip()
+    cmd = (a.redis_command or "").strip()
     if not cmd:
         return r.fail("请提供 Redis 命令（--command，或用 -- <命令>）")
     head = cmd.split()[0].upper()
@@ -722,7 +722,7 @@ def register_stores(sub) -> None:
     p.add_argument("name", nargs="?", default="", help="实例名（默认第一个）")
     p = _leaf(gs, "cmd", cmd_redis_cmd, "redis.cmd", "执行单条命令")
     p.add_argument("name", nargs="?", default="", help="实例名（默认第一个）")
-    p.add_argument("--command", help="Redis 命令，如 'GET foo'")
+    p.add_argument("--command", dest="redis_command", help="Redis 命令，如 'GET foo'")
     p.add_argument("--db", type=int, default=0, help="逻辑库 0-15（默认 0）")
     p.add_argument("--force", action="store_true",
                    help="允许高危命令（FLUSHALL/FLUSHDB/SHUTDOWN 等）")

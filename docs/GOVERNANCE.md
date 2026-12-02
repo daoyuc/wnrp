@@ -71,7 +71,7 @@
 | Batch 3 | 统一 UI 队列消费原语 `QueueDrainer` + 修复 `MysqlPanel` 契约与主题钩子 | `ui/window_utils.py`、各 `ui/*_panel.py` / `ui/*_dialog.py` | 已完成 | 10 个面板/对话框迁入 `QueueDrainer`，补齐 4 面板 `refresh_theme()`（ADR 36） |
 | Batch 4 | 解耦 `cli.py` 巨石为 `cli_app/` 领域模块（契约字节级等价） | `cli.py`、`cli_app/*` | 已完成 | `cli.py` 4,847→38 行，拆为 8 个领域模块，`schema --json` 字节级一致（ADR 37） |
 | Batch 5 | 解耦 `ui/main_window.py`（抽离设置页、关于页与托盘菜单构建） | `ui/main_window.py`、`ui/settings_panel.py`、`ui/about_panel.py`、`ui/tray_menu.py` | 已完成 | 主窗口 1,946→1,355 行，清零全部 `after` 销毁噪音（ADR 38） |
-| Batch 6 | 机器可执行架构门禁（AST / 契约单测）+ 最终验收审计 | 新增架构守卫单测、`docs/*` | 待执行 | 将核心架构铁律固化进 CI |
+| Batch 6 | 机器可执行架构门禁（AST / 契约单测）+ 最终验收审计 | `tests/test_architecture.py`、`cli_app/cmd_data.py`、`docs/*`、`AGENTS.md` | 已完成 | 11 项架构守卫纳入 CI，顺带修复 `redis cmd --command` 覆盖 `Result.command` 缺陷（ADR 39） |
 
 ## 7. 待确认事项（需产品决策或破坏性迁移，暂不擅自改动）
 
@@ -88,3 +88,4 @@
 - **Batch 3（完成）**：在 `ui/window_utils.py` 引入单一权威 `QueueDrainer`（幂等启动、逐条/批量排空、异常隔离、不可见降频与 `<Destroy>` 自动 `after_cancel`），迁移全部 10 个 `_drain` 面板/对话框并修复 `MysqlPanel` 自愈契约与 `SiteWizardDialog._poll` 续排；为 `MysqlPanel` / `NginxPanel` / `LogPanel` / `SqlitePanel` 补齐 `refresh_theme()`；补充 `QueueDrainer` 稳定性测试并沉淀 ADR 36。
 - **Batch 4（完成）**：将 4,847 行 `cli.py` 巨石按领域拆解为 `cli_app/`（`common` + `cmd_{core,php,web,data,ssh,plugins}` + `__init__`），处理器与参数注册就近共置，清理死代码 `_set_path`、合并 `human_size` 与 `read_stdin_secret`、纳入 `_i18n_scan.py`；验证 `schema --json` 与基线 100% 一致、`_docs_cli.py --check` 与全部 116 个 CLI/文档测试通过；沉淀 ADR 37。
 - **Batch 5（完成）**：从 `ui/main_window.py` 拆离 `ui/settings_panel.py`、`ui/about_panel.py` 与平台无关的 `ui/tray_menu.py`，将主窗口队列迁入 `QueueDrainer` 并在 `destroy()` 统一取消挂起 `after` 定时器，彻底消除主窗口销毁期全部 `invalid command name` Tcl 噪音；新增 `tests/test_tray_menu.py` 并沉淀 ADR 38。
+- **Batch 6（完成）**：新增 `tests/test_architecture.py`（11 项 AST/依赖/契约防回归守卫，自动纳入 CI），扩展 `tests/test_docs.py` 校验 `cli_app/` 引用；守卫首次运行即检出并修复 `redis cmd --command` 覆盖 `Result.command` 的既有缺陷并同步 `docs/CLI.md`；沉淀 ADR 39。

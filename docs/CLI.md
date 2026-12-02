@@ -709,7 +709,7 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `<name>` | 是 |  | 实例名（默认第一个） |
-| `--command` |  | redis.cmd | Redis 命令，如 'GET foo' |
+| `--command` |  |  | Redis 命令，如 'GET foo' |
 | `--db` |  |  | 逻辑库 0-15（默认 0） |
 | `--force` |  |  | 允许高危命令（FLUSHALL/FLUSHDB/SHUTDOWN 等） |
 | `--dry-run` |  |  | 只报告将做什么 |
