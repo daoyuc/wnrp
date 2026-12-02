@@ -26,55 +26,55 @@
  "  helper：{path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "  {key} → {unit}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "  {kind}: {unit} · {state}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "  …另有 {n} 个未显示": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "  原因：{err}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "  当前属性：CPU={c} · 内存={m}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "  支持 project quota：{s}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "  文件系统：{fs} · 挂载点：{mp} · prjquota：{p}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "  说明：{err}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  " · 全部站点": {
@@ -86,7 +86,7 @@
  " · 已暂停": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  " 泛解析": {
@@ -123,7 +123,7 @@
  "127.0.0.1:端口（按版本配置，见 PHP 版本管理页）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "30 天内到期": {
@@ -183,19 +183,19 @@
  "Adminer 具备写库能力，仅供本地开发使用。": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "Adminer 尚未安装或未托管站点，可先执行 adminer install。": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "Adminer 文件：{path}（{state}）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "CPU 占用前十": {
@@ -237,7 +237,7 @@
  "FastCGI 监听": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "FastCGI 端口：": {
@@ -377,7 +377,7 @@
  "MySQL：未发现实例": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "NTS（FastCGI 推荐）": {
@@ -408,7 +408,7 @@
  "Nginx 前缀": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "Nginx 启动失败：{detail}": {
@@ -562,7 +562,7 @@
  "PHP FastCGI 配置": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "PHP {disp}（FastCGI 端口 {port}）": {
@@ -743,7 +743,7 @@
  "Redis：未发现实例": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "SHA-256 校验失败：文件可能被篡改或下载不完整，已自动清理临时文件。": {
@@ -788,15 +788,15 @@
  "SQLite 连接需要数据库文件路径": {
   "count": 3,
   "files": [
-   "cli.py",
    "core/db/sqlite_file.py",
-   "core/db/store.py"
+   "core/db/store.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "SSH 模块已停用（settings.disabled_modules）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "SSH 管理": {
@@ -827,7 +827,7 @@
  "Top IP：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "URL 不在该项目的站点列表中：{url}": {
@@ -899,61 +899,61 @@
  "[dry-run] 将{action}插件 {key}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "[dry-run] 将{action}键盘采集": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "[dry-run] 将删除主机：{target}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "[dry-run] 将删除命令片段：{target}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "[dry-run] 将在 {target} 执行：{cmd}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "[dry-run] 将把 {range} 的统计导出到 {out}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "[dry-run] 将更新主机：{target}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "[dry-run] 将更新命令片段：{target}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "[dry-run] 将添加主机：{name}（{user}@{host}:{port}）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "[dry-run] 将添加命令片段：{name}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "[{name}]  PHP {display}": {
@@ -1177,7 +1177,7 @@
  "[{name}] 邮件捕获：{state}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "[{ver}] {reason} → {msg}": {
@@ -1273,13 +1273,13 @@
  "cgroup 硬限制未生效：{err}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "cgroup 硬限制清除失败：{err}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "cmd 生效": {
@@ -1507,7 +1507,7 @@
  "php-cgi 崩溃后自动重启（自愈，默认关闭）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "php-cgi 崩溃告警": {
@@ -1523,8 +1523,9 @@
   ]
  },
  "phpvm · PHP 版本管理器": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/about_panel.py",
    "ui/main_window.py"
   ]
  },
@@ -1549,7 +1550,7 @@
  "phpvm 版本": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "releases.json 内容无法解析": {
@@ -1610,8 +1611,8 @@
  "{branch}（无上游）": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/git_status_panel.py"
+   "ui/plugins/git_status_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "{conflict}\n请在安装完成后到「编辑端口」中为该版本调整端口，并同步修改 nginx vhost 的 fastcgi_pass。": {
@@ -1635,8 +1636,8 @@
  "{days} 天": {
   "count": 3,
   "files": [
-   "cli.py",
-   "ui/plugins/cert_watch_panel.py"
+   "ui/plugins/cert_watch_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "{ext} 扩展已存在于 {dir}\\{dll}，无需重复下载。": {
@@ -1720,7 +1721,7 @@
  "{name} 是刚需模块，不能停用": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "{name} 正在运行（PID {pids}），请先停止该版本再升级。": {
@@ -1757,8 +1758,8 @@
  "{n} 台主机": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/ssh_panel.py"
+   "ui/ssh_panel.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "{n} 天": {
@@ -1770,8 +1771,8 @@
  "{n} 张证书 · 已过期 {expired} · 30 天内到期 {warn}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/cert_watch_panel.py"
+   "ui/plugins/cert_watch_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "{n} 行": {
@@ -2038,7 +2039,7 @@
  "下载 Adminer 单文件并托管为 http://{domain}（零驱动依赖）。Adminer 具备写库能力，仅供本地开发使用。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "下载 Adminer 失败：{err}\n可手动下载 {url} 并保存为 {path}": {
@@ -2352,7 +2353,7 @@
  "从备份恢复…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "以下域名不在 phpvm 托管块内（未改动，可能为用户手写或其它映射）：{doms}": {
@@ -2510,8 +2511,8 @@
  "修复": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/diag_dialog.py"
+   "ui/diag_dialog.py",
+   "cli_app/cmd_web.py"
   ]
  },
  "修复失败": {
@@ -2535,7 +2536,7 @@
  "修改注册表失败，请检查权限": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "修正站点 root 路径或部署项目文件": {
@@ -2559,10 +2560,10 @@
  "停止": {
   "count": 12,
   "files": [
-   "cli.py",
-   "ui/main_window.py",
    "ui/nginx_panel.py",
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/tray_menu.py",
+   "cli_app/cmd_core.py"
   ]
  },
  "停止 MySQL 会影响本机全部站点，确定继续？": {
@@ -2640,8 +2641,8 @@
  "停用": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/main_window.py"
+   "ui/settings_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "健康": {
@@ -2654,7 +2655,7 @@
  "健康：{h}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "先补密码或私钥后再打开终端": {
@@ -2691,7 +2692,8 @@
   "count": 3,
   "files": [
    "ui/main_window.py",
-   "ui/overview_panel.py"
+   "ui/overview_panel.py",
+   "ui/settings_panel.py"
   ]
  },
  "全部停止失败：{err}": {
@@ -2703,7 +2705,7 @@
  "全部停止服务": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "全部同步完成：备份保留于各文件 .bak，可点击「重载 Nginx」生效。": {
@@ -2716,7 +2718,8 @@
   "count": 3,
   "files": [
    "ui/main_window.py",
-   "ui/overview_panel.py"
+   "ui/overview_panel.py",
+   "ui/settings_panel.py"
   ]
  },
  "全部启动失败：{err}": {
@@ -2728,7 +2731,7 @@
  "全部启动服务": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "全部域名已在 hosts 指向本机：{doms}": {
@@ -2788,7 +2791,7 @@
  "共 {n} 个站点": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "共 {n} 个站点，错误 {e} 项，警告 {w} 项": {
@@ -2800,7 +2803,7 @@
  "共 {n} 个项目": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "共 {n} 个项目（{dir}）": {
@@ -2939,8 +2942,8 @@
  "内存 {mem} · CPU {cpu}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/overview_panel.py"
+   "ui/overview_panel.py",
+   "cli_app/cmd_core.py"
   ]
  },
  "内存 {pct}% · {used}/{total}": {
@@ -2998,17 +3001,11 @@
   ]
  },
  "内部错误：{err}": {
-  "count": 10,
+  "count": 4,
   "files": [
-   "ui/diag_dialog.py",
    "ui/download_dialog.py",
-   "ui/extension_dialog.py",
-   "ui/mail_panel.py",
-   "ui/nginx_panel.py",
-   "ui/overview_panel.py",
-   "ui/php_panel.py",
    "ui/redis_panel.py",
-   "ui/vhost_panel.py"
+   "ui/window_utils.py"
   ]
  },
  "写入 /etc/hosts 需要 root 权限。请在终端手动执行：\nsudo sh -c 'echo \"127.0.0.1 {doms}\" >> /etc/hosts'": {
@@ -3068,7 +3065,7 @@
  "写入启动项失败：{path}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "写入失败，已回滚：{err}": {
@@ -3143,7 +3140,7 @@
  "分支：{branch}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "切换": {
@@ -3204,7 +3201,7 @@
  "刚需默认开启。「SQLite 数据库」已并入「数据库」，新装默认关闭；取消勾选后对应页面下次启动不再加载，改完点「立即重启」即可。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "刚需，不可取消": {
@@ -3253,7 +3250,7 @@
  "删除主机需要 --yes 确认": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "删除命令": {
@@ -3265,7 +3262,7 @@
  "删除命令片段需要 --yes 确认": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "删除失败": {
@@ -3319,7 +3316,7 @@
  "删除需要 --yes": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "到期时间": {
@@ -3399,7 +3396,7 @@
  "功能模块": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "加载中…": {
@@ -3600,13 +3597,13 @@
  "变更文件（{n}）：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "另有 {n} 条警告": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "只允许单条只读语句": {
@@ -3660,7 +3657,7 @@
  "可分析的 access 日志：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "可在主界面直接启动该版本。": {
@@ -3679,7 +3676,7 @@
  "可巡检站点 {n} 个：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "可执行文件": {
@@ -3703,7 +3700,7 @@
  "可查看的日志源：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "可留空，连接前再补": {
@@ -3728,7 +3725,7 @@
  "各版本目录内的 php.ini（CLI 与 FastCGI 共用）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "各逻辑库 key 数量统计（忽略空库）": {
@@ -3746,7 +3743,7 @@
  "合计：{n} 个运行中的服务 · 内存 {mem} · CPU {cpu}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "同上：两次 FastCGI 写之间的超时也要放开": {
@@ -3800,7 +3797,7 @@
  "同端口被多个进程监听：{ports}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "名称": {
@@ -3828,21 +3825,21 @@
  "后台：{state}": {
   "count": 3,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "后端：{b} · systemd 可用：{a}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "否": {
   "count": 4,
   "files": [
-   "cli.py",
    "ui/db_panel.py",
-   "ui/site_wizard.py"
+   "ui/site_wizard.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "否（仅 80 端口）": {
@@ -3872,9 +3869,9 @@
  "启动": {
   "count": 7,
   "files": [
-   "ui/main_window.py",
    "ui/nginx_panel.py",
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/tray_menu.py"
   ]
  },
  "启动 Nginx": {
@@ -3904,7 +3901,7 @@
  "启动 phpvm 时自动启动全部服务（PHP / Redis / MySQL / Nginx）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "启动后台记录": {
@@ -3946,13 +3943,13 @@
  "启动时自动启动全部服务已关闭": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "启动时自动启动全部服务已开启（下次启动生效）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "启动时自动启动全部服务：开始（PHP：{scope}）": {
@@ -3964,19 +3961,19 @@
  "启动时自动检查更新已关闭": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "启动时自动检查更新已开启": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "启动时自动检查更新（发现新版本时仅状态栏提示）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "启动服务 {svc} 失败：{msg}": {
@@ -3994,14 +3991,14 @@
  "启动顺序 PHP → Redis → MySQL → Nginx，停止反之；已运行的服务自动跳过。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "启用": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/main_window.py"
+   "ui/settings_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "启用 HTTPS": {
@@ -4038,7 +4035,7 @@
  "告警 {n} 项": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "命令": {
@@ -4190,7 +4187,7 @@
  "在远端执行命令属有副作用操作，需要 --yes 确认（可先用 --dry-run 预览）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "地址": {
@@ -4332,7 +4329,7 @@
  "外观主题：": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "外观已切换为{name}": {
@@ -4368,7 +4365,7 @@
  "失败：{err}": {
   "count": 3,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "套用项目配置": {
@@ -4422,7 +4419,7 @@
  "安装 / 更新 Adminer…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "安装包已下载完成，是否立即重启 phpvm 完成升级？": {
@@ -4570,7 +4567,7 @@
  "密码认证需在终端窗口内输入": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "导出 CSV": {
@@ -4582,7 +4579,7 @@
  "导出 config.json / 站点配置 / nginx.conf / 各版本 php.ini 为 zip；恢复会先备份现有文件，nginx -t 失败整体回滚。不含数据库数据。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "导出…": {
@@ -4625,7 +4622,7 @@
  "导出配置…": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "导航状态探测失败：{err}": {
@@ -4685,7 +4682,7 @@
  "将删除自定义命令": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "将删除邮件目录下的全部 .eml（{n} 封）：\n{dir}\n\n确定继续？": {
@@ -4733,7 +4730,7 @@
  "将域名：{doms}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "将安装 PHP {ver} {ts} → 目录 {name}，默认端口 {port}，包大小 {size}{status}": {
@@ -4751,13 +4748,13 @@
  "将打开浏览器：{url}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "将打开终端并运行：{cmd}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "将把 [{name}] 的 sendmail_path 指向 phpvm 的捕获脚本（改前自动备份，关闭时还原）。\nPHP 的 mail() 邮件会写入：\n{dir}\n\n确定继续？": {
@@ -4775,13 +4772,13 @@
  "将把扫描目录设为：{path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "将把编辑器命令设为：{cmd}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "将按 {path} 对齐：\n  PHP 版本：{php}\n  域名：{doms}\n\n会把匹配站点的 fastcgi_pass 切到该 PHP 端口（改前自动备份）。\n确定继续？": {
@@ -4799,7 +4796,7 @@
  "将文件：{path}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "将注释 [{name}] 的 php.ini 中的 Xdebug 加载行（原文件自动备份为 .bak）。\n确定继续？": {
@@ -4811,7 +4808,7 @@
  "将添加自定义命令": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "将生成到 {dir} 目录下": {
@@ -4841,7 +4838,7 @@
  "将用编辑器打开：{name}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "将移除 {name} 的 443 server 块；改前自动备份，校验失败会回滚。\n确定继续？": {
@@ -4859,7 +4856,7 @@
  "将隐藏：{names}。点「立即重启」生效。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "小响应立即发出，降低本地请求的等待感": {
@@ -4877,7 +4874,7 @@
  "尚未设置任何站点配额": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "就绪": {
@@ -4982,7 +4979,7 @@
  "巡检 {n} 个站点：正常 {up} · 异常 {warn} · 不可用 {down}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "巡检失败": {
@@ -5030,7 +5027,7 @@
  "已保存，但还没有密码或私钥，连接前补齐即可": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已保留生成文件，请手动修正后用「配置检查 + 平滑重载」验证。": {
@@ -5077,7 +5074,7 @@
  "已停用": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已关闭": {
@@ -5095,7 +5092,7 @@
  "已关闭开机启动全部服务": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "已关闭数据库": {
@@ -5179,20 +5176,20 @@
  "已删除主机：{target}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已删除命令": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/project_launcher_panel.py"
+   "ui/plugins/project_launcher_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已删除命令片段：{target}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已删除本次新建的配置：{path}": {
@@ -5307,9 +5304,10 @@
  "已启用": {
   "count": 5,
   "files": [
-   "cli.py",
    "ui/extension_dialog.py",
-   "core/vhost_manager.py"
+   "core/vhost_manager.py",
+   "cli_app/cmd_plugins.py",
+   "cli_app/cmd_web.py"
   ]
  },
  "已启用 HTTPS：{dom}": {
@@ -5391,8 +5389,8 @@
  "已安装": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/download_dialog.py"
+   "ui/download_dialog.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "已安装 Adminer 并托管为 http://{domain}（PHP {php} :{port}）": {
@@ -5428,7 +5426,7 @@
  "已导出 {rows} 行到 {path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已导出到 {path}": {
@@ -5446,13 +5444,13 @@
  "已将扫描目录设为：{path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已将编辑器命令设为：{cmd}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已并入「数据库」，建议关闭": {
@@ -5464,15 +5462,15 @@
  "已开启": {
   "count": 3,
   "files": [
-   "cli.py",
    "ui/mail_panel.py",
-   "ui/main_window.py"
+   "ui/main_window.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "已开启开机启动全部服务": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "已开启邮件捕获：邮件将写入 {dir}\n（SMTP 127.0.0.1:{port}，重启 [{name}] 后生效；捕获服务随 phpvm 运行，phpvm 关闭期间 PHP 发信会失败）": {
@@ -5502,8 +5500,8 @@
  "已恢复键盘采集": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/keymouse_panel.py"
+   "ui/plugins/keymouse_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已打开日志：{path}": {
@@ -5533,15 +5531,16 @@
  "已打开站点：{url}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/project_launcher_panel.py"
+   "ui/plugins/project_launcher_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已打开终端：{cmd}": {
   "count": 3,
   "files": [
-   "cli.py",
-   "ui/plugins/project_launcher_panel.py"
+   "ui/plugins/project_launcher_panel.py",
+   "cli_app/cmd_plugins.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已打开终端：{name}（PATH 已前置该版本目录）": {
@@ -5601,7 +5600,7 @@
  "已授权": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已撤销本次创建": {
@@ -5631,8 +5630,8 @@
  "已暂停键盘采集": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/keymouse_panel.py"
+   "ui/plugins/keymouse_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已更新 {count} 项配置，备份保留于：\n{backup}": {
@@ -5651,14 +5650,14 @@
  "已更新主机：{name}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/ssh_panel.py"
+   "ui/ssh_panel.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已更新命令片段：{name}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已更新片段": {
@@ -5718,21 +5717,21 @@
  "已添加主机：{name}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/ssh_panel.py"
+   "ui/ssh_panel.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已添加命令片段：{name}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "已添加命令：{name}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/project_launcher_panel.py"
+   "ui/plugins/project_launcher_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已添加片段：{name}": {
@@ -5744,8 +5743,8 @@
  "已清空 {n} 封邮件": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/mail_panel.py"
+   "ui/mail_panel.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "已清空崩溃告警记录": {
@@ -5763,14 +5762,14 @@
  "已清空键鼠统计记录": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/keymouse_panel.py"
+   "ui/plugins/keymouse_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已清除站点配额：{site}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "已用 mkcert 生成证书：{path}": {
@@ -5788,8 +5787,8 @@
  "已用编辑器打开：{name}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/project_launcher_panel.py"
+   "ui/plugins/project_launcher_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已禁用": {
@@ -5837,7 +5836,7 @@
  "已设置站点配额：{site} · {quota}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "已过期": {
@@ -5946,8 +5945,8 @@
  "已预置 {n} 条常用命令片段，可编辑或删除": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/ssh_panel.py"
+   "ui/ssh_panel.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "帮助": {
@@ -5971,7 +5970,7 @@
  "常规": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "干净": {
@@ -5983,7 +5982,7 @@
  "平台支持：{v}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "平均耗时": {
@@ -5996,7 +5995,7 @@
  "平均耗时：{ms}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "平滑重载": {
@@ -6146,7 +6145,7 @@
  "开机启动服务": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "开机将启动：{names}": {
@@ -6183,20 +6182,20 @@
  "开机自动启动 phpvm（当前用户）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "开机自动启动全部服务（Nginx + PHP + Redis + MySQL）": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "开机自启": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
-   "ui/php_panel.py"
+   "ui/php_panel.py",
+   "ui/settings_panel.py"
   ]
  },
  "开机自启 phpvm：{a} · 开机自启服务：{b} · 崩溃自愈：{c} · 启动时自动启动服务：{d}": {
@@ -6220,13 +6219,13 @@
  "开机自启已关闭": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "开机自启已启用": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "开机自启的 PHP 版本：{names}": {
@@ -6238,7 +6237,7 @@
  "开机自启：{v}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "开机自启：开始启动服务": {
@@ -6295,7 +6294,7 @@
  "当前 HTTPS：{state}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "当前不是从 .app 运行，无法自动替换；请手动挂载安装镜像。": {
@@ -6331,7 +6330,7 @@
  "当前平台不支持键盘采集（仅 Windows / macOS）": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "当前平台不支持键盘采集（仅 Windows / macOS）。": {
@@ -6373,7 +6372,7 @@
  "当前版本 {ver}": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/settings_panel.py",
    "ui/update_dialog.py"
   ]
  },
@@ -6386,7 +6385,7 @@
  "当前目录及上层未找到 {name}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "待同步": {
@@ -6441,7 +6440,7 @@
  "总览摘要：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "总览聚合失败：{err}": {
@@ -6453,13 +6452,13 @@
  "恢复": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "恢复会覆盖当前配置，需加 --yes 确认（可先 --dry-run 预览）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "成功": {
@@ -6511,7 +6510,8 @@
  "打开 Adminer": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window.py",
+   "ui/settings_panel.py"
   ]
  },
  "打开 Nginx 日志查看完整错误上下文": {
@@ -6536,7 +6536,7 @@
  "打开下载缓存目录": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "打开失败：{err}": {
@@ -6669,7 +6669,7 @@
  "托管站点：{site}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "执 行": {
@@ -6726,7 +6726,7 @@
  "扫描 {files} 个日志文件 · {entries} 条错误 · {lines} 行已读": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "扫描失败": {
@@ -6764,7 +6764,7 @@
  "报告文件：{file}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "报告：{file}": {
@@ -6795,7 +6795,7 @@
  "按小时分布：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "按小时活动": {
@@ -6837,13 +6837,13 @@
  "捕获方式：SMTP 127.0.0.1:{port}（服务{state}；随 phpvm 运行）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "捕获方式：sendmail_path 垫片脚本": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "捕获服务未运行：phpvm 关闭期间 PHP 发信会失败，点「开启捕获」可立即拉起（127.0.0.1:{port}）。": {
@@ -6910,7 +6910,7 @@
  "提示：在 PHP 页改端口后会弹出「一键同步」对话框，把引用旧端口的站点配置改到新端口并校验 nginx。\nphpvm 按端口精确启停，不会像旧的 start_phpXX.bat 那样误杀其它版本进程。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "插件 key 重复：{key}（{name} 已跳过）": {
@@ -6922,7 +6922,7 @@
  "插件 {key} 已{action}，重启 phpvm 后生效": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "插件 {name} 加载失败：{err}": {
@@ -7045,7 +7045,7 @@
  "改动：暂存 {staged} · 修改 {modified} · 未跟踪 {untracked} · 冲突 {conflict}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "故障模块": {
@@ -7070,7 +7070,7 @@
  "数据库 GUI：": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "数据库文件不存在：{path}": {
@@ -7094,7 +7094,7 @@
  "数据目录": {
   "count": 2,
   "files": [
-   "ui/main_window.py",
+   "ui/about_panel.py",
    "ui/mysql_panel.py"
   ]
  },
@@ -7180,7 +7180,7 @@
  "方法：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "无": {
@@ -7364,7 +7364,7 @@
  "无法读取磁盘配额用量：{err}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "无法读取配置文件以确认证书路径": {
@@ -7446,7 +7446,7 @@
  "日志文件不存在：{path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "日志文件：": {
@@ -7486,8 +7486,8 @@
  "是": {
   "count": 3,
   "files": [
-   "cli.py",
-   "ui/db_panel.py"
+   "ui/db_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "是（指向 127.0.0.1）": {
@@ -7548,7 +7548,7 @@
  "暂停": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "暂停采集": {
@@ -7572,7 +7572,7 @@
  "暂无捕获到的邮件": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "暂无捕获到的邮件。\n\n在「PHP 版本管理」页或本页选择版本后点「开启捕获」，PHP 的 mail() 就会把邮件写到邮件目录。": {
@@ -7584,7 +7584,7 @@
  "暂无捕获到的邮件（邮件目录：{dir}）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "暂无数据": {
@@ -7656,7 +7656,7 @@
  "最后提交：{time}  {hash}  {subject}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "最大上传文件数": {
@@ -7728,13 +7728,13 @@
  "有 {n} 个站点不可用，先确认 nginx 与对应 PHP 版本已启动": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "有 {n} 个项目存在未推送提交": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "有警告": {
@@ -7770,13 +7770,13 @@
  "服务端指纹：{fp}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "服务编排：": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "未为站点 {site} 配置 systemd unit（settings.quota_units）；硬限制需要站点专属 unit，phpvm 不会自动创建": {
@@ -7843,8 +7843,8 @@
  "未发现任何站点配置": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/diag_dialog.py"
+   "ui/diag_dialog.py",
+   "cli_app/cmd_web.py"
   ]
  },
  "未发现数据库文件（点击「浏览…」选择其它文件）": {
@@ -7856,8 +7856,8 @@
  "未启用": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/extension_dialog.py"
+   "ui/extension_dialog.py",
+   "cli_app/cmd_web.py"
   ]
  },
  "未在 {file} 中找到 server_name 为 {name} 的 server 块": {
@@ -7902,7 +7902,7 @@
  "未安装": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "未安装 git": {
@@ -7920,8 +7920,8 @@
  "未开启": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/mail_panel.py"
+   "ui/mail_panel.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "未扫描到可用 PHP 版本（可先到「PHP 版本管理」页确认）。\nLaravel / WordPress / ThinkPHP 等模板需要 PHP，可先选「静态站点 / SPA」模板。": {
@@ -7994,7 +7994,7 @@
  "未找到 nginx access 日志": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未找到 nginx access 日志（可能站点未产生访问，或配置里关闭了 access_log）": {
@@ -8006,7 +8006,7 @@
  "未找到 nginx access 日志（目录：{dir}）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未找到 nginx 主配置：{file}\n请先确认 nginx 安装与前缀目录。": {
@@ -8072,9 +8072,9 @@
  "未找到主机：{name}": {
   "count": 5,
   "files": [
-   "cli.py",
    "ui/ssh_panel.py",
-   "core/ssh_store.py"
+   "core/ssh_store.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "未找到主配置": {
@@ -8086,7 +8086,7 @@
  "未找到任何日志源": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "未找到可执行文件：{path}": {
@@ -8134,8 +8134,8 @@
  "未找到命令片段：{name}": {
   "count": 3,
   "files": [
-   "cli.py",
-   "core/ssh_store.py"
+   "core/ssh_store.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "未找到命令：{id}": {
@@ -8165,14 +8165,14 @@
  "未找到自定义命令：{id}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未找到该 access 日志：{name}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/access_insights_panel.py"
+   "ui/plugins/access_insights_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未找到连接：{id}": {
@@ -8185,7 +8185,7 @@
  "未找到邮件：{name}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "未找到配置文件。": {
@@ -8215,13 +8215,13 @@
  "未找到项目配置：{path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "未找到项目：{name}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未找到默认私钥，请手动选择": {
@@ -8245,13 +8245,13 @@
  "未指定私钥，将自动选用默认私钥：{path}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "未指定私钥，已自动选用默认私钥：{path}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "未指定要移除的域名": {
@@ -8269,7 +8269,7 @@
  "未授权": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未授权：需允许「输入监控」": {
@@ -8359,7 +8359,6 @@
  "未知": {
   "count": 15,
   "files": [
-   "cli.py",
    "ui/main_window.py",
    "ui/overview_panel.py",
    "ui/widgets.py",
@@ -8368,7 +8367,8 @@
    "core/nginx_manager.py",
    "core/php_manager.py",
    "core/redis_manager.py",
-   "core/tuning.py"
+   "core/tuning.py",
+   "cli_app/cmd_core.py"
   ]
  },
  "未知的 PHP 启动策略：{scope}，已按「仅最新版本」处理": {
@@ -8386,8 +8386,8 @@
  "未知错误": {
   "count": 5,
   "files": [
-   "cli.py",
-   "core/nginx_manager.py"
+   "core/nginx_manager.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "未能启动终端程序": {
@@ -8399,8 +8399,8 @@
  "未能打开终端（请确认系统自带 ssh 客户端）": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/ssh_panel.py"
+   "ui/ssh_panel.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "未设置": {
@@ -8424,8 +8424,10 @@
  "未运行": {
   "count": 6,
   "files": [
-   "cli.py",
-   "ui/mail_panel.py"
+   "ui/mail_panel.py",
+   "cli_app/cmd_core.py",
+   "cli_app/cmd_data.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未选择数据库文件。": {
@@ -8566,7 +8568,8 @@
  "检查更新": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window.py",
+   "ui/settings_panel.py"
   ]
  },
  "检查更新失败：{msg}": {
@@ -8618,19 +8621,19 @@
  "模块 {name} 已设为{state}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "模块开关、开机自启、外观与环境维护": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "模块改动尚未生效。点「立即重启」加载新页面。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "模板 [{tpl}] 需要 PHP 解析，但未选择任何 PHP 版本。\n请返回第 1 步选择一个已安装的 PHP 版本。": {
@@ -9037,25 +9040,25 @@
  "没有匹配的主机": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "没有匹配的命令片段": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "没有匹配的站点（检查 --domain 过滤）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "没有匹配的端口（检查 --only / --kind 过滤）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "没有匹配的项目": {
@@ -9067,7 +9070,7 @@
  "没有匹配的项目（检查 --only 过滤）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "没有可写入 hosts 的域名。": {
@@ -9085,7 +9088,7 @@
  "没有可探测的站点（nginx vhost 里没有 server_name）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "没有可用于签发证书的域名（仅填写了泛解析）": {
@@ -9103,7 +9106,7 @@
  "没有要更新的字段": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "没有配置文件引用旧端口，无需同步。": {
@@ -9160,7 +9163,7 @@
  "深色/浅色切换立即生效；「跟随系统」会随系统外观自动切换。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "添加命令": {
@@ -9178,7 +9181,7 @@
  "清单：{counts}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "清屏": {
@@ -9204,7 +9207,7 @@
  "清空捕获到的邮件需加 --yes 确认": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "清空记录": {
@@ -9247,7 +9250,7 @@
  "热门路径：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "片段名称已存在：{name}": {
@@ -9319,7 +9322,7 @@
  "状态码：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "状态获取失败：{err}": {
@@ -9332,19 +9335,19 @@
  "状态：{state}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "状态：已停止": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "状态：已停止 · 端口 {port}": {
   "count": 3,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "状态：已开启 · 端口 {port} · mode={mode}": {
@@ -9374,31 +9377,31 @@
  "状态：运行中": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "状态：运行中 · PID {pids} · 端口 {port}": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "状态：运行中 · PID {pid}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "状态：运行中 · PID {pid} · 端口 {port}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "状态：运行中 · 端口 {port}": {
   "count": 3,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "独立 IP": {
@@ -9416,19 +9419,19 @@
  "环境信息": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "环境备份：": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "环境根目录": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "环境根目录 {dir}": {
@@ -9513,7 +9516,7 @@
  "界面语言：": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "界面语言：{lang} · 外观主题：{theme}": {
@@ -9538,7 +9541,7 @@
  "监听端口 {ports} 个（{n} 条进程记录）：WNMP 服务 {svc} · 其他 {other} · 端口冲突 {conflict}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "目录不存在": {
@@ -9595,7 +9598,7 @@
  "硬限制后端：{b} · 可用：{a}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "确定": {
@@ -9646,7 +9649,7 @@
  "确认指纹无误后加 --trust-host 再试一次": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "确认运行": {
@@ -9688,7 +9691,7 @@
  "磁盘配额后端：{b} · 白名单根：{root} · 可用：{a}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "示例 myapp.test 或 www.example.com；多个域名用空格分隔；\n支持 *.dev 泛解析（通配项不会写入 hosts）。": {
@@ -9760,7 +9763,7 @@
  "立即重启": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "立即重启 phpvm 以使改动生效？": {
@@ -10047,7 +10050,7 @@
  "管理 {root} 下多个 PHP 版本的启动 / 停止 / 重启 / 状态 / 端口 / 配置，并附带 Nginx 与 Redis 管理。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "类型": {
@@ -10173,7 +10176,7 @@
  "统计库：{path}（{size} 字节）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "统计行数": {
@@ -10361,13 +10364,13 @@
  "自动启动服务的 PHP 版本已设为：{scope}": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "自动启动服务的 PHP 版本：": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "自动启动服务的 PHP 版本：{scope}": {
@@ -10422,7 +10425,7 @@
  "自愈防抖 60 秒、每版本每小时最多 3 次，防止崩溃循环刷进程。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "自检": {
@@ -10573,7 +10576,8 @@
  "设置": {
   "count": 2,
   "files": [
-   "ui/main_window.py"
+   "ui/main_window.py",
+   "ui/settings_panel.py"
   ]
  },
  "访问发布源被拒绝（{code}）：私有仓库需设置 PHPVM_GH_TOKEN。": {
@@ -10585,7 +10589,7 @@
  "访问地址：{url}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "访问日志聚合": {
@@ -10658,7 +10662,7 @@
  "证书能力：{msg}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "证书读取失败：{err}": {
@@ -10796,7 +10800,7 @@
  "该能力当前仅支持 Windows（写入用户「启动」目录）。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "该项目没有可访问的站点（需在站点映射里配置域名）": {
@@ -10946,7 +10950,7 @@
  "请指定 --table 或 --sql": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "请指定数据库（--database）": {
@@ -10971,7 +10975,7 @@
  "请求 {n} · 独立 IP {ips} · 5xx 占比 {rate}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "请求体先在内存缓冲，减少写临时文件带来的磁盘 IO": {
@@ -10995,13 +10999,13 @@
  "请给 --docroot（站点的文档根目录绝对路径）": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "请至少指定一个要更新的字段": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "请输入 SQL 语句后执行": {
@@ -11043,8 +11047,8 @@
  "读取 {read} 行，解析 {parsed} 行（跳过 {skipped}）": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/plugins/access_insights_panel.py"
+   "ui/plugins/access_insights_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "读取主配置失败：{err}": {
@@ -11077,10 +11081,10 @@
  "读取配置失败：{err}": {
   "count": 6,
   "files": [
-   "cli.py",
    "ui/nginx_panel.py",
    "core/site_service.py",
-   "core/tuning.py"
+   "core/tuning.py",
+   "cli_app/cmd_web.py"
   ]
  },
  "读取错误日志失败：{err}": {
@@ -11140,7 +11144,7 @@
  "资源占用快照（仅统计 phpvm 管理的进程）：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "超过 100MB 的文件": {
@@ -11176,7 +11180,7 @@
  "路径：{path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "跳转到 {url}": {
@@ -11206,7 +11210,7 @@
  "软件更新：": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "输入 Redis 命令后回车执行，输出显示在此区。": {
@@ -11218,7 +11222,7 @@
  "输入监控授权：{v}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "输入超时": {
@@ -11236,7 +11240,7 @@
  "输出超过上限已截断": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "过滤：": {
@@ -11248,19 +11252,21 @@
  "运行": {
   "count": 4,
   "files": [
-   "cli.py"
+   "cli_app/cmd_core.py"
   ]
  },
  "运行中": {
   "count": 11,
   "files": [
-   "cli.py",
    "ui/dialogs.py",
    "ui/mail_panel.py",
    "ui/mysql_panel.py",
    "ui/nginx_panel.py",
    "ui/overview_panel.py",
-   "ui/redis_panel.py"
+   "ui/redis_panel.py",
+   "cli_app/cmd_core.py",
+   "cli_app/cmd_data.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "运行依赖": {
@@ -11272,7 +11278,7 @@
  "运行依赖异常：{err}": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_php.py"
   ]
  },
  "运行日志": {
@@ -11387,8 +11393,8 @@
  "远端命令退出码为 {code}": {
   "count": 2,
   "files": [
-   "cli.py",
-   "core/ssh_manager.py"
+   "core/ssh_manager.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "连接": {
@@ -11406,8 +11412,8 @@
  "连接名称不合法": {
   "count": 2,
   "files": [
-   "cli.py",
-   "core/db/store.py"
+   "core/db/store.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "连接名称已存在：{name}": {
@@ -11449,14 +11455,14 @@
  "连接成功：{target} · {ms} ms · {server}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_ssh.py"
   ]
  },
  "连接测试失败": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/db_panel.py"
+   "ui/db_panel.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "连接清单与只读浏览（MySQL / SQLite）": {
@@ -11553,8 +11559,8 @@
  "通用": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/ssh_panel.py"
+   "ui/ssh_panel.py",
+   "cli_app/cmd_ssh.py"
   ]
  },
  "邮件": {
@@ -11597,7 +11603,7 @@
  "邮件目录：{dir}（已捕获 {n} 封）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "配合 sendfile，等包攒满再发出，减少小包数量": {
@@ -11633,7 +11639,7 @@
  "配置持久化": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "配置文件": {
@@ -11710,8 +11716,8 @@
  "配置检查": {
   "count": 3,
   "files": [
-   "ui/main_window.py",
-   "ui/nginx_panel.py"
+   "ui/nginx_panel.py",
+   "ui/tray_menu.py"
   ]
  },
  "配置检查 (nginx -t)": {
@@ -11762,7 +11768,7 @@
  "配额记录本来就不存在（site_quotas 中无此项）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "采用": {
@@ -11794,7 +11800,8 @@
   "files": [
    "ui/main_window.py",
    "ui/php_panel.py",
-   "ui/redis_panel.py"
+   "ui/redis_panel.py",
+   "ui/tray_menu.py"
   ]
  },
  "重启中止（停止未成功）：{msg}": {
@@ -11855,7 +11862,7 @@
  "重载配置": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "错误": {
@@ -11896,7 +11903,7 @@
  "错误请求（最近 {n} 条）：": {
   "count": 2,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "错误：{text}": {
@@ -11974,13 +11981,13 @@
  "隐藏到托盘": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/tray_menu.py"
   ]
  },
  "隐藏启动器": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/about_panel.py"
   ]
  },
  "需要平滑重载 nginx 才会加载站点目录。\n是否立即重载？": {
@@ -12035,13 +12042,13 @@
  "项目 {name} 可用命令：": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "项目 {n} 个：仓库 {repos} · 未提交 {dirty} · 待推送 {ahead} · 待拉取 {behind}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "项目启动器": {
@@ -12151,13 +12158,13 @@
  "项目配置：{path}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_web.py"
   ]
  },
  "项目：{name}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "领先": {
@@ -12169,7 +12176,7 @@
  "领先 / 落后：↑{ahead} ↓{behind}": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "额外": {
@@ -12211,7 +12218,7 @@
  "默认「仅最新版本」：开机自启/启动时不会一次拉起全部 PHP 版本，其它版本可在 PHP 页手动启动。选「按 PHP 页勾选」时，在 PHP 页点「开机自启」列即可切换。": {
   "count": 1,
   "files": [
-   "ui/main_window.py"
+   "ui/settings_panel.py"
   ]
  },
  "默认值": {
@@ -12241,7 +12248,7 @@
  "（上游 {up}）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "（全新安装）": {
@@ -12277,20 +12284,20 @@
  "（当前平台不支持）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "（无上游）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_plugins.py"
   ]
  },
  "（无主题）": {
   "count": 2,
   "files": [
-   "cli.py",
-   "ui/mail_panel.py"
+   "ui/mail_panel.py",
+   "cli_app/cmd_data.py"
   ]
  },
  "（无生效配置文件，请先「初始化 php.ini」）": {
@@ -12339,7 +12346,7 @@
  "（未托管）": {
   "count": 1,
   "files": [
-   "cli.py"
+   "cli_app/cmd_data.py"
   ]
  },
  "（未能读取版本）": {
