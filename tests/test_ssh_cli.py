@@ -48,9 +48,10 @@ class SshCliTest(_Lang):
         # 播种行为本身由 test_snippet_list_seeds_builtin_snippets_on_first_use 守。
         self.cfg = FakeConfig(
             settings={"ssh_snippets_builtin": ssh_store.BUILTIN_SNIPPETS_VERSION})
+        from cli_app import common as cli_common
         from core import file_backup
         patches = [
-            mock.patch.object(cli, "Config", return_value=self.cfg),
+            mock.patch.object(cli_common, "Config", return_value=self.cfg),
             mock.patch.object(file_backup, "set_secret_permissions", return_value=True),
         ]
         for p in patches:
@@ -354,8 +355,9 @@ class SshCliTest(_Lang):
 
     def test_snippet_list_seeds_builtin_snippets_on_first_use(self):
         """第一次看片段表就有一批常用运维命令，且只提示一次。"""
+        from cli_app import common as cli_common
         fresh = FakeConfig()
-        with mock.patch.object(cli, "Config", return_value=fresh):
+        with mock.patch.object(cli_common, "Config", return_value=fresh):
             res = self.run_cli(["ssh", "snippet", "list"])
             again = self.run_cli(["ssh", "snippet", "list"])
         self.assertTrue(res.ok)

@@ -8,7 +8,8 @@ import unittest
 from unittest import mock
 
 import cli
-from core import site_quotas
+from cli_app import common as cli_common
+from core import disk_quota, quota_hard, site_quotas, site_service
 from tests.fakes import FakeConfig
 
 
@@ -22,7 +23,7 @@ class QuotaCliTest(unittest.TestCase):
             f.write("server {\n    listen 80;\n    root /www/app;\n"
                     "    fastcgi_pass 127.0.0.1:9000;\n}\n")
         self.cfg = FakeConfig()
-        self.patcher = mock.patch.object(cli, "Config", return_value=self.cfg)
+        self.patcher = mock.patch.object(cli_common, "Config", return_value=self.cfg)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
         entry = mock.Mock()
@@ -32,11 +33,11 @@ class QuotaCliTest(unittest.TestCase):
         self.vm.scan.return_value = [entry]
         self.vm.main_conf = os.path.join(self.root, "nginx.conf")
         self.vm.nginx.exe = os.path.join(self.root, "no-nginx")
-        vm_patch = mock.patch.object(cli, "VhostManager", return_value=self.vm)
+        vm_patch = mock.patch.object(cli_common, "VhostManager", return_value=self.vm)
         vm_patch.start()
         self.addCleanup(vm_patch.stop)
         apply_patch = mock.patch.object(
-            cli.site_service, "apply_quota", return_value={"ok": True, "backup": "x.bak"})
+            site_service, "apply_quota", return_value={"ok": True, "backup": "x.bak"})
         self.apply = apply_patch.start()
         self.addCleanup(apply_patch.stop)
 
@@ -103,8 +104,8 @@ class QuotaCliTest(unittest.TestCase):
         self.assertEqual(listed.data["quotas"][0]["site_key"], "app.test")
 
     def test_hard_fields_persist_and_are_offered_when_hard_mode(self):
-        with mock.patch.object(cli.quota_hard, "backend", return_value="hard"), \
-                mock.patch.object(cli.quota_hard, "apply",
+        with mock.patch.object(quota_hard, "backend", return_value="hard"), \
+                mock.patch.object(quota_hard, "apply",
                                   return_value=(True, {"ok": True, "unit": "app.service"})) as apply:
             res = self.run_cli(["site", "quota-set", "app.test",
                                 "--cpu-quota", "50%", "--memory-max", "512M"])
@@ -117,8 +118,8 @@ class QuotaCliTest(unittest.TestCase):
         self.assertIn("hard_result", res.data)
 
     def test_hard_failure_is_reported_without_rolling_back_soft(self):
-        with mock.patch.object(cli.quota_hard, "backend", return_value="hard"), \
-                mock.patch.object(cli.quota_hard, "apply",
+        with mock.patch.object(quota_hard, "backend", return_value="hard"), \
+                mock.patch.object(quota_hard, "apply",
                                   return_value=(False, {"ok": False, "error": "Access denied"})):
             res = self.run_cli(["site", "quota-set", "app.test", "--cpu-quota", "50%"])
         self.assertTrue(res.ok)
@@ -128,7 +129,7 @@ class QuotaCliTest(unittest.TestCase):
         self.assertTrue(any("Access denied" in n for n in res.notes))
 
     def test_soft_mode_does_not_call_hard_backend(self):
-        with mock.patch.object(cli.quota_hard, "apply") as apply:
+        with mock.patch.object(quota_hard, "apply") as apply:
             res = self.run_cli(["site", "quota-set", "app.test",
                                 "--rate-limit", "1m", "--cpu-quota", "50%"])
         self.assertTrue(res.ok)
@@ -137,7 +138,7 @@ class QuotaCliTest(unittest.TestCase):
                          "50%")
 
     def test_hard_status_command(self):
-        with mock.patch.object(cli.quota_hard, "report",
+        with mock.patch.object(quota_hard, "report",
                                return_value={"backend": "hard", "available": False,
                                              "reason": "no cgroup v2", "helper": "/x",
                                              "units": {"app.test": "app.service"}}):
@@ -150,14 +151,14 @@ class QuotaCliTest(unittest.TestCase):
                   "reason": "", "probe": {"fs_type": "xfs", "mount_point": "/www",
                                           "prjquota_enabled": True, "supported": True,
                                           "reason": ""}}
-        with mock.patch.object(cli.disk_quota, "report", return_value=report):
+        with mock.patch.object(disk_quota, "report", return_value=report):
             res = self.run_cli(["site", "quota-disk-probe", "--docroot", "/www/app.test"])
         self.assertTrue(res.ok)
         self.assertIn("xfs", "\n".join(res.lines))
         self.assertIn("yes", "\n".join(res.lines))
 
     def test_disk_status_command(self):
-        with mock.patch.object(cli.disk_quota, "status",
+        with mock.patch.object(disk_quota, "status",
                                return_value=(True, {"ok": True, "report": "10001 2G"})):
             res = self.run_cli(["site", "quota-disk-status", "--docroot", "/www/app.test"])
         self.assertTrue(res.ok)
@@ -169,7 +170,7 @@ class QuotaCliTest(unittest.TestCase):
 
     def test_create_passes_quota_into_plan(self):
         """site create/render 的 --rate-limit 等参数应进入 SitePlan。"""
-        with mock.patch.object(cli.site_service, "create_site") as create:
+        with mock.patch.object(site_service, "create_site") as create:
             create.return_value = mock.Mock(
                 fatal=False, path=self.vhost, steps=[], rollback=mock.Mock())
             root = os.path.join(self.root, "www")

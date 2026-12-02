@@ -15,7 +15,7 @@ I18N = os.path.join(ROOT, "i18n")
 # 仓库根的脚本入口：这些文件不在 ui/ core/ 下，但输出面向用户，文案必须参与覆盖率统计。
 # 曾经只扫 ui/ 与 core/ —— cli.py 的文案既不进缺译清单也不进统计，CLI 新增文案可以长期漏译而不被发现。
 ROOT_SCRIPTS = ("main.py", "cli.py")
-SRC_DIRS = ["ui", "core"]
+SRC_DIRS = ["ui", "core", "cli_app"]
 RESOURCE_LANGS = ["en", "zh_TW", "ja", "ko"]
 
 

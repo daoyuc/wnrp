@@ -23,7 +23,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 ```
 ┌── 入口层 ─────────────────────────────────────────────────────────────┐
 │ main.py            GUI 入口：单实例锁 → 语言 → --start-all 分支 → 建窗口 │
-│ cli.py             命令行入口：argparse → core.*（不 import tkinter）   │
+│ cli.py + cli_app/  命令行入口与领域命令包：argparse → core.*（不 import tkinter）│
 │ core/crash_watchdog.py  自愈守护进程入口（可直接被 spawn 成独立进程）    │
 │ core/plugins/keymouse/daemon.py  插件后台记录进程（独立 pythonw 进程）   │
 │ phpvm.bat / phpvm.command  双击启动（Windows 用 pythonw，无控制台）      │

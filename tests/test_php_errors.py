@@ -152,9 +152,10 @@ class CliTest(unittest.TestCase):
         self.assertEqual(ns.top, 3)
 
     def test_report_renders_and_sets_data(self):
+        from cli_app import cmd_plugins
         ns = cli.build_parser().parse_args(["errors", "report"])
         result = cli.Result()
-        with mock.patch.object(cli, "_php_errors", lambda: self.Stub):
+        with mock.patch.object(cmd_plugins, "_php_errors", lambda: self.Stub):
             ns.func(ns, result)
         self.assertTrue(result.ok)
         self.assertEqual(result.data["entries"], 2)
