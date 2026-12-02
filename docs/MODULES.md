@@ -28,7 +28,7 @@
 - 服务状态圆点（PHP / Nginx / Redis / MySQL）：`MainWindow._refresh_nav_states()` 在 worker 线程探测、主线程
   写 UI，复用 `_tick()` 的 4 轮降频（≈32s）；状态未变化不重绘。
 - 托盘（Windows）：动态菜单 —— 一键启停整套服务、Nginx 子菜单、各 PHP 版本、Redis 子菜单、显示/隐藏/退出。
-- 导航构建在 `ui/main_window.py::_build()`；「设置」页在 `_build_settings()`（Notebook：「功能模块」两列勾选 / 「常规」左右两列：自启·主题·更新·服务编排·备份·Adminer），「关于」页在 `_build_about()`（产品说明与环境信息）；设置紧挨关于之前，页内用页签拆开以避免整页纵向滚动。
+- 导航构建在 `ui/main_window.py::_build()`；「设置」页独立为 `ui/settings_panel.py::SettingsPanel`（Notebook：「功能模块」两列勾选 / 「常规」左右两列：自启·主题·更新·服务编排·备份·Adminer），「关于」页独立为 `ui/about_panel.py::AboutPanel`（产品说明与环境信息），托盘动态菜单构建独立为 `ui/tray_menu.py::build_tray_menu`。设置紧挨关于之前，页内用页签拆开以避免整页纵向滚动。
 
 ## 2. 能力 → 落点对照表
 

@@ -264,3 +264,9 @@
 - **背景**：`cli.py` 累计增长至 4,847 行（145 个 `cmd_*` 处理器 + 737 行 `build_parser()` + 53 处顶层导入），命令处理器与其 argparse 参数定义相隔 3,000+ 行，任何领域增改命令都必须在同一大文件中多点跳转且极易产生合并冲突；同时存在死代码（`_set_path`）、重复体积格式化（`_fmt_size` vs `_human_size`）与 DB 命令借用 `_ssh_stdin_secret` 的跨领域纠缠。
 - **决策**：① 将 CLI 拆分为 `cli_app/` 领域包：`common.py`（`Result` / `COMMON` / `_leaf` / `_describe_parser` / `read_stdin_secret` / `human_size` / 通用选择器）、`cmd_core.py`（系统/配置/总览/监控/服务/更新/模块）、`cmd_php.py`（PHP/调优）、`cmd_web.py`（Nginx/日志/备份/项目/站点/体检/hosts）、`cmd_data.py`（Adminer/邮件/Redis/MySQL/SQLite/DB）、`cmd_ssh.py`（SSH 主机与片段）、`cmd_plugins.py`（插件与只读诊断插件）及 `__init__.py`（按原注册顺序装配 `build_parser()` 与 `main()` 渲染）。每个领域内「处理器 + `register_*` 参数注册」就近共置。② `cli.py` 收敛为 38 行薄入口，保持 `Result` / `_describe_parser` / `build_parser` / `main` 对外门面。③ 删除死函数 `_set_path`，统一 `human_size` 与 `read_stdin_secret`，并将 `cli_app` 纳入 `_i18n_scan.py`。
 - **影响**：`python cli.py schema --json` 与重构前基线 100% 字节级一致，`docs/CLI.md` 零漂移；新增或演进某领域 CLI 命令只需修改单一领域模块，大幅降低多 Agent 并行开发冲突。
+
+## 38. `ui/main_window.py` 解耦为纯壳层协调者（拆离设置页、关于页与托盘菜单）
+
+- **背景**：`ui/main_window.py` 长达 1,946 行，同时承载导航壳层、8 秒状态调度、350+ 行设置页 UI 与开关逻辑、关于页构建、136 行托盘菜单拼装以及两套独立的手写 `_drain_ui`/`_drain_tray` 循环；且关闭主窗口时未取消根窗口 `after` 定时器，销毁期持续刷出大量 `invalid command name` Tcl 回调噪音。
+- **决策**：① 将设置页抽离为 `ui/settings_panel.py::SettingsPanel`（自包含功能模块勾选与常规页签，经清晰回调契约与主窗口交互），保留 `MainWindow._settings_nb` 属性兼容既有契约；② 将关于页抽离为 `ui/about_panel.py::AboutPanel`（实现 `refresh_theme()`）；③ 将托盘菜单数据拼装抽离为平台无关的 `ui/tray_menu.py::build_tray_menu`（不引入 Win32 `ctypes.windll`，全平台可直接单测）；④ 将 `MainWindow` 的 `_ui_queue` 与 `_tray_queue` 迁至 `QueueDrainer`，并在 `MainWindow.destroy()` 统一取消全部挂起 `after` 定时器。
+- **影响**：`ui/main_window.py` 缩减约 580 行，收敛为清晰的主窗口壳层协调者；全部手写 `_drain` 循环在代码库中清零；主窗口销毁后 Tcl 定时器残留清零；新增 `tests/test_tray_menu.py` 守护托盘菜单结构。

@@ -31,13 +31,13 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 └───────────────────────────────┬───────────────────────────────────────┘
                                 │ 单向依赖
 ┌── 界面层 ui/ ─────────────────┴───────────────────────────────────────┐
-│ main_window.py  主窗口（左侧导航 + 菜单栏 + 状态栏 + 设置区 + 8s 轮询）  │
+│ main_window.py  主窗口壳层（左侧导航 + 菜单栏 + 状态栏 + 8s 轮询协调）   │
 │ nav.py          左侧竖向分组导航（分组树 / 状态圆点 / 记忆页面）        │
 │ *_panel.py      各功能页（php / nginx / vhost / redis / mysql / sqlite │
-│                 / nginx 日志 / 运行日志 / SSH 管理）                   │
+│                 / nginx 日志 / 运行日志 / SSH 管理 / 设置 / 关于）      │
 │ dialogs.py · site_wizard.py · download_dialog.py · extension_dialog.py │
 │ update_dialog.py · tuning_dialog.py   各类对话框与向导                  │
-│ theme.py · tray.py · window_utils.py  主题样式 / 托盘 / 窗口自适应      │
+│ theme.py · tray.py · tray_menu.py · window_utils.py  主题/托盘/窗口原语 │
 │ layout.py                             可滚动内容区 / 长文本自动换行     │
 │ widgets.py        页面壳原语（page_header / toolbar / empty_state /    │
 │                   metric_card / status_pill）；新面板优先复用，勿硬拼   │

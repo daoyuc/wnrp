@@ -25,8 +25,8 @@ from core.service_group import (PHP_SCOPE_CUSTOM, PHP_SCOPE_NEWEST, PHP_SCOPES,
                                 ServiceGroup, format_php_boot_preview,
                                 scope_label)
 from core.vhost_manager import VhostManager
+from .about_panel import AboutPanel
 from .dialogs import CliSwitchDialog, CrashDialog
-from .layout import ScrolledFrame, auto_wrap, scrolled_frame
 from .mysql_panel import MysqlPanel
 from .nav import LazyPage, SideNav
 from .nginx_log_panel import LogPanel
@@ -34,37 +34,26 @@ from .nginx_panel import NginxPanel
 from .php_panel import PhpPanel
 from .redis_panel import RedisPanel
 from .run_log_panel import RunLogPanel
+from .settings_panel import SettingsPanel, THEME_MODES, theme_label
 from .site_wizard import SiteWizardDialog
 from . import theme
-from . import widgets as w
+from .tray_menu import build_tray_menu
 from .update_dialog import UpdateBanner, UpdateDialog
 from .vhost_panel import VhostPanel
-from .window_utils import fit_window
+from .window_utils import QueueDrainer, fit_window
 
 APP_TITLE = t("phpvm · PHP 版本管理器")
-WNRP_ROOT_SHOW = WNRP_ROOT
 CLI_PREFIX = "CMD php" if IS_WIN else t("终端 php")
 CRASH_POLL_TICKS = 8  # 崩溃检测频率 ≈ 8 × 8s = 64s 一次（仅告警展示用）
-# 外观模式顺序（与下拉框/菜单一致）：浅色 / 深色 / 跟随系统
-THEME_MODES = (theme_prefs.LIGHT, theme_prefs.DARK, theme_prefs.SYSTEM)
-# 设置 / 关于页长文本自动换行的留白：把「整页宽度」换算成控件所在那一列的可用宽度
-# （见 ui/layout.auto_wrap 的 fraction / pad；留得略保守，宁可早一点折行也不要撑破布局）
-WRAP_PAD_PAGE = 44           # 内容帧内边距（PAD_XL × 2）+ 余量
-WRAP_PAD_BOX = 72            # 分组框内：再叠加框内边距与边框
-WRAP_PAD_HALF = 56           # 两列布局：分组框内的整行文本
-WRAP_PAD_HALF_FIELD = 200    # 两列布局：「键：值」行的值列（左侧键列约 130px）
-
-
-def theme_label(mode: str) -> str:
-    """外观模式的展示名（经 i18n 翻译）。"""
-    return t(theme_prefs.MODE_LABELS.get(theme_prefs.normalize(mode), "跟随系统"))
 
 
 class MainWindow(tk.Tk):
-    # 控件跨方法创建（_build / _build_settings / _build_about 等），提前声明类型以满足静态检查
-    _module_vars: dict[str, tk.BooleanVar]
-    _about_scroll: ScrolledFrame
-    _settings_nb: ttk.Notebook
+    settings_panel: SettingsPanel
+    about_panel: AboutPanel
+
+    @property
+    def _settings_nb(self) -> ttk.Notebook:
+        return self.settings_panel.notebook
 
     def __init__(self, php_mgr: PhpManager, nginx_mgr: NginxManager,
                  redis_mgr: RedisManager, mysql_mgr: MysqlManager, config: Config):
@@ -90,10 +79,18 @@ class MainWindow(tk.Tk):
         self._cli_queue: queue.Queue = queue.Queue()
         self._crash_queue: queue.Queue = queue.Queue()
         self._tray_queue: queue.Queue = queue.Queue()
-        self._tray_draining = False  # 托盘结果队列的唯一消费者是否已启动
+        self._tray_drainer = QueueDrainer(
+            self, self._tray_queue, self._on_tray_batch,
+            active_ms=100, idle_ms=400, batch=True, use_mapped=False,
+        )
         # 通用「回主线程执行」队列：worker 线程一律 _post(fn)，不直接碰 Tk
         self._ui_queue: queue.Queue = queue.Queue()
-        self._ui_draining = False
+        self._ui_drainer = QueueDrainer(
+            self, self._ui_queue, self._run_ui_callback,
+            active_ms=80, idle_ms=400, use_mapped=False,
+            on_error=lambda e: run_log.error(
+                "ui", t("界面回调异常：{name}：{msg}", name=type(e).__name__, msg=e)),
+        )
         self.health = HealthMonitor()
         self._crash_alert_active = False
         self._crash_tick = 0
@@ -177,18 +174,9 @@ class MainWindow(tk.Tk):
 
     def _sync_theme_box(self) -> None:
         """设置页的主题下拉与当前模式保持一致。"""
-        box = getattr(self, "_theme_box", None)
-        if box is None:
-            return
-        mode = theme_prefs.get_mode(self.config)
-        if mode in THEME_MODES:
-            box.current(THEME_MODES.index(mode))
-
-    def _apply_theme_box(self) -> None:
-        """设置页下拉：应用所选外观（与菜单等效）。"""
-        idx = self._theme_box.current()
-        if 0 <= idx < len(THEME_MODES):
-            self._on_theme_selected(THEME_MODES[idx])
+        panel = getattr(self, "settings_panel", None)
+        if panel is not None:
+            panel.sync_theme()
 
     def _check_system_theme(self) -> None:
         """「跟随系统」时：系统外观变化后自动重刷主题（低频探测）。"""
@@ -249,7 +237,7 @@ class MainWindow(tk.Tk):
         ttk.Label(header, text=t("PHP 版本管理器"), style="Title.TLabel").pack(
             side="left", padx=(theme.PAD_MD, theme.PAD_SM), pady=theme.PAD_MD
         )
-        ttk.Label(header, text=t("环境根目录 {dir}", dir=WNRP_ROOT_SHOW),
+        ttk.Label(header, text=t("环境根目录 {dir}", dir=WNRP_ROOT),
                   style="SubTitle.TLabel").pack(
             side="left", pady=theme.PAD_MD
         )
@@ -349,8 +337,25 @@ class MainWindow(tk.Tk):
             self.ssh_panel = lazy("ssh", _make_ssh)
         # 运行日志：全局记录（应用启停 / 服务启停结果 / 异常），不受模块开关影响
         self.run_panel = lazy("run_log", lambda m: RunLogPanel(m, self.set_log))
-        settings = self._build_settings(host)
-        about = self._build_about(host)
+        self.settings_panel = SettingsPanel(
+            host, self.config,
+            notify=self.set_log,
+            on_theme_selected=self._on_theme_selected,
+            on_lang_selected=self._on_lang_selected,
+            on_open_update=self.open_update_dialog,
+            on_open_update_dir=self._open_update_dir,
+            on_all_services=self._all_services,
+            on_export_backup=self._export_backup,
+            on_restore_backup=self._restore_backup,
+            on_install_adminer=self._install_adminer,
+            on_open_adminer=self._open_adminer,
+            on_toggle_recover=self._toggle_recover,
+            on_restart=self._do_restart,
+            on_refresh_boot_preview=self._refresh_php_boot_preview,
+        )
+        self.about_panel = AboutPanel(host, self.config, app_title=APP_TITLE)
+        settings = self.settings_panel
+        about = self.about_panel
         # 登记（顺序即同组内的显示顺序；分组由 core.modules.GROUPS 决定）
         if self.overview_panel is not None:
             nav.add(self.overview_panel, text=t("总览"), key="overview")
@@ -509,345 +514,6 @@ class MainWindow(tk.Tk):
         except Exception as e:  # noqa: BLE001 - 记忆失败不应打断界面
             run_log.warn("ui", t("保存上次页面失败：{err}", err=e))
 
-    def _build_settings(self, master) -> ttk.Frame:
-        """设置页：页签切换「功能模块」与「常规」，避免整页纵向堆叠出滚动条。"""
-        page = ttk.Frame(master, style="Card.TFrame", padding=theme.PAD_XL)
-        w.PageHeader(
-            page, title=t("设置"),
-            subtitle=t("模块开关、开机自启、外观与环境维护"),
-        )
-        nb = ttk.Notebook(page)
-        nb.pack(fill="both", expand=True)
-        self._settings_nb = nb
-
-        mods_tab = ttk.Frame(nb, padding=theme.PAD_MD, style="Card.TFrame")
-        gen_tab = ttk.Frame(nb, padding=theme.PAD_MD, style="Card.TFrame")
-        nb.add(mods_tab, text=f"  {t('功能模块')}  ")
-        nb.add(gen_tab, text=f"  {t('常规')}  ")
-        self._fill_settings_modules(mods_tab)
-        self._fill_settings_general(gen_tab)
-        return page
-
-    def _fill_settings_modules(self, host) -> None:
-        """功能模块页签：两列勾选；改完需重启，页内提供「立即重启」而不反复弹窗。"""
-        auto_wrap(
-            ttk.Label(
-                host,
-                text=t("刚需默认开启。「SQLite 数据库」已并入「数据库」，新装默认关闭；"
-                       "取消勾选后对应页面下次启动不再加载，改完点「立即重启」即可。"),
-                style="SubTitle.TLabel",
-            ),
-            host, pad=WRAP_PAD_PAGE,
-        ).pack(anchor="w", pady=(0, theme.PAD_SM))
-
-        # 重启条：有未生效改动时插在勾选网格上方显示，避免每勾一次就打断
-        self._module_restart_bar = ttk.Frame(host)
-        self._module_restart_hint = tk.StringVar(value="")
-        ttk.Label(self._module_restart_bar,
-                  textvariable=self._module_restart_hint,
-                  style="SubTitle.TLabel").pack(side="left", fill="x", expand=True)
-        ttk.Button(
-            self._module_restart_bar, text=t("立即重启"),
-            style="Accent.TButton", command=self._do_restart,
-        ).pack(side="right", padx=(theme.PAD_SM, 0))
-
-        self._module_grid = ttk.Frame(host, style="Card.TFrame")
-        self._module_grid.pack(fill="both", expand=True)
-        self._module_grid.columnconfigure(0, weight=1)
-        self._module_grid.columnconfigure(1, weight=1)
-
-        self._module_vars: dict[str, tk.BooleanVar] = {}
-        self._modules_at_start = set(modules.disabled_modules(self.config))
-        disabled = self._modules_at_start
-        for i, meta in enumerate(modules.MODULES):
-            key = str(meta["key"])
-            required = bool(meta["required"])
-            var = tk.BooleanVar(value=(key not in disabled))
-            self._module_vars[key] = var
-            cb = ttk.Checkbutton(
-                self._module_grid, text=modules.label(meta), variable=var,
-                style="Card.TCheckbutton",
-                state="disabled" if required else "normal",
-                command=lambda k=key: self._toggle_module(k),
-            )
-            # 两列：按半宽算 wraplength，避免长标签把整页撑破
-            auto_wrap(cb, host, fraction=0.5, pad=WRAP_PAD_HALF)
-            cb.grid(row=i // 2, column=i % 2, sticky="nw",
-                    pady=1, padx=(0, theme.PAD_MD))
-        self._refresh_module_restart_bar()
-
-    def _fill_settings_general(self, host) -> None:
-        """常规页签：自启 / 主题 / 更新 / 服务编排 / 备份 / Adminer（左右两列）。"""
-        cols = ttk.Frame(host, style="Card.TFrame")
-        cols.pack(fill="both", expand=True)
-        cols.columnconfigure(0, weight=1, uniform="settings")
-        cols.columnconfigure(1, weight=1, uniform="settings")
-        left = ttk.Frame(cols, style="Card.TFrame")
-        right = ttk.Frame(cols, style="Card.TFrame")
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, theme.PAD_MD))
-        right.grid(row=0, column=1, sticky="nsew")
-        # 两列文本：以页签宽为基准 × 0.5
-        half = dict(fraction=0.5, pad=WRAP_PAD_HALF)
-
-        # —— 左列：自启 / 自愈 / 语言 / 主题 ——
-        self._autostart_var = tk.BooleanVar(value=autostart.is_enabled())
-        auto_wrap(
-            ttk.Checkbutton(
-                left, text=t("开机自动启动 phpvm（当前用户）"), style="Card.TCheckbutton",
-                variable=self._autostart_var, command=self._toggle_autostart,
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(0, theme.PAD_SM))
-        self._svc_autostart_var = tk.BooleanVar(value=autostart.services_enabled())
-        self._cb_svc_autostart = ttk.Checkbutton(
-            left, text=t("开机自动启动全部服务（Nginx + PHP + Redis + MySQL）"),
-            style="Card.TCheckbutton",
-            variable=self._svc_autostart_var, command=self._toggle_service_autostart,
-            state="normal" if IS_WIN else "disabled",
-        )
-        auto_wrap(self._cb_svc_autostart, host, **half)
-        self._cb_svc_autostart.pack(anchor="w", pady=(0, theme.PAD_SM))
-        if not IS_WIN:
-            auto_wrap(
-                ttk.Label(
-                    left,
-                    text=t("该能力当前仅支持 Windows（写入用户「启动」目录）。"),
-                    style="SubTitle.TLabel",
-                ),
-                host, **half,
-            ).pack(anchor="w", pady=(0, theme.PAD_SM))
-        self._svc_launch_var = tk.BooleanVar(
-            value=bool(self.config.get_setting("start_services_on_launch", False)))
-        auto_wrap(
-            ttk.Checkbutton(
-                left, text=t("启动 phpvm 时自动启动全部服务（PHP / Redis / MySQL / Nginx）"),
-                style="Card.TCheckbutton",
-                variable=self._svc_launch_var, command=self._toggle_service_launch,
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(0, theme.PAD_SM))
-
-        scope_row = ttk.Frame(left, style="Card.TFrame")
-        scope_row.pack(anchor="w", pady=(0, theme.PAD_XS))
-        ttk.Label(scope_row, text=t("自动启动服务的 PHP 版本："),
-                  style="CardBold.TLabel").pack(side="left")
-        self._svc_scope_box = ttk.Combobox(
-            scope_row, state="readonly", width=18,
-            values=[scope_label(s) for s in PHP_SCOPES],
-        )
-        self._sync_service_scope_box()
-        self._svc_scope_box.pack(side="left", padx=(theme.PAD_XS, 0))
-        self._svc_scope_box.bind(
-            "<<ComboboxSelected>>",
-            lambda _e: self._apply_service_scope_box(),
-        )
-        self._php_boot_preview_var = tk.StringVar()
-        auto_wrap(
-            ttk.Label(
-                left, textvariable=self._php_boot_preview_var,
-                style="CardBold.TLabel",
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(0, theme.PAD_XS))
-        self._refresh_php_boot_preview()
-        auto_wrap(
-            ttk.Label(
-                left,
-                text=t("默认「仅最新版本」：开机自启/启动时不会一次拉起全部 PHP 版本，"
-                       "其它版本可在 PHP 页手动启动。选「按 PHP 页勾选」时，"
-                       "在 PHP 页点「开机自启」列即可切换。"),
-                style="SubTitle.TLabel",
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(0, theme.PAD_SM))
-
-        self._recover_var = tk.BooleanVar(
-            value=bool(self.config.get_setting("auto_recover_crash", False)))
-        auto_wrap(
-            ttk.Checkbutton(
-                left, text=t("php-cgi 崩溃后自动重启（自愈，默认关闭）"),
-                style="Card.TCheckbutton",
-                variable=self._recover_var, command=self._toggle_recover,
-            ),
-            host, **half,
-        ).pack(anchor="w")
-        auto_wrap(
-            ttk.Label(
-                left,
-                text=t("自愈防抖 60 秒、每版本每小时最多 3 次，防止崩溃循环刷进程。"),
-                style="SubTitle.TLabel",
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(theme.PAD_XS, theme.PAD_SM))
-
-        lang_row = ttk.Frame(left, style="Card.TFrame")
-        lang_row.pack(anchor="w", pady=(0, theme.PAD_SM))
-        ttk.Label(lang_row, text=t("界面语言："), style="CardBold.TLabel").pack(side="left")
-        self._lang_box = ttk.Combobox(
-            lang_row, state="readonly", width=16,
-            values=[f"{name}（{code}）" for code, name in LANGS.items()],
-        )
-        self._lang_box.current(list(LANGS).index(self.config.get_lang()))
-        self._lang_box.pack(side="left", padx=(theme.PAD_XS, 0))
-        self._lang_box.bind(
-            "<<ComboboxSelected>>",
-            lambda _e: self._apply_lang_box(),
-        )
-
-        theme_row = ttk.Frame(left, style="Card.TFrame")
-        theme_row.pack(anchor="w")
-        ttk.Label(theme_row, text=t("外观主题："), style="CardBold.TLabel").pack(side="left")
-        self._theme_box = ttk.Combobox(
-            theme_row, state="readonly", width=16,
-            values=[theme_label(m) for m in THEME_MODES],
-        )
-        self._theme_box.pack(side="left", padx=(theme.PAD_XS, 0))
-        self._sync_theme_box()
-        self._theme_box.bind(
-            "<<ComboboxSelected>>",
-            lambda _e: self._apply_theme_box(),
-        )
-        auto_wrap(
-            ttk.Label(
-                left,
-                text=t("深色/浅色切换立即生效；「跟随系统」会随系统外观自动切换。"),
-                style="SubTitle.TLabel",
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(theme.PAD_XS, 0))
-
-        # —— 右列：更新 / 服务编排 / 备份 / Adminer ——
-        upd_row = ttk.Frame(right, style="Card.TFrame")
-        upd_row.pack(anchor="w", fill="x")
-        ttk.Label(upd_row, text=t("软件更新："), style="CardBold.TLabel").pack(side="left")
-        ttk.Label(upd_row, text=t("当前版本 {ver}", ver=f"v{updater.current_version()}"),
-                  style="CardDim.TLabel").pack(side="left",
-                                               padx=(theme.PAD_XS, theme.PAD_MD))
-        ttk.Button(upd_row, text=t("检查更新"),
-                   command=self.open_update_dialog).pack(side="left")
-        ttk.Button(upd_row, text=t("打开下载缓存目录"),
-                   command=self._open_update_dir).pack(side="left", padx=(theme.PAD_SM, 0))
-        self._update_autocheck_var = tk.BooleanVar(
-            value=bool(self.config.get_setting("check_update_on_start", True)))
-        auto_wrap(
-            ttk.Checkbutton(
-                right,
-                text=t("启动时自动检查更新（发现新版本时仅状态栏提示）"),
-                style="Card.TCheckbutton",
-                variable=self._update_autocheck_var,
-                command=self._toggle_update_autocheck,
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(theme.PAD_XS, theme.PAD_MD))
-
-        group_row = ttk.Frame(right, style="Card.TFrame")
-        group_row.pack(anchor="w", fill="x")
-        ttk.Label(group_row, text=t("服务编排："), style="CardBold.TLabel").pack(side="left")
-        ttk.Button(group_row, text=t("全部启动"), style="Accent.TButton",
-                   command=lambda: self._all_services("start")).pack(side="left", padx=(4, 6))
-        ttk.Button(group_row, text=t("全部停止"), style="Danger.TButton",
-                   command=lambda: self._all_services("stop")).pack(side="left")
-        auto_wrap(
-            ttk.Label(
-                right,
-                text=t("启动顺序 PHP → Redis → MySQL → Nginx，停止反之；已运行的服务自动跳过。"),
-                style="SubTitle.TLabel",
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(theme.PAD_XS, theme.PAD_MD))
-
-        bak_row = ttk.Frame(right, style="Card.TFrame")
-        bak_row.pack(anchor="w", fill="x")
-        ttk.Label(bak_row, text=t("环境备份："), style="CardBold.TLabel").pack(side="left")
-        ttk.Button(bak_row, text=t("导出配置…"), command=self._export_backup).pack(
-            side="left", padx=(4, 6))
-        ttk.Button(bak_row, text=t("从备份恢复…"), command=self._restore_backup).pack(side="left")
-        auto_wrap(
-            ttk.Label(
-                right,
-                text=t("导出 config.json / 站点配置 / nginx.conf / 各版本 php.ini 为 zip；"
-                       "恢复会先备份现有文件，nginx -t 失败整体回滚。不含数据库数据。"),
-                style="SubTitle.TLabel",
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(theme.PAD_XS, theme.PAD_MD))
-
-        adm_row = ttk.Frame(right, style="Card.TFrame")
-        adm_row.pack(anchor="w", fill="x")
-        ttk.Label(adm_row, text=t("数据库 GUI："), style="CardBold.TLabel").pack(side="left")
-        ttk.Button(adm_row, text=t("安装 / 更新 Adminer…"),
-                   command=self._install_adminer).pack(side="left", padx=(4, 6))
-        ttk.Button(adm_row, text=t("打开 Adminer"),
-                   command=self._open_adminer).pack(side="left")
-        auto_wrap(
-            ttk.Label(
-                right,
-                text=t("下载 Adminer 单文件并托管为 http://{domain}（零驱动依赖）。"
-                       "Adminer 具备写库能力，仅供本地开发使用。",
-                       domain=adminer.DEFAULT_DOMAIN),
-                style="SubTitle.TLabel",
-            ),
-            host, **half,
-        ).pack(anchor="w", pady=(theme.PAD_XS, 0))
-
-    def _build_about(self, master) -> ttk.Frame:
-        """关于页：产品说明与环境信息（设置项已迁到「设置」页）。"""
-        page = ttk.Frame(master, style="Card.TFrame")
-        sc = scrolled_frame(page, padding=theme.PAD_XL, style="Card.TFrame")
-        self._about_scroll = sc
-        frame = sc.content
-        base = sc.canvas
-
-        w.PageHeader(
-            frame, title=APP_TITLE,
-            subtitle=t("管理 {root} 下多个 PHP 版本的启动 / 停止 / 重启 / 状态 / 端口 / 配置，"
-                       "并附带 Nginx 与 Redis 管理。", root=WNRP_ROOT),
-        )
-
-        info = ttk.LabelFrame(frame, text=t("环境信息"), padding=12,
-                              style="Card.TLabelframe")
-        info.pack(fill="x")
-        rows = [
-            (t("phpvm 版本"), f"v{updater.current_version()}"),
-            (t("环境根目录"), WNRP_ROOT_SHOW),
-            (t("PHP FastCGI 配置"), t("各版本目录内的 php.ini（CLI 与 FastCGI 共用）")),
-            (t("FastCGI 监听"), t("127.0.0.1:端口（按版本配置，见 PHP 版本管理页）")),
-            (t("Nginx 前缀"), os.path.join(WNRP_ROOT, "nginx")),
-            (t("配置持久化"), self.config.config_path),
-            (t("数据目录"), app_paths.data_dir()),
-        ]
-        if IS_WIN:
-            rows.insert(5, (t("隐藏启动器"), os.path.join(WNRP_ROOT, "RunHiddenConsole.exe")))
-        for i, (k, v) in enumerate(rows):
-            ttk.Label(info, text=f"{k}：", style="CardBold.TLabel").grid(
-                row=i, column=0, sticky="nw", padx=(theme.PAD_XS, theme.PAD_XS), pady=3
-            )
-            auto_wrap(
-                ttk.Label(info, text=v, style="CardDim.TLabel"),
-                base, pad=WRAP_PAD_HALF_FIELD,
-            ).grid(row=i, column=1, sticky="w", pady=3)
-
-        auto_wrap(
-            ttk.Label(
-                frame,
-                text=t("提示：在 PHP 页改端口后会弹出「一键同步」对话框，"
-                       "把引用旧端口的站点配置改到新端口并校验 nginx。\n"
-                       "phpvm 按端口精确启停，不会像旧的 start_phpXX.bat 那样误杀其它版本进程。"),
-                style="SubTitle.TLabel",
-            ),
-            base, pad=WRAP_PAD_PAGE,
-        ).pack(anchor="w", pady=(theme.PAD_LG, 0))
-        sc.bind_wheel()
-        return page
-
-    def _apply_lang_box(self) -> None:
-        """设置页语言下拉：应用所选语言并提示重启生效。"""
-        codes = list(LANGS)
-        idx = self._lang_box.current()
-        if idx < 0 or idx >= len(codes):
-            return
-        self._on_lang_selected(codes[idx])
-
     # ------------------------------------------------------------------ #
     # 软件更新
     # ------------------------------------------------------------------ #
@@ -867,12 +533,6 @@ class MainWindow(tk.Tk):
         self._update_label.configure(
             text=t("发现新版本 {ver}，点击升级", ver=rel.version))
         self.set_log(t("发现新版本 {ver}，可点击状态栏提示升级", ver=rel.version))
-
-    def _toggle_update_autocheck(self) -> None:
-        enabled = self._update_autocheck_var.get()
-        self.config.set_setting("check_update_on_start", enabled)
-        self.set_log(t("启动时自动检查更新已开启") if enabled
-                     else t("启动时自动检查更新已关闭"))
 
     # ------------------------------------------------------------------ #
     # 环境备份与迁移（F6）
@@ -1004,31 +664,10 @@ class MainWindow(tk.Tk):
         run_log.info("env", t("自动启动服务的 PHP 版本：{scope}",
                               scope=scope_label(self._autostart_php_scope())))
 
-    def _toggle_service_launch(self) -> None:
-        """「启动 phpvm 时自动启动全部服务」开关（下次启动生效）。"""
-        enabled = self._svc_launch_var.get()
-        self.config.set_setting("start_services_on_launch", enabled)
-        self.set_log(t("启动时自动启动全部服务已开启（下次启动生效）") if enabled
-                     else t("启动时自动启动全部服务已关闭"))
-
     def _autostart_php_scope(self) -> str:
         """自动启动服务时使用的 PHP 启动范围（取值非法/缺失时回落「仅最新版本」）。"""
         scope = self.config.get_setting("autostart_php_scope", PHP_SCOPE_NEWEST)
         return scope if scope in PHP_SCOPES else PHP_SCOPE_NEWEST
-
-    def _sync_service_scope_box(self) -> None:
-        """下拉框跟随配置（取值非法时按默认项显示）。"""
-        self._svc_scope_box.current(PHP_SCOPES.index(self._autostart_php_scope()))
-
-    def _apply_service_scope_box(self) -> None:
-        """应用「自动启动服务的 PHP 版本」选择（写入 settings.autostart_php_scope）。"""
-        idx = self._svc_scope_box.current()
-        if idx < 0 or idx >= len(PHP_SCOPES):
-            return
-        scope = PHP_SCOPES[idx]
-        self.config.set_setting("autostart_php_scope", scope)
-        self.set_log(t("自动启动服务的 PHP 版本已设为：{scope}", scope=scope_label(scope)))
-        self._refresh_php_boot_preview()
 
     def _refresh_php_boot_preview(self) -> None:
         """刷新设置页与 PHP 页的「开机将启动：…」预览。
@@ -1043,12 +682,9 @@ class MainWindow(tk.Tk):
             text = format_php_boot_preview(self.services, self._autostart_php_scope())
         else:
             text = t("开机将启动：（扫描版本后显示）")
-        var = getattr(self, "_php_boot_preview_var", None)
-        if var is not None:
-            try:
-                var.set(text)
-            except tk.TclError:
-                pass
+        sp = getattr(self, "settings_panel", None)
+        if sp is not None:
+            sp.set_boot_preview(text)
         panel = getattr(self, "php_panel", None)
         # 惰性页面未构造时不能 hasattr：那会触发 ensure() 把整页建出来
         if (panel is not None and getattr(panel, "built", True)
@@ -1063,10 +699,10 @@ class MainWindow(tk.Tk):
 
         面板自身已提示用户，这里只负责让设置页不显示过期值（勾选会隐式切换策略）。
         """
-        box = getattr(self, "_svc_scope_box", None)
-        if box is not None:
+        sp = getattr(self, "settings_panel", None)
+        if sp is not None:
             try:
-                self._sync_service_scope_box()
+                sp.sync_service_scope()
             except tk.TclError:  # 窗口正在销毁
                 pass
         self._refresh_php_boot_preview()
@@ -1134,59 +770,6 @@ class MainWindow(tk.Tk):
 
         SiteWizardDialog(self, self.config, on_done=on_done)
 
-    # 设置页开关
-    def _toggle_autostart(self) -> None:
-        target = self._autostart_var.get()
-        ok = autostart.enable() if target else autostart.disable()
-        if not ok:
-            self._autostart_var.set(autostart.is_enabled())
-            messagebox.showerror(t("开机自启"), t("修改注册表失败，请检查权限"), parent=self)
-            return
-        self.set_log(t("开机自启已启用") if target else t("开机自启已关闭"))
-
-    def _toggle_module(self, key: str) -> None:
-        """模块开关：写入 settings.disabled_modules（刚需模块不可取消）。"""
-        if key in modules.REQUIRED_KEYS:
-            self._module_vars[key].set(True)
-            return
-        disabled = [k for k, v in self._module_vars.items()
-                    if not v.get() and k not in modules.REQUIRED_KEYS]
-        modules.set_disabled(self.config, disabled)
-        state = t("停用") if key in disabled else t("启用")
-        name = next((str(m["name"]) for m in modules.MODULES if str(m["key"]) == key), key)
-        self.set_log(t("模块 {name} 已设为{state}", name=t(name), state=state))
-        self._refresh_module_restart_bar()
-
-    def _refresh_module_restart_bar(self) -> None:
-        """有未生效的模块改动时显示「立即重启」条，并列出将隐藏的模块。"""
-        bar = getattr(self, "_module_restart_bar", None)
-        hint = getattr(self, "_module_restart_hint", None)
-        grid = getattr(self, "_module_grid", None)
-        if bar is None or hint is None:
-            return
-        now = {k for k, v in self._module_vars.items()
-               if not v.get() and k not in modules.REQUIRED_KEYS}
-        baseline = getattr(self, "_modules_at_start", set())
-        if now == set(baseline):
-            bar.pack_forget()
-            return
-        labels = []
-        for meta in modules.MODULES:
-            key = str(meta["key"])
-            if key in now:
-                labels.append(t(str(meta["name"])))
-        if labels:
-            text = t("将隐藏：{names}。点「立即重启」生效。",
-                     names="、".join(labels))
-        else:
-            text = t("模块改动尚未生效。点「立即重启」加载新页面。")
-        hint.set(text)
-        # 插在勾选网格上方，不反复打断用户勾选
-        kwargs = {"fill": "x", "pady": (0, theme.PAD_SM)}
-        if grid is not None and grid.winfo_manager() == "pack":
-            kwargs["before"] = grid
-        bar.pack(**kwargs)
-
     def _offer_restart_now(self, title: str, detail: str) -> None:
         """语言等「必须重启」改动：询问是否立即重启。"""
         from .confirm import offer_restart_now
@@ -1194,28 +777,12 @@ class MainWindow(tk.Tk):
         if offer_restart_now(self, title=title, detail=detail):
             self._do_restart()
 
-    def _toggle_service_autostart(self) -> None:
-        """开机自动启动整套服务开关。"""
-        target = self._svc_autostart_var.get()
-        ok = autostart.enable_services() if target else autostart.disable_services()
-        if not ok:
-            self._svc_autostart_var.set(autostart.services_enabled())
-            messagebox.showerror(
-                t("开机启动服务"),
-                t("写入启动项失败：{path}", path=autostart.services_script_path()),
-                parent=self,
-            )
-            return
-        self.set_log(t("已开启开机启动全部服务") if target
-                     else t("已关闭开机启动全部服务"))
-
-    def _toggle_recover(self) -> None:
+    def _toggle_recover(self, enabled: bool) -> None:
         """自愈开关：开启 → 拉起独立守护进程；关闭 → 守护进程下轮自行退出。
 
         自愈由 core.crash_watchdog 常驻执行（与 GUI 生命周期解耦），
         关闭时无需杀进程，守护进程读到配置即退出。
         """
-        enabled = self._recover_var.get()
         self.config.set_setting("auto_recover_crash", enabled)
         if enabled:
             self.set_log(t("崩溃自愈已开启，正在启动守护进程…"))
@@ -1588,143 +1155,15 @@ class MainWindow(tk.Tk):
             nav.set_state(key, state)
 
     # ------------------------------------------------------------------ #
-    # 托盘动态菜单：PHP 版本 + Nginx + Redis + MySQL 快捷启停
+    # 托盘动态菜单：委托 ui.tray_menu.build_tray_menu 生成纯数据结构
     def _build_tray_menu(self) -> list[dict]:
-        items: list[dict] = []
-        # 一键启停整套服务
-        items.append({"type": "item", "label": t("全部启动服务"),
-                      "cmd": lambda: self._all_services("start")})
-        items.append({"type": "item", "label": t("全部停止服务"),
-                      "cmd": lambda: self._all_services("stop")})
-        items.append({"type": "sep"})
-        # 隐藏到托盘（窗口可见时可用）
-        items.append({
-            "type": "item",
-            "label": t("隐藏到托盘"),
-            "enabled": self.state() == "normal",
-            "cmd": self.withdraw,
-        })
-        items.append({"type": "sep"})
-
-        # Nginx 快捷操作
-        nginx_items: list[dict] = []
-        try:
-            running, pids = self.nginx_mgr.get_status()
-        except Exception:  # noqa: BLE001
-            running, pids = False, []
-        if running:
-            state_txt = t("状态：运行中 · PID {pid}", pid=pids[0]) if pids else t("状态：运行中")
-        else:
-            state_txt = t("状态：已停止")
-        nginx_items.append({"type": "item", "label": state_txt, "enabled": False})
-        nginx_items.append({"type": "sep"})
-        nginx_items.append({"type": "item", "label": t("启动"), "enabled": not running,
-                            "cmd": lambda: self._tray_action("nginx", "start")})
-        nginx_items.append({"type": "item", "label": t("停止"), "enabled": running,
-                            "cmd": lambda: self._tray_action("nginx", "stop")})
-        nginx_items.append({"type": "item", "label": t("重载配置"), "enabled": running,
-                            "cmd": lambda: self._tray_action("nginx", "reload")})
-        nginx_items.append({"type": "item", "label": t("配置检查"),
-                            "cmd": lambda: self._tray_action("nginx", "test_config")})
-        items.append({"type": "submenu", "label": "Nginx", "items": nginx_items})
-
-        # Redis 快捷启停（多实例时每个实例一个子菜单；模块停用时跳过）
-        if self.redis_mgr is None:
-            redis_insts = []
-        else:
-            try:
-                self.redis_mgr.get_status_all()
-            except Exception:  # noqa: BLE001
-                pass
-            redis_insts = self.redis_mgr.instances
-        if redis_insts:
-            def _redis_submenu(inst) -> list[dict]:
-                if inst.running and inst.pids:
-                    state_txt = t("状态：运行中 · PID {pids} · 端口 {port}",
-                                  pids=", ".join(map(str, inst.pids)), port=inst.port)
-                elif inst.running:
-                    state_txt = t("状态：运行中 · 端口 {port}", port=inst.port)
-                else:
-                    state_txt = t("状态：已停止 · 端口 {port}", port=inst.port)
-                sub = [
-                    {"type": "item", "label": state_txt, "enabled": False},
-                    {"type": "sep"},
-                    {"type": "item", "label": t("启动"), "enabled": not inst.running,
-                     "cmd": lambda i=inst: self._tray_action("redis", "start", i)},
-                    {"type": "item", "label": t("停止"), "enabled": inst.running,
-                     "cmd": lambda i=inst: self._tray_action("redis", "stop", i)},
-                    {"type": "item", "label": t("重启"),
-                     "cmd": lambda i=inst: self._tray_action("redis", "restart", i)},
-                ]
-                return sub
-
-            def _redis_label(inst) -> str:
-                return f"Redis [{inst.name}]"
-
-            if len(redis_insts) == 1:
-                inst = redis_insts[0]
-                items.append({"type": "submenu", "label": _redis_label(inst),
-                              "items": _redis_submenu(inst)})
-            else:
-                for inst in redis_insts:
-                    items.append({"type": "submenu",
-                                  "label": _redis_label(inst),
-                                  "items": _redis_submenu(inst)})
-        else:
-            items.append({"type": "item", "label": t("Redis：未发现实例"), "enabled": False})
-
-        # MySQL 快捷启停（实例为 Windows 服务时需管理员权限；模块停用时跳过）
-        mysql_insts = self.mysql_mgr.instances if self.mysql_mgr is not None else []
-        if mysql_insts:
-            for mi in mysql_insts:
-                if mi.running and mi.pids:
-                    m_state = t("状态：运行中 · PID {pids} · 端口 {port}",
-                                pids=", ".join(map(str, mi.pids)), port=mi.port)
-                elif mi.running:
-                    m_state = t("状态：运行中 · 端口 {port}", port=mi.port)
-                else:
-                    m_state = t("状态：已停止 · 端口 {port}", port=mi.port)
-                items.append({
-                    "type": "submenu", "label": f"MySQL [{mi.name}]",
-                    "items": [
-                        {"type": "item", "label": m_state, "enabled": False},
-                        {"type": "sep"},
-                        {"type": "item", "label": t("启动"), "enabled": not mi.running,
-                         "cmd": lambda i=mi: self._tray_action("mysql", "start", i)},
-                        {"type": "item", "label": t("停止"), "enabled": mi.running,
-                         "cmd": lambda i=mi: self._tray_action("mysql", "stop", i)},
-                        {"type": "item", "label": t("重启"),
-                         "cmd": lambda i=mi: self._tray_action("mysql", "restart", i)},
-                    ],
-                })
-        else:
-            items.append({"type": "item", "label": t("MySQL：未发现实例"), "enabled": False})
-
-        # 各 PHP 版本快捷启停。
-        # 只读缓存，不在 UI 线程扫描：这里跑在主线程 wndproc 里，同步扫目录
-        # 会让右键弹出卡顿；菜单每次右键都重建，主窗口启动后的扫描很快补上缓存
-        versions = self.php_mgr.versions or []
-        for v in versions:
-            sub: list[dict] = []
-            if v.running and v.pid:
-                state_txt = t("状态：运行中 · PID {pid} · 端口 {port}", pid=v.pid, port=v.port)
-            elif v.running:
-                state_txt = t("状态：运行中 · 端口 {port}", port=v.port)
-            else:
-                state_txt = t("状态：已停止 · 端口 {port}", port=v.port)
-            sub.append({"type": "item", "label": state_txt, "enabled": False})
-            sub.append({"type": "sep"})
-            sub.append({"type": "item", "label": t("启动"), "enabled": not v.running,
-                        "cmd": lambda v=v: self._tray_action(v, "start")})
-            sub.append({"type": "item", "label": t("停止"), "enabled": v.running,
-                        "cmd": lambda v=v: self._tray_action(v, "stop")})
-            sub.append({"type": "item", "label": t("重启"), "enabled": v.running,
-                        "cmd": lambda v=v: self._tray_action(v, "restart")})
-            display = f"（{v.display}）" if v.display else ""
-            mark = "● " if v.running else ""
-            items.append({"type": "submenu", "label": f"{mark}{v.name}{display}", "items": sub})
-
-        return items
+        return build_tray_menu(
+            self.nginx_mgr, self.redis_mgr, self.mysql_mgr, self.php_mgr,
+            is_normal_window=(self.state() == "normal"),
+            on_all_services=self._all_services,
+            on_withdraw=self.withdraw,
+            on_action=self._tray_action,
+        )
 
     def _tray_action(self, target, action: str, arg=None) -> None:
         """托盘菜单操作：后台线程执行（start/stop 含等待探测），结果经队列回 UI。
@@ -1778,71 +1217,29 @@ class MainWindow(tk.Tk):
         """
         self._ui_queue.put(fn)
 
+    @staticmethod
+    def _run_ui_callback(fn) -> None:
+        fn()
+
     def _start_ui_drain(self) -> None:
-        """挂起常驻 drain 循环（幂等；**必须在主线程调用**）。
-
-        队列空闲时降到 400ms 一趟（几乎无开销），一旦有消息就按 80ms 快速排空。
-        """
-        if self._ui_draining:
-            return
-        self._ui_draining = True
-        self.after(80, self._drain_ui)
-
-    def _drain_ui(self) -> None:
-        idle = True
-        try:
-            if not self.winfo_exists():  # 窗口已销毁：停止轮询
-                self._ui_draining = False
-                return
-            while True:
-                try:
-                    fn = self._ui_queue.get_nowait()
-                except queue.Empty:
-                    break
-                idle = False
-                try:
-                    fn()
-                except Exception as e:  # noqa: BLE001 - 单个回调失败不拖垮主循环
-                    run_log.error("ui", t("界面回调异常：{name}：{msg}",
-                                          name=type(e).__name__, msg=e))
-            # 不可见/后台时降频：空转取消息不必跟着 80ms 跑
-            self.after(400 if idle else 80, self._drain_ui)
-        except tk.TclError:  # 窗口已销毁：排不了定时器，永久停摆
-            self._ui_draining = False
+        """挂起常驻 drain 循环（幂等；**必须在主线程调用**）。"""
+        self._ui_drainer.start()
 
     def _start_tray_drain(self) -> None:
-        """启动托盘/操作结果队列的唯一消费者（幂等）。
+        """启动托盘/操作结果队列的唯一消费者（幂等）。"""
+        self._tray_drainer.start()
 
-        此前每次操作都新起一个 ``_poll_tray_queue`` 循环，多个循环并存会
-        互相吞消息 —— 统一收敛到常驻 drain，与各面板的队列规范一致。
-        """
-        if self._tray_draining:
-            return
-        self._tray_draining = True
-        self.after(100, self._drain_tray)
-
-    def _drain_tray(self) -> None:
-        if not self.winfo_exists():  # 窗口已销毁：停止轮询
-            self._tray_draining = False
-            return
-        got = False
-        try:
-            while True:
-                item = self._tray_queue.get_nowait()
-                msg, level = item if isinstance(item, tuple) else (item, "info")
-                self.set_log(msg, level)
-                if self._tray is not None:
-                    try:
-                        self._tray.show_balloon("phpvm", str(msg)[:200])
-                    except Exception:  # noqa: BLE001
-                        pass
-                got = True
-        except queue.Empty:
-            pass
-        if got:
-            # 操作完成 → 立即刷新各面板状态
-            self._refresh_panels()
-        self.after(100, self._drain_tray)
+    def _on_tray_batch(self, items: list) -> None:
+        for item in items:
+            msg, level = item if isinstance(item, tuple) else (item, "info")
+            self.set_log(msg, level)
+            if self._tray is not None:
+                try:
+                    self._tray.show_balloon("phpvm", str(msg)[:200])
+                except Exception:  # noqa: BLE001
+                    pass
+        # 操作完成 → 立即刷新各面板状态
+        self._refresh_panels()
 
     def _on_close(self) -> None:
         """点击关闭按钮：弹「重启 / 退出」选择框。
@@ -1937,6 +1334,18 @@ class MainWindow(tk.Tk):
             return
         run_log.info("app", t("正在重启 phpvm（拉起新进程后退出当前实例）"))
         self._real_quit()
+
+    def destroy(self) -> None:
+        """销毁窗口前取消全部挂起的 after 定时器，杜绝关闭后的 Tcl 回调残留。"""
+        try:
+            for aid in self.tk.call("after", "info"):
+                try:
+                    self.after_cancel(aid)
+                except tk.TclError:
+                    pass
+        except tk.TclError:
+            pass
+        super().destroy()
 
     def _real_quit(self) -> None:
         run_log.info("app", t("用户退出 phpvm"))

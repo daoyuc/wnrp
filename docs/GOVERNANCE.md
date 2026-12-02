@@ -70,7 +70,7 @@
 | Batch 2 | 消除 `core/` 全部 4 处循环依赖，达成严格 DAG | `core/modules.py`、`core/plugins/*`、`core/mail_*`、`core/crash_watchdog.py`、`core/service_group.py`、`core/php_scope.py` | 已完成 | `core/` 顶层与延迟循环均清零（ADR 35） |
 | Batch 3 | 统一 UI 队列消费原语 `QueueDrainer` + 修复 `MysqlPanel` 契约与主题钩子 | `ui/window_utils.py`、各 `ui/*_panel.py` / `ui/*_dialog.py` | 已完成 | 10 个面板/对话框迁入 `QueueDrainer`，补齐 4 面板 `refresh_theme()`（ADR 36） |
 | Batch 4 | 解耦 `cli.py` 巨石为 `cli_app/` 领域模块（契约字节级等价） | `cli.py`、`cli_app/*` | 已完成 | `cli.py` 4,847→38 行，拆为 8 个领域模块，`schema --json` 字节级一致（ADR 37） |
-| Batch 5 | 解耦 `ui/main_window.py`（抽离设置页、关于页与托盘菜单构建） | `ui/main_window.py`、独立设置与关于面板、`ui/tray.py` | 待执行 | 主窗口收敛为纯壳层协调者 |
+| Batch 5 | 解耦 `ui/main_window.py`（抽离设置页、关于页与托盘菜单构建） | `ui/main_window.py`、`ui/settings_panel.py`、`ui/about_panel.py`、`ui/tray_menu.py` | 已完成 | 主窗口 1,946→1,355 行，清零全部 `after` 销毁噪音（ADR 38） |
 | Batch 6 | 机器可执行架构门禁（AST / 契约单测）+ 最终验收审计 | 新增架构守卫单测、`docs/*` | 待执行 | 将核心架构铁律固化进 CI |
 
 ## 7. 待确认事项（需产品决策或破坏性迁移，暂不擅自改动）
@@ -87,3 +87,4 @@
 - **Batch 2（完成）**：拆出 `core/plugins/discovery.py` 与 `core/php_scope.py`，下沉 `keymouse` 能力判定至 `collector.py`、下沉 `mail_dir()` 至 `mail_sink.py`，将 `core/` 全部 4 处延迟导入循环清零为严格 DAG（移除 `ServiceGroup(pm, None, None)` 临时拼装）；沉淀 ADR 35。
 - **Batch 3（完成）**：在 `ui/window_utils.py` 引入单一权威 `QueueDrainer`（幂等启动、逐条/批量排空、异常隔离、不可见降频与 `<Destroy>` 自动 `after_cancel`），迁移全部 10 个 `_drain` 面板/对话框并修复 `MysqlPanel` 自愈契约与 `SiteWizardDialog._poll` 续排；为 `MysqlPanel` / `NginxPanel` / `LogPanel` / `SqlitePanel` 补齐 `refresh_theme()`；补充 `QueueDrainer` 稳定性测试并沉淀 ADR 36。
 - **Batch 4（完成）**：将 4,847 行 `cli.py` 巨石按领域拆解为 `cli_app/`（`common` + `cmd_{core,php,web,data,ssh,plugins}` + `__init__`），处理器与参数注册就近共置，清理死代码 `_set_path`、合并 `human_size` 与 `read_stdin_secret`、纳入 `_i18n_scan.py`；验证 `schema --json` 与基线 100% 一致、`_docs_cli.py --check` 与全部 116 个 CLI/文档测试通过；沉淀 ADR 37。
+- **Batch 5（完成）**：从 `ui/main_window.py` 拆离 `ui/settings_panel.py`、`ui/about_panel.py` 与平台无关的 `ui/tray_menu.py`，将主窗口队列迁入 `QueueDrainer` 并在 `destroy()` 统一取消挂起 `after` 定时器，彻底消除主窗口销毁期全部 `invalid command name` Tcl 噪音；新增 `tests/test_tray_menu.py` 并沉淀 ADR 38。

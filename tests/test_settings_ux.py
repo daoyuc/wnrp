@@ -4,7 +4,7 @@ import inspect
 import unittest
 
 from core import i18n as _i18n
-from ui import dialogs, main_window as mw, php_panel
+from ui import about_panel, dialogs, main_window as mw, php_panel, settings_panel
 
 
 class _Lang(unittest.TestCase):
@@ -18,7 +18,7 @@ class _Lang(unittest.TestCase):
 
 class SettingsImmediateApplyTest(_Lang):
     def test_scope_theme_lang_bind_combobox_selected(self):
-        src = inspect.getsource(mw.MainWindow._fill_settings_general)
+        src = inspect.getsource(settings_panel.SettingsPanel._fill_general)
         self.assertIn("<<ComboboxSelected>>", src)
         self.assertIn("_apply_service_scope_box", src)
         self.assertIn("_apply_theme_box", src)
@@ -29,12 +29,12 @@ class SettingsImmediateApplyTest(_Lang):
         self.assertNotIn('text=t("应用"), command=self._apply_lang_box', src)
 
     def test_settings_shows_boot_preview_var(self):
-        src = inspect.getsource(mw.MainWindow._fill_settings_general)
+        src = inspect.getsource(settings_panel.SettingsPanel._fill_general)
         self.assertIn("_php_boot_preview_var", src)
         self.assertIn("_refresh_php_boot_preview", src)
 
     def test_apply_scope_refreshes_preview(self):
-        src = inspect.getsource(mw.MainWindow._apply_service_scope_box)
+        src = inspect.getsource(settings_panel.SettingsPanel._apply_service_scope_box)
         self.assertIn("_refresh_php_boot_preview", src)
 
     def test_autostart_change_refreshes_preview(self):
@@ -57,7 +57,7 @@ class PhpBootPreviewWiringTest(_Lang):
 
 class AboutPortCopyTest(_Lang):
     def test_about_points_at_sync_dialog(self):
-        src = inspect.getsource(mw.MainWindow._build_about)
+        src = inspect.getsource(about_panel.AboutPanel.__init__)
         self.assertIn("一键同步", src)
         self.assertNotIn("需同步修改对应 nginx vhost", src)
         self.assertNotIn("请手动", src)
