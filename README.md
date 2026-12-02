@@ -6,7 +6,7 @@
 **多版本 PHP、Nginx、Redis、MySQL、SQLite、站点与 HTTPS**。按端口精确启停各 PHP 版本，
 互不干扰（不再像旧 `start_phpXX.bat` 那样 `taskkill /IM php-cgi.exe` 一刀切）。
 
-- 仅本机使用，无需登录；纯 Python 标准库（tkinter），**无第三方依赖**
+- 仅本机使用，无需登录；纯 Python 标准库（tkinter），核心**无第三方依赖**（仅 SSH 管理可选 `paramiko`）
 - GUI 与命令行（`cli.py`）共用同一套 `core/*` 能力
 - 界面支持 5 种语言（简中 / 繁中 / English / 日本語 / 한국어），浅色 / 深色 / 跟随系统
 - 环境根目录：Windows `C:\wnrp`，其它平台 `~/wnrp`（可用 `WNRP_ROOT` 覆盖）
@@ -37,7 +37,7 @@
 
 **服务**
 
-- **PHP**：多版本自动发现（含 Homebrew）、按端口启停 / 重启、编辑端口并一键同步 vhost、ini 表单编辑与推荐设置、扩展管理与在线安装、在线下载新版本、版本自检、Composer 探测、切换终端 `php`、**Xdebug 一键调试开关**、**按版本勾选开机自启**（点击列表「开机自启」列切换，配合设置区「按 PHP 页勾选」策略）
+- **PHP**：多版本自动发现（含 Homebrew）、按端口启停 / 重启、编辑端口并一键同步 vhost、ini 表单编辑与推荐设置、扩展管理与在线安装、在线下载新版本（下载前可看官方更新日志：已装版本 → 最新版之间的累计变更，并统计 CVE / GHSA 安全修复条数；CLI `php changelog`，只读联网）、版本自检、Composer 探测、切换终端 `php`、**Xdebug 一键调试开关**、**按版本勾选开机自启**（点击列表「开机自启」列切换，配合设置区「按 PHP 页勾选」策略）
 - **Nginx**：启停 / 平滑重载 / 配置检查 / 推荐设置
 - **Redis**：多实例发现与启停、命令执行（危险命令二次确认）、DB 键空间图表
 - **MySQL**：实例发现与启停（Windows 服务优先；除环境根 `mysql*` 外还会自动探测服务 / PATH / 常见安装位置，可用 `settings.mysql_dirs` 显式指定）、配置与错误日志
@@ -145,6 +145,7 @@ vhost 里的 `fastcgi_pass 127.0.0.1:<端口>` 决定站点由哪个 PHP 版本�
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层、并发模型、数据落点、写操作铁律 |
 | [docs/FLOWS.md](docs/FLOWS.md) | 启动 / 建站 / 同步端口 / 自动启动 / 自愈 / 升级流程 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键取舍记录 |
+| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | 架构治理台账：基线测绘、分批进度、待产品确认事项 |
 | [ROADMAP.md](ROADMAP.md) | 功能缺口调研与开发路线 |
 
 ## 常见问题

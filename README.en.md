@@ -7,7 +7,7 @@ environment in one place: **multiple PHP versions, Nginx, Redis, MySQL, SQLite, 
 Each PHP version is started and stopped precisely by port, so versions never interfere
 (no more `taskkill /IM php-cgi.exe` killing every version like the old `start_phpXX.bat` scripts).
 
-- Local use only, no login; pure Python standard library (tkinter), **no third-party dependencies**
+- Local use only, no login; pure Python standard library (tkinter), core has **no third-party dependencies** (only SSH management optionally uses `paramiko`)
 - GUI and CLI (`cli.py`) share the same `core/*` services
 - UI in 5 languages (Simplified / Traditional Chinese, English, Japanese, Korean); light / dark / follow-system themes
 - Environment root: `C:\wnrp` on Windows, `~/wnrp` elsewhere (override with `WNRP_ROOT`)
@@ -34,7 +34,7 @@ Each PHP version is started and stopped precisely by port, so versions never int
 
 **Services**
 
-- **PHP**: auto-discovery (including Homebrew), start / stop / restart by port, edit port with one-click vhost sync, ini form editing and recommended settings, extension management and online install, download new versions, version self-check, Composer detection, switch the terminal `php`, **one-click Xdebug toggle**, **per-version launch at login** (toggle the "Launch at login" column; combined with the "per PHP" policy in settings)
+- **PHP**: auto-discovery (including Homebrew), start / stop / restart by port, edit port with one-click vhost sync, ini form editing and recommended settings, extension management and online install, download new versions (before downloading, view the official upgrade changelog: cumulative changes from the installed version to the latest, with a count of CVE / GHSA security fixes; CLI `php changelog`, read-only network access), version self-check, Composer detection, switch the terminal `php`, **one-click Xdebug toggle**, **per-version launch at login** (toggle the "Launch at login" column; combined with the "per PHP" policy in settings)
 - **Nginx**: start / graceful reload / config check / recommended settings
 - **Redis**: multi-instance discovery and control, command execution (confirmation for dangerous commands), DB keyspace chart
 - **MySQL**: instance discovery and control (Windows service first; besides the env-root `mysql*` it also probes services / PATH / common install locations, configurable via `settings.mysql_dirs`), config and error log
@@ -126,6 +126,7 @@ Full command reference: [docs/CLI.md](docs/CLI.md) (generated from `cli.py`, so 
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layering, concurrency, data locations, write rules |
 | [docs/FLOWS.md](docs/FLOWS.md) | Startup / site creation / port sync / autostart / self-healing / update flows |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Key trade-off records |
+| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | Architecture governance ledger: baseline mapping, batch progress, pending product decisions |
 | [ROADMAP.md](ROADMAP.md) | Gap analysis and development roadmap |
 
 ## FAQ
