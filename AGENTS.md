@@ -164,7 +164,7 @@ python3 cli.py nginx test                # 任何改配置后都建议先跑
   - 数据库连接 / 只读浏览：`core/db/`（`store` / `audit` / `mysql_cli` / `sqlite_file` / `facade`），面板 `ui/db_panel.py`（模块 key=`db`，须进 `_refresh_panels()`），CLI `db` 分组；凭据在 `db_connections.json`（0600），审计在 `db_audit/`；写路径必须先 `audit.append`（ADR 28）
   - `core/plugins/` 插件注册表与内置插件（声明式 `MANIFEST`，只声明面板路径、不 import `ui/*`）；运行期数据在 `<数据目录>/plugins/keymouse/`，不入库
 - `ui/plugins/` 插件面板（由主窗口延迟导入）：新增面板必须实现 `auto_refresh()` / `refresh_theme()`，`core` 不得反向依赖它
-- `tests/` 单元测试（标准库 unittest）：`python -m unittest discover -s tests -t .`；其中 `tests/test_architecture.py` 守护分层/无环 DAG/`DEFAULT_SETTINGS`/基础设施单一权威源/UI 与 CLI 契约，`tests/test_docs.py` 守护文档（链接 / 引用的代码路径 / `docs/CLI.md` 与代码一致性 / Markdown 表格列数），`tests/test_main_window_smoke.py` 真建一次主窗口（守 GUI 启动崩溃，无显示环境自动跳过）
+- `tests/` 单元测试（标准库 unittest）：`python -m unittest discover -s tests -t .`；其中 `tests/test_architecture.py` 守护分层/无环 DAG/`DEFAULT_SETTINGS`/基础设施单一权威源/UI 与 CLI 契约，`tests/test_docs.py` 守护文档（链接 / 引用的代码路径 / `docs/CLI.md` 与代码一致性 / Markdown 表格列数），`tests/test_main_window_smoke.py` 真建一次主窗口（守 GUI 启动崩溃，无显示环境自动跳过）；`tests/test_regression_guard.py` 字节码级检查所有模块引用的全局名都可解析（守漏导入，如 `IS_WIN`），并含变异自检；`tests/test_plugin_smoke.py` 校验每个插件的 MANIFEST / 面板 / 后台入口可解析；Tk 测试统一用 `tests/tk_support.py`（`has_display` / `new_root` / `destroy_root` / `gc_paused`），新增 Tk 测试不要再手写 root 生命周期
 - `docs/` 的 `CLI.md` 由 `_docs_cli.py` 从 `cli.py` 的 argparse 结构生成（**勿手改**）：改完命令跑 `python3 _docs_cli.py`，或用 `python3 _docs_cli.py --check` 单独校验
 - `ui/` 界面层（tkinter），**不可在 CLI / 脚本中 import**
 - `config.json` 端口映射与设置（运行期生成，不入库）；端口与 vhost 的 `fastcgi_pass` 必须一致，用 `site sync-port` 一键同步

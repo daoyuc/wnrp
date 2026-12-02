@@ -3,15 +3,13 @@
 
 联网全部 mock；无显示环境（CI / Linux 无 X）自动跳过。
 """
-import gc
-import os
-import sys
 import time
 import unittest
 from unittest import mock
 
 from core import php_changelog as pc
 from core.php_downloader import PhpPackage, SeriesCandidate
+from tests import tk_support
 
 try:
     import tkinter as tk
@@ -21,16 +19,6 @@ try:
 except Exception as e:  # noqa: BLE001 - pragma: no cover
     _IMPORT_ERR = str(e)
     dd = None  # type: ignore[assignment]
-
-
-def _has_display() -> bool:
-    if dd is None:
-        return False
-    if sys.platform == "win32":
-        return True
-    if sys.platform == "darwin":
-        return False  # 多个 Tcl 解释器在 Aqua 下可能崩溃，保守跳过
-    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
 def _cand(series, version):
@@ -46,18 +34,19 @@ def _notes(version, items):
                            sections=[("Core", items)])
 
 
-@unittest.skipUnless(_has_display(), "无可用 Tk 显示环境")
+@unittest.skipUnless(dd is not None and tk_support.has_display(),
+                     "无可用 Tk 显示环境")
 class DownloadDialogNotesTest(unittest.TestCase):
     def setUp(self):
+        # 生命周期统一走 tests/tk_support.py：先注册 GC 暂停（后执行恢复），
+        # 再注册 root 销毁（LIFO：先销毁窗口，最后才恢复 GC）
+        gc_ctx = tk_support.gc_paused()
+        gc_ctx.__enter__()
+        self.addCleanup(gc_ctx.__exit__, None, None, None)
         try:
-            self.root = tk.Tk()
+            self.root = tk_support.new_root()
         except tk.TclError as e:  # pragma: no cover
             self.skipTest(str(e))
-        self.root.withdraw()
-        # Tk 对象成环：若循环 GC 恰好在 worker 线程里触发，会在非主线程析构
-        # Tk 变量（Tcl_AsyncDelete 崩溃）。测试期间停掉自动 GC，收尾在主线程回收
-        gc.collect()
-        gc.disable()
         self.addCleanup(self._destroy)
         self.php_mgr = mock.Mock()
         self.php_mgr.scan_versions.return_value = [
@@ -90,17 +79,11 @@ class DownloadDialogNotesTest(unittest.TestCase):
         self._pump(lambda: self.dlg._selected is not None)
 
     def _destroy(self):
+        # 对话框的 _poll 用裸 after 续排：tk_support.destroy_root 先撤挂起定时器
         try:
-            # 对话框的 _poll 用裸 after 续排：销毁前先撤掉挂起定时器，避免刷 Tcl 噪音
-            for aid in self.root.tk.call("after", "info"):
-                self.root.tk.call("after", "cancel", aid)
-            self.root.destroy()
-        except tk.TclError:
-            pass
+            tk_support.destroy_root(self.root)
         finally:
             self.dlg = None
-            gc.enable()
-            gc.collect()
 
     def _pump(self, cond, timeout=5.0):
         end = time.time() + timeout
