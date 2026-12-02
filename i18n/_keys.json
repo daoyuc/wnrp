@@ -595,6 +595,12 @@
    "core/adminer.py"
   ]
  },
+ "PHP {version} 升级成功（{name}，默认端口 {port}）": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
+  ]
+ },
  "PHP {version} 安装成功（{name}，默认端口 {port}）": {
   "count": 1,
   "files": [
@@ -1503,6 +1509,12 @@
    "core/tuning.py"
   ]
  },
+ "php -v 验证失败：\n{detail}": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
+  ]
+ },
  "php-cgi 崩溃事件": {
   "count": 1,
   "files": [
@@ -1709,6 +1721,18 @@
   "count": 1,
   "files": [
    "ui/xdebug_dialog.py"
+  ]
+ },
+ "{name} 升级失败，且自动回滚未成功；旧版本备份位于：{path}\n{reason}": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
+  ]
+ },
+ "{name} 升级失败，已自动回滚到旧版本。\n{reason}": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
   ]
  },
  "{name} 后台启动失败：{err}": {
@@ -3465,6 +3489,12 @@
    "ui/extension_dialog.py"
   ]
  },
+ "升级回滚失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
+  ]
+ },
  "升级失败": {
   "count": 1,
   "files": [
@@ -3475,6 +3505,12 @@
   "count": 1,
   "files": [
    "core/updater.py"
+  ]
+ },
+ "升级验证失败，已回滚到旧版本：{name}": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
   ]
  },
  "协议": {
@@ -6765,6 +6801,12 @@
    "ui/php_panel.py"
   ]
  },
+ "扩展加载失败：\n{detail}": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
+  ]
+ },
  "扩展目录": {
   "count": 1,
   "files": [
@@ -7217,6 +7259,12 @@
   "count": 1,
   "files": [
    "ui/php_panel.py"
+  ]
+ },
+ "新版本缺少旧版已加载的模块：{mods}（请检查扩展文件与 php.ini）": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
   ]
  },
  "方法": {
@@ -10385,6 +10433,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "缺少 VC 运行时导致无法运行：\n{detail}\n请下载安装对应的 vc_redist.x64.exe（{compiler} 对应运行库）后重试。": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
+  ]
+ },
  "缺少依赖 paramiko，无法采集": {
   "count": 1,
   "files": [
@@ -11700,6 +11754,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_data.py"
+  ]
+ },
+ "部分扩展未能加载（已保留安装，请在 PHP 页的「扩展」列检查）：\n{detail}": {
+  "count": 1,
+  "files": [
+   "core/php_installer.py"
   ]
  },
  "配合 sendfile，等包攒满再发出，减少小包数量": {

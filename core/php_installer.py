@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import process_utils as pu, run_log
 from .config import DEFAULT_PORTS, WNRP_ROOT, Config
@@ -63,6 +63,25 @@ class InstallResult:
     port: int | None = None
     dir: str | None = None
     cancelled: bool = False       # 用户主动取消（UI 不应当成错误弹框）
+    rolled_back: bool = False     # 升级验证失败，已自动恢复旧版本目录
+    warnings: list[str] = field(default_factory=list)  # 成功但需留意的问题
+
+
+@dataclass
+class RuntimeProbe:
+    """对安装目录里的 PHP 做一次运行探测（php -v / php -m 的结果汇总）。"""
+    exe: str
+    version: str | None          # 解析出的版本号；None 表示 php -v 失败
+    text: str                    # php -v 的合并输出（用于错误展示与 VC 运行时识别）
+    startup_errors: list[str]    # 启动期扩展加载告警（如 Unable to load dynamic library）
+    modules: set[str]            # php -m 的模块清单（小写）
+
+
+# 启动期扩展加载失败的典型输出（php -v 时打印在 stderr，进程退出码仍为 0）
+_STARTUP_ERR_RE = re.compile(
+    r"Unable to load dynamic library|PHP Startup:|PHP Fatal error", re.I)
+# php -m 输出里需要忽略的噪声行（分节标题、启动告警、版本行）
+_MODULE_NOISE_RE = re.compile(r"^\[|^PHP\s|Warning|Unable to load|PHP Startup", re.I)
 
 
 # --------------------------------------------------------------------------- #
@@ -160,6 +179,53 @@ def _mb(size: int) -> str:
     return f"{size / 1048576:.1f} MB"
 
 
+def probe_runtime(target_dir: str) -> RuntimeProbe:
+    """对安装目录做运行探测：php -v（版本 + 启动告警）与 php -m（模块清单）。
+
+    只读：不修改任何文件；php -m 失败时模块清单为空集（不影响版本判定）。
+    """
+    exe = os.path.join(target_dir, CLI_NAME)
+    if not os.path.exists(exe):
+        exe = os.path.join(target_dir, "php-cgi.exe")
+    _, out, err = pu.run_cmd([exe, "-v"], timeout=15)
+    text = (out or "") + (err or "")
+    ver_m = re.search(r"PHP\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
+    startup = []
+    for line in text.splitlines():
+        if _STARTUP_ERR_RE.search(line):
+            startup.append(line.strip())
+    modules: set[str] = set()
+    if ver_m:
+        _, mout, _ = pu.run_cmd([exe, "-m"], timeout=15)
+        for line in (mout or "").splitlines():
+            s = line.strip()
+            if s and not _MODULE_NOISE_RE.search(s):
+                modules.add(s.lower())
+    return RuntimeProbe(exe=exe, version=ver_m.group(1) if ver_m else None,
+                        text=text, startup_errors=startup[:5], modules=modules)
+
+
+def _rollback_upgrade(target_dir: str, moved_old: str, tmp_root: str,
+                      name: str) -> bool:
+    """升级失败：把新版本目录移走，旧版本目录原样搬回。返回是否恢复成功。
+
+    失败时旧版本备份保留在 moved_old（由调用方在消息里告知路径），绝不删除。
+    """
+    failed = os.path.join(tmp_root, f"{name}_failed")
+    try:
+        if os.path.isdir(failed):
+            shutil.rmtree(failed, ignore_errors=True)
+        if os.path.isdir(target_dir):
+            shutil.move(target_dir, failed)
+        shutil.move(moved_old, target_dir)
+    except OSError as e:
+        run_log.error("php", t("升级回滚失败：{err}", err=f"{type(e).__name__}: {e}"))
+        return False
+    shutil.rmtree(failed, ignore_errors=True)
+    run_log.warn("php", t("升级验证失败，已回滚到旧版本：{name}", name=name))
+    return True
+
+
 def install(pkg: PhpPackage, config: Config, progress=None,
             stop_event=None) -> InstallResult:
     """执行完整安装流程。
@@ -217,6 +283,8 @@ def install(pkg: PhpPackage, config: Config, progress=None,
     zip_path = os.path.join(tmp_root, os.path.basename(pkg.url))
     extract_dir = os.path.join(tmp_root, f"{name}_src")
     target_ready = False
+    succeeded = False
+    old_modules: set[str] = set()
     try:
         # 1. 下载：先报「连接中」占位（Range 探测 + 建连可能数秒），首字节到达后
         #    才有字节进度；detail 附平均速度，运行日志留痕便于排查「到底在不在下」
@@ -263,6 +331,9 @@ def install(pkg: PhpPackage, config: Config, progress=None,
         # 4. 落盘到 C:\wnrp\php{XX}；升级时先整体挪走旧目录（失败可原样恢复）
         report("落盘", None)
         if upgrade:
+            # 旧版本的模块清单：升级后用作对比基线（落盘前旧目录仍在原位）
+            old_modules = probe_runtime(target_dir).modules
+        if upgrade:
             moved_old = os.path.join(tmp_root, f"{name}_old")
             if os.path.exists(moved_old):
                 shutil.rmtree(moved_old, ignore_errors=True)
@@ -286,32 +357,71 @@ def install(pkg: PhpPackage, config: Config, progress=None,
         # 6. 端口持久化
         config.set_port(name, port)
 
-        # 7. php -v 运行验证（探测 VC 运行时缺失）
+        # 7. 运行验证：php -v 版本 + 启动期扩展告警；升级时对照旧版模块清单
         report("验证", None)
-        exe = os.path.join(target_dir, CLI_NAME)
-        if not os.path.exists(exe):
-            exe = os.path.join(target_dir, "php-cgi.exe")
-        _, out, err = pu.run_cmd([exe, "-v"], timeout=15)
-        text = (out or "") + (err or "")
-        ver_m = re.search(r"PHP\s+([0-9]+\.[0-9]+\.[0-9]+)", text)
-        if ver_m:
+        probe = probe_runtime(target_dir)
+
+        # 升级：新版本不可用（php -v 失败 / 扩展加载失败）→ 自动回滚到旧版本。
+        # 旧版本已被验证过可用，这是升级闭环里唯一需要「还原」的分支。
+        reason = ""
+        if probe.version is None:
+            if _detect_vc_missing(probe.text):
+                reason = t("缺少 VC 运行时导致无法运行：\n{detail}\n"
+                           "请下载安装对应的 vc_redist.x64.exe（{compiler} 对应运行库）后重试。",
+                           detail=probe.text.strip()[:300], compiler=pkg.compiler)
+            else:
+                reason = t("php -v 验证失败：\n{detail}", detail=probe.text.strip()[:300])
+        elif probe.startup_errors:
+            reason = t("扩展加载失败：\n{detail}", detail="\n".join(probe.startup_errors))
+        if upgrade and reason:
+            if _rollback_upgrade(target_dir, moved_old, tmp_root, name):
+                moved_old = ""   # 已搬回，finally 不再处理
+                return InstallResult(
+                    False, t("{name} 升级失败，已自动回滚到旧版本。\n{reason}",
+                             name=name, reason=reason),
+                    name=name, port=port, dir=target_dir, rolled_back=True)
             return InstallResult(
-                True, t("PHP {version} 安装成功（{name}，默认端口 {port}）",
-                        version=ver_m.group(1), name=name, port=port),
-                name=name, version=ver_m.group(1), port=port, dir=target_dir,
-            )
-        if _detect_vc_missing(text):
+                False, t("{name} 升级失败，且自动回滚未成功；旧版本备份位于：{path}\n{reason}",
+                         name=name, path=moved_old, reason=reason),
+                name=name, port=port, dir=target_dir)
+
+        # 全新安装：php -v 失败才算失败（保持原行为）
+        if probe.version is None:
+            if _detect_vc_missing(probe.text):
+                return InstallResult(
+                    False,
+                    t("{name} 已安装，但缺少 VC 运行时导致无法运行：\n{detail}\n"
+                      "请下载安装对应的 vc_redist.x64.exe（{compiler} 对应运行库）后重试。",
+                      name=name, detail=probe.text.strip()[:300], compiler=pkg.compiler),
+                    name=name, port=port, dir=target_dir,
+                )
             return InstallResult(
-                False,
-                t("{name} 已安装，但缺少 VC 运行时导致无法运行：\n{detail}\n"
-                  "请下载安装对应的 vc_redist.x64.exe（{compiler} 对应运行库）后重试。",
-                  name=name, detail=text.strip()[:300], compiler=pkg.compiler),
+                False, t("{name} 已安装，但 php -v 验证失败：\n{detail}",
+                         name=name, detail=probe.text.strip()[:300]),
                 name=name, port=port, dir=target_dir,
             )
+
+        # 成功路径：启动告警（全新安装）与模块缺失（升级）只作为警告返回，不回滚
+        warnings: list[str] = []
+        if probe.startup_errors:
+            warnings.append(t("部分扩展未能加载（已保留安装，请在 PHP 页的「扩展」列检查）：\n{detail}",
+                              detail="\n".join(probe.startup_errors)))
+        if upgrade:
+            lost = sorted(old_modules - probe.modules)
+            if lost:
+                warnings.append(t("新版本缺少旧版已加载的模块：{mods}（请检查扩展文件与 php.ini）",
+                                  mods="、".join(lost)))
+        succeeded = True
+        if upgrade:
+            head = t("PHP {version} 升级成功（{name}，默认端口 {port}）",
+                     version=probe.version, name=name, port=port)
+        else:
+            head = t("PHP {version} 安装成功（{name}，默认端口 {port}）",
+                     version=probe.version, name=name, port=port)
         return InstallResult(
-            False, t("{name} 已安装，但 php -v 验证失败：\n{detail}",
-                     name=name, detail=text.strip()[:300]),
-            name=name, port=port, dir=target_dir,
+            True, "\n".join([head, *warnings]),
+            name=name, version=probe.version, port=port, dir=target_dir,
+            warnings=warnings,
         )
     except DownloadCancelled:
         return InstallResult(False, t("已取消下载。"), name=name, cancelled=True)
@@ -328,16 +438,15 @@ def install(pkg: PhpPackage, config: Config, progress=None,
                     shutil.rmtree(p, ignore_errors=True)
             except OSError:
                 pass
-        # 升级：成功（或新版已落盘）清掉旧版本备份；失败把旧版本原样搬回去
-        if moved_old:
-            if target_ready:
+        # 升级：仅「真正成功」才清掉旧版本备份；其余情况（异常、落盘中断、
+        # 或新版已落盘但验证失败）一律回滚到旧版本。
+        # 注意：旧实现在 target_ready=True 时直接删除旧版本备份，导致新版验证失败
+        # 无法恢复——这是本轮修复的核心缺陷。
+        if moved_old and os.path.isdir(moved_old):
+            if succeeded:
                 shutil.rmtree(moved_old, ignore_errors=True)
-            elif os.path.isdir(moved_old):
-                shutil.rmtree(target_dir, ignore_errors=True)
-                try:
-                    shutil.move(moved_old, target_dir)
-                except OSError:
-                    pass
+            else:
+                _rollback_upgrade(target_dir, moved_old, tmp_root, name)
         # 全新安装落盘未完成时清理目标目录，避免残留半成品。
         # 升级场景绝不走这里：目标目录是旧版本本体，恢复由上面 moved_old 分支负责
         if not target_ready and not upgrade and os.path.exists(target_dir):

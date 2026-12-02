@@ -181,6 +181,81 @@ class UpgradeTest(unittest.TestCase):
             self.assertIn("my custom ini", f.read())
         self.assertFalse(os.path.exists(os.path.join(self.tmproot, f"{NAME}_old")))
 
+    # ---- 升级闭环：新版运行验证失败必须回滚（旧实现会删掉旧版本备份） ----
+
+    @staticmethod
+    def _fake_runner(*, new_v=(0, "PHP 8.5.12 (cli)", ""), old_mods="",
+                     new_mods=""):
+        """按 php.exe 内容区分新旧版本：新版 = 包内的 "new"，旧版 = "old"。"""
+        def run(cmd, timeout=None, **kw):
+            with open(cmd[0], encoding="utf-8") as f:
+                is_new = f.read() == "new"
+            if cmd[-1] == "-m":
+                return (0, new_mods if is_new else old_mods, "")
+            if is_new:
+                return new_v
+            return (0, "PHP 8.4.1 (cli) (built: x)", "")
+        return run
+
+    def _assert_old_restored(self, target):
+        self.assertTrue(os.path.isfile(os.path.join(target, "old_ext", "old.dll")))
+        with open(os.path.join(target, "php.exe"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "old")
+        self.assertFalse(os.path.exists(os.path.join(target, "new_ext")))
+        for leftover in (f"{NAME}_old", f"{NAME}_failed"):
+            self.assertFalse(os.path.exists(os.path.join(self.tmproot, leftover)),
+                             leftover)
+
+    def test_upgrade_rolls_back_when_new_php_v_fails(self):
+        """新版 php -v 失败（如缺 VC 运行时）：自动回滚，旧版本原样恢复。"""
+        target = self._mk_old_install()
+        runner = self._fake_runner(new_v=(1, "", "VCRUNTIME140.dll was not found"))
+        with mock.patch.object(pi.pu, "run_cmd", side_effect=runner):
+            r = pi.install(self._pkg, self.cfg)
+        self.assertFalse(r.ok)
+        self.assertTrue(r.rolled_back)
+        self.assertIn("已自动回滚", r.message)
+        self._assert_old_restored(target)
+
+    def test_upgrade_rolls_back_on_extension_load_failure(self):
+        """新版能跑但启动期扩展加载失败（php -v 的 stderr 告警）：同样回滚。"""
+        target = self._mk_old_install()
+        runner = self._fake_runner(new_v=(0, "PHP 8.5.12 (cli)",
+                                          "PHP Warning:  PHP Startup: Unable to load "
+                                          "dynamic library 'xdebug'"))
+        with mock.patch.object(pi.pu, "run_cmd", side_effect=runner):
+            r = pi.install(self._pkg, self.cfg)
+        self.assertFalse(r.ok)
+        self.assertTrue(r.rolled_back)
+        self.assertIn("xdebug", r.message)
+        self._assert_old_restored(target)
+
+    def test_upgrade_success_warns_about_lost_modules(self):
+        """升级成功但新版少了旧版已加载的模块：保留新版，只给警告。"""
+        target = self._mk_old_install()
+        runner = self._fake_runner(old_mods="[PHP Modules]\nCore\ncurl\nxdebug\n",
+                                   new_mods="[PHP Modules]\nCore\ncurl\n")
+        with mock.patch.object(pi.pu, "run_cmd", side_effect=runner):
+            r = pi.install(self._pkg, self.cfg)
+        self.assertTrue(r.ok, r.message)
+        self.assertFalse(r.rolled_back)
+        self.assertEqual(len(r.warnings), 1)
+        self.assertIn("xdebug", r.warnings[0])
+        self.assertTrue(os.path.isfile(os.path.join(target, "new_ext", "php_new.dll")))
+        self.assertFalse(os.path.exists(os.path.join(self.tmproot, f"{NAME}_old")))
+
+    def test_fresh_install_extension_warning_does_not_fail(self):
+        """全新安装：扩展加载告警只作为警告，不判失败（没有旧版可回滚）。"""
+        runner = self._fake_runner(new_v=(0, "PHP 8.5.12 (cli)",
+                                          "PHP Warning:  PHP Startup: Unable to load "
+                                          "dynamic library 'foo'"))
+        with mock.patch.object(pi.pu, "run_cmd", side_effect=runner):
+            r = pi.install(self._pkg, self.cfg)
+        self.assertTrue(r.ok, r.message)
+        self.assertFalse(r.rolled_back)
+        self.assertTrue(r.warnings)
+        self.assertIn("foo", r.warnings[0])
+
 
 if __name__ == "__main__":
     unittest.main()

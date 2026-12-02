@@ -1,0 +1,12 @@
+{
+  "PHP {version} 升级成功（{name}，默认端口 {port}）": "PHP {version} 升級成功（{name}，預設連接埠 {port}）",
+  "{name} 升级失败，已自动回滚到旧版本。\n{reason}": "{name} 升級失敗，已自動回滾到舊版本。\n{reason}",
+  "{name} 升级失败，且自动回滚未成功；旧版本备份位于：{path}\n{reason}": "{name} 升級失敗，且自動回滾未成功；舊版本備份位於：{path}\n{reason}",
+  "缺少 VC 运行时导致无法运行：\n{detail}\n请下载安装对应的 vc_redist.x64.exe（{compiler} 对应运行库）后重试。": "缺少 VC 執行階段導致無法執行：\n{detail}\n請下載安裝對應的 vc_redist.x64.exe（{compiler} 對應執行階段）後重試。",
+  "php -v 验证失败：\n{detail}": "php -v 驗證失敗：\n{detail}",
+  "扩展加载失败：\n{detail}": "擴展載入失敗：\n{detail}",
+  "部分扩展未能加载（已保留安装，请在 PHP 页的「扩展」列检查）：\n{detail}": "部分擴展未能載入（已保留安裝，請在 PHP 頁的「擴展」欄檢查）：\n{detail}",
+  "新版本缺少旧版已加载的模块：{mods}（请检查扩展文件与 php.ini）": "新版本缺少舊版已載入的模組：{mods}（請檢查擴展檔案與 php.ini）",
+  "升级回滚失败：{err}": "升級回滾失敗：{err}",
+  "升级验证失败，已回滚到旧版本：{name}": "升級驗證失敗，已回滾到舊版本：{name}"
+}

@@ -1,0 +1,12 @@
+{
+  "PHP {version} 升级成功（{name}，默认端口 {port}）": "PHP {version} upgraded successfully ({name}, default port {port})",
+  "{name} 升级失败，已自动回滚到旧版本。\n{reason}": "{name} upgrade failed; automatically rolled back to the previous version.\n{reason}",
+  "{name} 升级失败，且自动回滚未成功；旧版本备份位于：{path}\n{reason}": "{name} upgrade failed and automatic rollback did not complete; the previous version is backed up at: {path}\n{reason}",
+  "缺少 VC 运行时导致无法运行：\n{detail}\n请下载安装对应的 vc_redist.x64.exe（{compiler} 对应运行库）后重试。": "Cannot run because the VC runtime is missing:\n{detail}\nInstall the matching vc_redist.x64.exe ({compiler} runtime) and try again.",
+  "php -v 验证失败：\n{detail}": "php -v verification failed:\n{detail}",
+  "扩展加载失败：\n{detail}": "Extension loading failed:\n{detail}",
+  "部分扩展未能加载（已保留安装，请在 PHP 页的「扩展」列检查）：\n{detail}": "Some extensions failed to load (the installation was kept; check the Extensions column on the PHP page):\n{detail}",
+  "新版本缺少旧版已加载的模块：{mods}（请检查扩展文件与 php.ini）": "The new version is missing modules that were loaded before: {mods} (check the extension files and php.ini)",
+  "升级回滚失败：{err}": "Rollback failed: {err}",
+  "升级验证失败，已回滚到旧版本：{name}": "Upgrade verification failed; rolled back to the previous version: {name}"
+}
