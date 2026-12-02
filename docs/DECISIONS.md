@@ -276,3 +276,9 @@
 - **背景**：仓库在 `AGENTS.md`、`docs/ARCHITECTURE.md` 与历次 ADR 中沉淀了大量横切架构铁律（分层无 GUI 依赖、`paramiko` 延迟导入、`core/` 与 `cli_app/` 严格 DAG、`DEFAULT_SETTINGS` 全量登记、基础设施单一权威源、凭据不入安装包、UI 面板 `QueueDrainer` 与 `refresh_theme()` 契约、CLI 参数不得覆盖 `Result.command`），但此前仅靠人工评审维护，容易在多 Agent 并行演进中回归。
 - **决策**：① 新增纯标准库 AST + 契约单测套件 `tests/test_architecture.py`（自动随 CI `unittest discover` 执行），将上述 11 条核心架构边界固化为机器门禁。② 在首次执行该门禁时即暴露并修复了一处潜伏缺陷：`redis cmd --command` 此前未指定 `dest`，导致覆盖 `Result.command`（使 `--json` 返回 `"command": "PING"` 而非 `"redis.cmd"`，并在 `docs/CLI.md` 留下错误默认值 `redis.cmd`）；已改为 `dest="redis_command"` 并重生成 `docs/CLI.md`。
 - **影响**：后续任何新增代码若引入循环依赖、遗漏 `DEFAULT_SETTINGS`、跨层导入 `tkinter`/`ui`、散落 `CREATE_NO_WINDOW`/`icacls`、手写 `_drain` 循环或覆盖 `dest="command"`，CI 将在数秒内直接拦截。
+
+## 40. 退出 / 重启路径必须「一定关掉窗口、一定退出 mainloop」
+
+- **背景**：运行日志（2026-12-02 21:33~21:57）连续出现「正在重启 phpvm」/「用户退出 phpvm」紧跟 `[ERROR] [ui] 界面回调异常：TclError：can't delete Tcl command`，而 `mainloop()` 始终没返回：根窗口销毁在 `Misc.destroy` 删除失效 Tcl 命令处中断 —— 主窗口残留、单实例互斥体被旧进程一直占着，于是「重启」拉起的新实例等满 5s 写「phpvm 已在运行，本次启动已退出」（用户看到的就是「重启没反应」），旧实例也再退不掉（每次重试只剥掉一层嵌套父控件，要点很多次才可能成功）。
+- **决策**：① `MainWindow.destroy()` 先用裸 `tk.call("after", "cancel", id)` 撤掉挂起定时器（**不用** `after_cancel`：它会删掉属于子控件的 Tcl 命令却不清其 `_tclCommands`，正是这个 `TclError` 的成因），再**逐个子控件** try/except 销毁：失败的清空 `_tclCommands`、从 `children` 摘除并尽量销毁其 Tk 窗口，绝不让单个控件把整体退出带崩；根窗口销毁失败也只记日志。② 末尾 `quit()` 兜底，即使窗口没销毁成功也让 `mainloop()` 返回、进程能退出并释放单实例锁。③ `_real_quit()` 用 try/finally 包住 `destroy()` 并同样 `quit()`；`_on_close()` 增加「选择框已打开」幂等守卫，避免阻塞式 `wait_window` 弹窗叠加出残留窗口。④ `tests/test_main_window_smoke.py` 补两条回归：注入「已从解释器删除但仍在命令表里」的命令后 `destroy()` 仍须关窗；`destroy()` 抛错时 `_real_quit()` 必须调用 `quit()`。
+- **影响**：退出/重启对单个控件状态损坏免疫，重启不再因旧进程赖着不退而失效。极端情况下会留下一个已从 `children` 脱钩的控件对象（进程随即退出），并新增 4 条日志文案（`i18n/*/13a_runlog.json`）。

@@ -67,5 +67,9 @@
  "未勾选任何开机自启的 PHP 版本，已按「仅最新版本」处理": "No PHP version is checked for startup; using the newest only",
  "开机自启勾选的 PHP 版本：{names}": "PHP versions checked for startup: {names}",
  "选「按 PHP 页勾选」时，只启动 PHP 页中勾选了「开机自启」的版本（在 PHP 页点击「开机自启」列即可切换）。": "With 'Checked in PHP tab', only the versions ticked under Startup in the PHP tab are started (click that column to toggle).",
- "同步崩溃自愈看护失败：{err}": "Failed to sync crash auto-recovery watch list: {err}"
+ "同步崩溃自愈看护失败：{err}": "Failed to sync crash auto-recovery watch list: {err}",
+ "移除托盘图标失败：{err}": "Failed to remove the tray icon: {err}",
+ "子控件销毁失败，已强制清理：{name}：{err}": "Failed to destroy a child widget; force-cleaned: {name}: {err}",
+ "销毁主窗口失败，改为直接销毁窗口：{err}": "Failed to destroy the main window; destroying the window directly: {err}",
+ "销毁主窗口异常（仍强制退出）：{name}：{err}": "Error while destroying the main window (forcing quit): {name}: {err}"
  }

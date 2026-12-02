@@ -4457,6 +4457,12 @@
    "ui/vhost_panel.py"
   ]
  },
+ "子控件销毁失败，已强制清理：{name}：{err}": {
+  "count": 1,
+  "files": [
+   "ui/main_window_tray.py"
+  ]
+ },
  "存在 {n} 项告警": {
   "count": 1,
   "files": [
@@ -9896,6 +9902,12 @@
    "ui/vhost_panel.py"
   ]
  },
+ "移除托盘图标失败：{err}": {
+  "count": 1,
+  "files": [
+   "ui/main_window_tray.py"
+  ]
+ },
  "稍后": {
   "count": 2,
   "files": [
@@ -12038,6 +12050,18 @@
   "count": 1,
   "files": [
    "ui/tray_menu.py"
+  ]
+ },
+ "销毁主窗口失败，改为直接销毁窗口：{err}": {
+  "count": 1,
+  "files": [
+   "ui/main_window_tray.py"
+  ]
+ },
+ "销毁主窗口异常（仍强制退出）：{name}：{err}": {
+  "count": 1,
+  "files": [
+   "ui/main_window_tray.py"
   ]
  },
  "错误": {

@@ -279,13 +279,46 @@ class MainWindowSmokeTest(unittest.TestCase):
         self.assertTrue(app.mail_panel._state.cget("text"), "邮件页状态行应已渲染")
 
     def test_destroy_does_not_raise_tcl_error(self):
-        """回归：MainWindow.destroy() 取消挂起 after 后不得抛 TclError: can't delete Tcl command。"""
+        """回归：MainWindow.destroy() 不得抛 TclError: can't delete Tcl command。"""
         app = self._build()
         # 触发子控件挂起 after，确保 destroy 路径覆盖子控件 _tclCommands 清理
         app.nav.select_key("settings")
         app.update()
         app.destroy()
         self.app = None
+
+    def test_destroy_survives_stale_tcl_command(self):
+        """回归：子控件命令表已失效时，destroy 仍必须把主窗口关掉。
+
+        真机事故（运行日志 2026-12-02 21:33~21:57）：关闭 → 重启/退出 时
+        ``Misc.destroy`` 抛 ``TclError: can't delete Tcl command``；异常沿父链
+        冒泡，根窗口销毁到一半中断 —— 主窗口残留、mainloop 不退出、单实例互斥体
+        一直被旧进程占着。于是「重启」拉起的新实例等满 5s 拿不到锁自行退出
+        （表现为重启没反应），旧实例也再关不掉（每次点关闭都挂在同一处）。
+        """
+        app = self._build()
+        app.nav.select_key("settings")
+        app.update()
+        # 造出真机那种状态：命令已从解释器删除，但仍留在控件的 _tclCommands 里
+        frame = tk.Frame(app)
+        frame.pack()
+        stale = frame._register(lambda: None)
+        app.tk.deletecommand(stale)
+
+        app.destroy()          # 旧实现在这里抛 TclError，窗口销毁半途而废
+        self.app = None
+        self.assertIsNone(frame._tclCommands, "失效的命令表应已被清理")
+        self.assertEqual(app.children, {}, "根窗口的子控件应已全部销毁/脱钩")
+
+    def test_real_quit_always_stops_mainloop(self):
+        """回归：即使 destroy 抛错，_real_quit 也必须 quit()，进程才能退出。"""
+        app = self._build()
+        with mock.patch.object(MainWindow, "destroy",
+                               side_effect=tk.TclError("boom")), \
+                mock.patch.object(app, "quit") as quit_mock:
+            app._real_quit()   # 不得把异常抛给调用方（Tk 回调会刷 traceback）
+        quit_mock.assert_called_once()
+        self.app = app          # destroy 被 mock 掉，交给 tearDown 真正关窗口
 
 
 if __name__ == "__main__":

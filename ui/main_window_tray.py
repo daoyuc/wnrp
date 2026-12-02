@@ -146,7 +146,15 @@ class TrayMixin:
         macOS/Linux 无托盘：重启 / 退出 / 取消；
         Windows 有托盘时额外提供「最小化到托盘」。
         """
-        self._close_dialog(show_tray=self._tray is not None)
+        # 选择框是 wait_window 阻塞式（内部跑嵌套事件循环）：重复点关闭时不能再
+        # 叠一个，否则关掉上面那个后下面那个还留着，看起来就是「残留窗口」。
+        if getattr(self, "_close_dialog_open", False):
+            return
+        self._close_dialog_open = True
+        try:
+            self._close_dialog(show_tray=self._tray is not None)
+        finally:
+            self._close_dialog_open = False
 
     def _close_dialog(self, show_tray: bool) -> None:
         dlg = tk.Toplevel(self)
@@ -235,12 +243,28 @@ class TrayMixin:
         self._real_quit()
 
     def destroy(self) -> None:
-        """销毁窗口前取消全部挂起的 after 定时器，杜绝关闭后的 Tcl 回调残留。
+        """销毁主窗口：个别子控件状态异常也必须把窗口关掉、让 mainloop 退出。
 
-        只调 ``after cancel`` 而不调 ``self.after_cancel``：后者会把属于子控件的
-        Tcl 命令从解释器删掉却不清子控件的 ``_tclCommands``，随后 ``super().destroy()``
-        销毁子控件时会重复删除并抛 ``TclError: can't delete Tcl command``。
+        事故背景：子控件的 Tcl 命令被提前删除后，``Misc.destroy`` 会抛
+        ``TclError: can't delete Tcl command``；异常沿父链冒泡，根窗口销毁到一半
+        就中断 —— 主窗口残留、mainloop 不退出、单实例互斥体一直被占着。于是
+        「重启」拉起的新实例等满 5s 拿不到锁自行退出（表现为重启没反应），
+        旧实例也再也关不掉（每次点关闭都挂在同一个地方）。
+
+        这里的做法：
+        1. 先撤掉挂起的 ``after`` 定时器（防止子控件销毁后定时器仍触发，
+           刷出 ``invalid command name`` 噪音）；
+        2. **逐个子控件防御式销毁**：坏掉的摘出 ``children`` 并清空命令表，
+           不让一个控件把整体退出带崩；
+        3. 再销毁根窗口（失败也只记日志，不影响后面的 ``quit``）；
+        4. 最后 ``quit()`` 兜底结束 mainloop —— 即使窗口没销毁成功，进程也能退。
+
+        撤定时器必须用裸 ``tk.call("after", "cancel", id)`` 而不是
+        ``self.after_cancel``：后者会把属于子控件的 Tcl 命令从解释器删掉却不清
+        子控件的 ``_tclCommands``，随后销毁子控件时重复删除，反抛
+        ``TclError: can't delete Tcl command``（见 ``tests/test_main_window_smoke.py``）。
         """
+        self._close_dialog_open = False
         try:
             for aid in self.tk.call("after", "info"):
                 try:
@@ -249,11 +273,59 @@ class TrayMixin:
                     pass
         except tk.TclError:
             pass
-        super().destroy()
+        for child in list(self.children.values()):
+            self._destroy_child_quietly(child)
+        try:
+            super().destroy()
+        except tk.TclError as e:
+            run_log.warn("ui", t("销毁主窗口失败，改为直接销毁窗口：{err}", err=e))
+            try:
+                self.tk.call("destroy", self._w)
+            except tk.TclError:
+                pass
+        try:
+            self.quit()  # 兜底：保证 mainloop() 一定返回，进程才能退出
+        except tk.TclError:
+            pass
+
+    def _destroy_child_quietly(self, child) -> None:
+        """销毁单个子控件；命令表已损坏时强制脱钩，避免拖住整体退出。"""
+        try:
+            child.destroy()
+            return
+        except tk.TclError as e:
+            run_log.warn(
+                "ui", t("子控件销毁失败，已强制清理：{name}：{err}",
+                        name=type(child).__name__, err=e))
+        # 走到这里说明该控件的 Tcl 命令已被提前删除：清空命令表（否则下一次
+        # destroy 还会在同一个地方抛同样的错），并从父级 children 里摘掉。
+        try:
+            child._tclCommands = None
+        except Exception:  # noqa: BLE001
+            pass
+        self.children.pop(getattr(child, "_name", ""), None)
+        try:
+            if child.winfo_exists():
+                child.tk.call("destroy", child._w)
+        except tk.TclError:
+            pass
 
     def _real_quit(self) -> None:
+        """真正退出应用：移除托盘 → 销毁主窗口 → 保证 mainloop 一定退出。"""
         run_log.info("app", t("用户退出 phpvm"))
         if self._tray:
-            self._tray.remove()
+            try:
+                self._tray.remove()
+            except Exception as e:  # noqa: BLE001 - 托盘失败不能挡住退出
+                run_log.warn("app", t("移除托盘图标失败：{err}", err=e))
             self._tray = None
-        self.destroy()
+        try:
+            self.destroy()
+        except Exception as e:  # noqa: BLE001
+            run_log.error("app", t("销毁主窗口异常（仍强制退出）：{name}：{err}",
+                                   name=type(e).__name__, err=e))
+        finally:
+            try:
+                self.quit()
+            except tk.TclError:
+                pass
