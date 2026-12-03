@@ -1,0 +1,6 @@
+{
+  "每个 PHP 版本的并发 worker 数：": "Concurrent workers per PHP version:",
+  "Windows 版 php-cgi 不支持多 worker，始终为单进程。": "Windows php-cgi does not support multiple workers; it always runs as a single process.",
+  "1 = 单进程（旧行为）；2–8 = 同一端口同时处理的请求数。修改后需重启对应 PHP 版本。": "1 = single process (legacy behaviour); 2–8 = requests handled concurrently on the same port. Restart the PHP version to apply.",
+  "PHP 并发 worker 数已设为 {n}（重启对应 PHP 版本后生效）": "PHP concurrency set to {n} workers (restart the PHP version to apply)."
+}

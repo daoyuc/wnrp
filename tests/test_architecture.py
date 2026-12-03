@@ -14,6 +14,7 @@
 """
 import argparse
 import ast
+import importlib.util
 import os
 import pathlib
 import unittest
@@ -22,6 +23,20 @@ import cli
 from core.config import DEFAULT_SETTINGS
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _load_packaging_build():
+    """按文件路径加载 packaging/build.py。
+
+    不能用 ``from packaging import build``：仓库根的 ``packaging/`` 没有
+    ``__init__.py``，装了 pip 版 packaging 的机器会命中 site-packages 的同名包，
+    表现为「本机必红、CI 假绿」。
+    """
+    path = ROOT / "packaging" / "build.py"
+    spec = importlib.util.spec_from_file_location("phpvm_packaging_build", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _iter_py(rel_dir: str) -> list[pathlib.Path]:
@@ -274,7 +289,7 @@ class ConfigAndInfraSsotTest(unittest.TestCase):
 
     def test_secret_and_runtime_files_excluded_from_packaging(self):
         """安装包排除清单必须覆盖全部凭据与运行期状态文件（ADR 24 / 28）。"""
-        from packaging import build as pkg_build
+        pkg_build = _load_packaging_build()
 
         required = {
             "config.json",

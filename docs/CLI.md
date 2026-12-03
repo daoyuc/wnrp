@@ -45,6 +45,7 @@
 | `launcher` | 项目启动器（列出项目 / 打开站点 / 一键终端） | `add` · `browse` · `commands` · `editor` · `list` · `open` · `remove` · `set-editor` · `set-www` |
 | `logs` | 站点与应用日志聚合（只读） | `sources` · `tail` |
 | `mail` | 邮件捕获（.eml 落盘：Unix 走 sendmail_path，Windows 走 SMTP sink） | `clear` · `disable` · `enable` · `list` · `show` · `status` |
+| `mcp` | MCP 服务（stdio；把只读 CLI 能力暴露给 AI 客户端） | `serve` |
 | `module` | 功能模块开关 | `disable` · `enable` · `list` |
 | `monitor` | 轻量资源监控（CPU / 内存，仅 phpvm 管理进程） | `snapshot` |
 | `mysql` | MySQL 管理 | `list` · `log` · `restart` · `start` · `status` · `stop` |
@@ -458,6 +459,12 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `<name>` | 是 |  | 版本名，如 php82 / 8.2 / 82 |
+
+## `mcp` — MCP 服务（stdio；把只读 CLI 能力暴露给 AI 客户端）
+
+### `mcp serve` — 以 stdio 启动 MCP 服务（JSON-RPC 2.0）
+
+（无参数）
 
 ## `module` — 功能模块开关
 

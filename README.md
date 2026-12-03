@@ -37,7 +37,7 @@
 
 **服务**
 
-- **PHP**：多版本自动发现（含 Homebrew）、按端口启停 / 重启、编辑端口并一键同步 vhost、ini 表单编辑与推荐设置、扩展管理与在线安装、在线下载新版本（下载前可看官方更新日志：已装版本 → 最新版之间的累计变更，并统计 CVE / GHSA 安全修复条数；CLI `php changelog`，只读联网）、版本自检、Composer 探测、切换终端 `php`、**Xdebug 一键调试开关**、**按版本勾选开机自启**（点击列表「开机自启」列切换，配合设置区「按 PHP 页勾选」策略）
+- **PHP**：多版本自动发现（含 Homebrew）、按端口启停 / 重启、编辑端口并一键同步 vhost、ini 表单编辑与推荐设置、扩展管理与在线安装、在线下载新版本（下载前可看官方更新日志：已装版本 → 最新版之间的累计变更，并统计 CVE / GHSA 安全修复条数；CLI `php changelog`，只读联网）、版本自检、Composer 探测、切换终端 `php`、**Xdebug 一键调试开关**、**按版本勾选开机自启**（点击列表「开机自启」列切换，配合设置区「按 PHP 页勾选」策略）、**macOS / Linux 多 worker 并发**（`settings.php_workers`，默认 4 个 php-cgi worker 共用同一端口；Windows 版 php-cgi 不支持 fork，仍为单进程）
 - **Nginx**：启停 / 平滑重载 / 配置检查 / 推荐设置
 - **Redis**：多实例发现与启停、命令执行（危险命令二次确认）、DB 键空间图表
 - **MySQL**：实例发现与启停（Windows 服务优先；除环境根 `mysql*` 外还会自动探测服务 / PATH / 常见安装位置，可用 `settings.mysql_dirs` 显式指定）、配置与错误日志
@@ -110,6 +110,14 @@ python3 cli.py ssh snippet run snip-xxxx --host demo --yes --json
 ```
 
 完整命令参考见 [docs/CLI.md](docs/CLI.md)（由 `cli.py` 自动生成，不会漂移）。
+
+### AI 客户端（MCP）
+
+```bash
+python3 cli.py mcp serve      # stdio + JSON-RPC 2.0
+```
+
+把只读能力（环境快照 / 站点列表与详情 / 502 诊断 / 站点巡检 / 访问日志聚合 / 读取配置）暴露给支持 MCP 的客户端（Claude Desktop、Cursor 等）。创建、删除、启停、写配置**不在 MCP 暴露**，仍需人显式执行 CLI。
 
 ## 端口映射（默认）
 

@@ -248,6 +248,30 @@ class SettingsPanel(ttk.Frame):
             host, **half,
         ).pack(anchor="w", pady=(0, theme.PAD_SM))
 
+        # 并发 worker：同一 PHP 版本的 php-cgi 同时处理多少个请求（ADR 41）
+        worker_row = ttk.Frame(left, style="Card.TFrame")
+        worker_row.pack(anchor="w", pady=(0, theme.PAD_XS))
+        ttk.Label(worker_row, text=t("每个 PHP 版本的并发 worker 数："),
+                  style="CardBold.TLabel").pack(side="left")
+        self._workers_box = ttk.Combobox(
+            worker_row, width=6, values=[str(n) for n in range(1, 9)],
+            state="disabled" if IS_WIN else "readonly",
+        )
+        self._workers_box.set(str(self._worker_value()))
+        self._workers_box.pack(side="left", padx=(theme.PAD_XS, 0))
+        self._workers_box.bind("<<ComboboxSelected>>", lambda _e: self._apply_workers_box())
+        auto_wrap(
+            ttk.Label(
+                left,
+                text=(t("Windows 版 php-cgi 不支持多 worker，始终为单进程。")
+                      if IS_WIN else
+                      t("1 = 单进程（旧行为）；2–8 = 同一端口同时处理的请求数。"
+                        "修改后需重启对应 PHP 版本。")),
+                style="SubTitle.TLabel",
+            ),
+            host, **half,
+        ).pack(anchor="w", pady=(0, theme.PAD_SM))
+
         self._recover_var = tk.BooleanVar(
             value=bool(self.config.get_setting("auto_recover_crash", False)))
         auto_wrap(
@@ -399,6 +423,23 @@ class SettingsPanel(ttk.Frame):
 
     def _refresh_php_boot_preview(self) -> None:
         self._on_refresh_boot_preview()
+
+    def _worker_value(self) -> int:
+        """并发 worker 数（1–8；越界或非法值按默认 4）。"""
+        try:
+            n = int(self.config.get_setting("php_workers", 4) or 0)
+        except (TypeError, ValueError):
+            n = 4
+        return max(1, min(n, 8))
+
+    def _apply_workers_box(self) -> None:
+        try:
+            n = int(self._workers_box.get())
+        except (TypeError, ValueError):
+            return
+        n = max(1, min(n, 8))
+        self.config.set_setting("php_workers", n)
+        self._notify(t("PHP 并发 worker 数已设为 {n}（重启对应 PHP 版本后生效）", n=n))
 
     def set_boot_preview(self, text: str) -> None:
         try:

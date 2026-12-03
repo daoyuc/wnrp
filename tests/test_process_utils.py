@@ -72,5 +72,28 @@ class OpenTerminalDarwinTest(unittest.TestCase):
         self.assertEqual(args[-1], "echo phpvm; php -v")
 
 
+class StartHiddenEnvTest(unittest.TestCase):
+    """多 worker（ADR 40）：start_hidden 必须把附加 env 并进当前环境。"""
+
+    def test_env_is_merged_into_child_environment(self):
+        with mock.patch.object(pu, "IS_WIN", False), \
+                mock.patch.dict(pu.os.environ, {"PHPVM_TEST_BASE": "1"}), \
+                mock.patch.object(pu.subprocess, "Popen") as popen:
+            rc, out, err = pu.start_hidden(
+                "/bin/true", ["-b", "127.0.0.1:1"],
+                env={"PHP_FCGI_CHILDREN": "4"})
+        self.assertEqual((rc, out, err), (0, "", ""))
+        child_env = popen.call_args.kwargs["env"]
+        self.assertEqual(child_env["PHP_FCGI_CHILDREN"], "4")
+        self.assertEqual(child_env["PHPVM_TEST_BASE"], "1",
+                         "附加 env 必须与当前环境合并，而不是整体替换")
+
+    def test_no_env_means_inherit(self):
+        with mock.patch.object(pu, "IS_WIN", False), \
+                mock.patch.object(pu.subprocess, "Popen") as popen:
+            pu.start_hidden("/bin/true", [])
+        self.assertIsNone(popen.call_args.kwargs["env"])
+
+
 if __name__ == "__main__":
     unittest.main()

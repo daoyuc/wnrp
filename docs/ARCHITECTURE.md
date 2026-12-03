@@ -8,7 +8,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 
 | 原则 | 具体含义 |
 |---|---|
-| 按端口精确启停 | PHP 版本以 FastCGI 监听端口为唯一身份，绝不 `taskkill php-cgi` 一刀切（`core/php_manager.py`） |
+| 按端口精确启停 | PHP 版本以 FastCGI 监听端口为唯一身份，绝不 `taskkill php-cgi` 一刀切（`core/php_manager.py`）；posix 下同一端口可有多个 `php-cgi` worker（`PHP_FCGI_CHILDREN`，ADR 41），停止要按轮清理被 master 补 fork 的进程 |
 | 核心层无界面 | `core/*` 不 import tkinter，CLI / 守护进程 / 测试都能直接复用（`cli.py` 的硬约束） |
 | 单一实现 | 同一件事只有一份实现：建站走 `core/site_service.py`，备份走 `core/file_backup.py`，否则 CLI 与 GUI 必然漂移 |
 | 写前必备份、失败必回滚 | 改 ini / vhost / nginx.conf / hosts 前先备份，改完跑校验（`nginx -t`），失败自动还原（见 §5） |

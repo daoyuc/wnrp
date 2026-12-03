@@ -423,6 +423,32 @@ class PhpManager:
     # ------------------------------------------------------------------ #
     # 启停 / 重启
     # ------------------------------------------------------------------ #
+    def worker_count(self) -> int:
+        """当前配置的 php-cgi worker 数（0/1 = 单进程，即旧行为）。
+
+        Windows 版 php-cgi 不能 fork，``PHP_FCGI_CHILDREN`` 会被忽略，故恒为 0；
+        其余平台把 ``settings.php_workers`` 钳制在 0–16，非法值按 0 处理。
+        """
+        if IS_WIN:
+            return 0
+        try:
+            n = int(self.config.settings.get("php_workers", 0) or 0)
+        except (TypeError, ValueError):
+            return 0
+        return max(0, min(n, 16))
+
+    def _worker_env(self) -> dict[str, str] | None:
+        """多 worker 需要的环境变量；单进程时返回 None（完全继承当前环境）。"""
+        n = self.worker_count()
+        if n < 2:
+            return None
+        return {
+            "PHP_FCGI_CHILDREN": str(n),
+            # 每个 worker 处理一定请求数后自行退出、由 master 重新 fork，
+            # 避免长期驻留累积内存（php-cgi 默认 500，这里放宽到 1000）。
+            "PHP_FCGI_MAX_REQUESTS": "1000",
+        }
+
     def start(self, v: PhpVersion) -> str:
         unit = self._systemd_unit(v)
         if unit:
@@ -445,7 +471,7 @@ class PhpManager:
         args = ["-b", f"127.0.0.1:{v.port}"]
         if v.ini:
             args += ["-c", v.ini]
-        pu.start_hidden(v.cgi, args, workdir=v.dir)
+        pu.start_hidden(v.cgi, args, workdir=v.dir, env=self._worker_env())
         # php-cgi 冷启动（加载扩展/ini）可能超过 1s；轮询等待最多约 5s
         running, pid = False, None
         for _ in range(15):
@@ -469,12 +495,19 @@ class PhpManager:
         pids = pu.port_to_pid(v.port)
         if not pids:
             return t("[{name}] 未在运行（端口 {port} 无监听）", name=v.name, port=v.port)
-        killed = []
-        for pid in pids:
-            if pu.kill_pid(pid):
-                killed.append(pid)
-        time.sleep(0.3)
-        pu.invalidate_process_cache()
+        # 多 worker 时同一端口有多个 php-cgi，且 master 会在子进程退出后立刻
+        # fork 新 worker：只杀一轮会「越杀越多」。按轮反复清理，直到端口不再
+        # 监听（最多 3 轮，避免异常情况下死循环）。
+        killed: list[int] = []
+        for _ in range(3):
+            if not pids:
+                break
+            for pid in pids:
+                if pu.kill_pid(pid) and pid not in killed:
+                    killed.append(pid)
+            time.sleep(0.3)
+            pu.invalidate_process_cache()
+            pids = pu.port_to_pid(v.port)
         running, _ = self.get_status(v)
         if not running:
             return t("[{name}] 已停止（结束 PID {pids}）",

@@ -721,13 +721,16 @@ def kill_by_port(port: int) -> tuple[bool, list[int]]:
 RUN_HIDDEN = os.path.join(WNRP_ROOT, "RunHiddenConsole.exe")
 
 
-def start_hidden(exe: str, args: list[str], workdir: str | None = None) -> tuple[int, str, str]:
+def start_hidden(exe: str, args: list[str], workdir: str | None = None,
+                 env: dict[str, str] | None = None) -> tuple[int, str, str]:
     """后台隐藏方式启动进程，返回 (returncode, stdout, stderr)。
 
     Windows：优先复用 RunHiddenConsole.exe（与各 start_phpXX.bat 行为一致），
     缺失时退化为 CREATE_NO_WINDOW 直接启动。
     macOS/Linux：脱离终端会话（start_new_session），stdin/stdout/stderr 丢弃。
+    ``env`` 为附加环境变量（与当前环境合并）；None 表示完全继承。
     """
+    child_env = {**os.environ, **env} if env else None
     try:
         if IS_WIN:
             cmd = [exe] + args
@@ -738,6 +741,7 @@ def start_hidden(exe: str, args: list[str], workdir: str | None = None) -> tuple
                 cwd=workdir,
                 creationflags=no_window_flags(),
                 close_fds=True,
+                env=child_env,
             )
         else:
             subprocess.Popen(
@@ -748,6 +752,7 @@ def start_hidden(exe: str, args: list[str], workdir: str | None = None) -> tuple
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
                 close_fds=True,
+                env=child_env,
             )
         return 0, "", ""
     except OSError as e:

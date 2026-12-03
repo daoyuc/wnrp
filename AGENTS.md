@@ -31,6 +31,17 @@ python3 cli.py env --json      # 环境快照：nginx、PHP 版本与端口、Re
 | 字段名 | 一律英文（稳定契约）；说明性文本按当前语言输出（`--lang en\|zh_CN\|zh_TW\|ja\|ko`） |
 | 失败 | 先看 `data.error`；常见带 `available`（可选值）或 `matched`（歧义）字段，据此重试 |
 
+## MCP（AI 工具通道，只读）
+
+```bash
+python3 cli.py mcp serve      # stdio + JSON-RPC 2.0，供 Claude / Cursor 等 MCP 客户端接入
+```
+
+- 只暴露**只读**工具：`phpvm_env`、`phpvm_sites`、`phpvm_site`、`phpvm_diagnose`、`phpvm_health`、`phpvm_access_logs`、`phpvm_access_report`、`phpvm_config_get`。
+- 创建 / 删除 / 启停 / 写配置一律**不在 MCP 暴露**：这些仍须人显式跑 CLI（写操作先 `--dry-run`，删除需 `--yes`）。
+- 工具实现是「一条 argv → 同一套 `build_parser()` + 处理器」，输出与 `--json` 完全一致：协议在 `core/mcp.py`（不依赖 `cli_app`），工具表在 `cli_app/cmd_ai.py`。
+- stdout 是协议流：工具执行期间的意外 `print` 会被吞掉，任何日志只能写 stderr。
+
 ## 安全约束（必须遵守）
 
 - **写操作先 `--dry-run`**：`site create`、`site remove`、`config set`、`php port --set`、`php ext-set`、`hosts add/remove`、`services *-all` 都支持，只报告将做什么。

@@ -83,5 +83,77 @@ class ProbeVersionTest(_LangFixture):
         self.assertEqual(pm.parse_version(self.v), "7.4.33")
 
 
+class WorkerEnvTest(unittest.TestCase):
+    """多 worker 环境变量（ADR 40）：Windows 恒关闭，posix 按设置钳制。"""
+
+    def _pm(self, **settings):
+        return PhpManager(FakeConfig(settings=settings))
+
+    def test_posix_workers_fork_children(self):
+        with mock.patch.object(php_manager, "IS_WIN", False):
+            pm = self._pm(php_workers=4)
+            self.assertEqual(pm.worker_count(), 4)
+            self.assertEqual(pm._worker_env(), {
+                "PHP_FCGI_CHILDREN": "4",
+                "PHP_FCGI_MAX_REQUESTS": "1000",
+            })
+
+    def test_posix_single_worker_keeps_legacy_env(self):
+        with mock.patch.object(php_manager, "IS_WIN", False):
+            for n in (0, 1):
+                self.assertIsNone(self._pm(php_workers=n)._worker_env(), n)
+
+    def test_windows_ignores_setting(self):
+        """Windows 版 php-cgi 不能 fork，PHP_FCGI_CHILDREN 无意义。"""
+        with mock.patch.object(php_manager, "IS_WIN", True):
+            pm = self._pm(php_workers=8)
+            self.assertEqual(pm.worker_count(), 0)
+            self.assertIsNone(pm._worker_env())
+
+    def test_invalid_and_out_of_range_values(self):
+        with mock.patch.object(php_manager, "IS_WIN", False):
+            self.assertEqual(self._pm(php_workers="oops").worker_count(), 0)
+            self.assertEqual(self._pm(php_workers=99).worker_count(), 16)
+            self.assertEqual(self._pm(php_workers=-3).worker_count(), 0)
+            self.assertEqual(self._pm().worker_count(), 0)
+
+
+class StopMultiWorkerTest(_LangFixture):
+    """多 worker 停止：master 会在子进程退出后立刻 fork 新 worker，必须按轮清理。"""
+
+    def _version(self) -> PhpVersion:
+        return PhpVersion(name="php84", display="8.4.0", dir="/tmp",
+                          cgi="/tmp/php-cgi", ini="", port=9084)
+
+    def _enter(self, port_seq):
+        kill = mock.Mock(return_value=True)
+        patchers = [
+            mock.patch.object(PhpManager, "_systemd_unit", return_value=None),
+            mock.patch.object(php_manager.pu, "port_to_pid", side_effect=port_seq),
+            mock.patch.object(php_manager.pu, "kill_pid", kill),
+            mock.patch.object(php_manager.pu, "invalidate_process_cache"),
+            mock.patch.object(php_manager.time, "sleep"),
+            mock.patch.object(PhpManager, "get_status", return_value=(False, None)),
+        ]
+        for p in patchers:
+            p.start()
+            self.addCleanup(p.stop)
+        return kill
+
+    def test_kills_respawned_workers_until_port_is_free(self):
+        pm = PhpManager(FakeConfig())
+        kill = self._enter([[11, 12], [13], []])
+        msg = pm.stop(self._version())
+        self.assertIn("已停止", msg)
+        self.assertIn("11, 12, 13", msg)
+        self.assertEqual([c.args[0] for c in kill.call_args_list], [11, 12, 13])
+
+    def test_stop_without_listener_is_noop(self):
+        pm = PhpManager(FakeConfig())
+        self._enter([[]])
+        msg = pm.stop(self._version())
+        self.assertIn("未在运行", msg)
+
+
 if __name__ == "__main__":
     unittest.main()

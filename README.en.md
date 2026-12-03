@@ -34,7 +34,7 @@ Each PHP version is started and stopped precisely by port, so versions never int
 
 **Services**
 
-- **PHP**: auto-discovery (including Homebrew), start / stop / restart by port, edit port with one-click vhost sync, ini form editing and recommended settings, extension management and online install, download new versions (before downloading, view the official upgrade changelog: cumulative changes from the installed version to the latest, with a count of CVE / GHSA security fixes; CLI `php changelog`, read-only network access), version self-check, Composer detection, switch the terminal `php`, **one-click Xdebug toggle**, **per-version launch at login** (toggle the "Launch at login" column; combined with the "per PHP" policy in settings)
+- **PHP**: auto-discovery (including Homebrew), start / stop / restart by port, edit port with one-click vhost sync, ini form editing and recommended settings, extension management and online install, download new versions (before downloading, view the official upgrade changelog: cumulative changes from the installed version to the latest, with a count of CVE / GHSA security fixes; CLI `php changelog`, read-only network access), version self-check, Composer detection, switch the terminal `php`, **one-click Xdebug toggle**, **per-version launch at login** (toggle the "Launch at login" column; combined with the "per PHP" policy in settings), **multi-worker concurrency on macOS / Linux** (`settings.php_workers`, 4 php-cgi workers on the same port by default; Windows php-cgi cannot fork, so it stays single-process)
 - **Nginx**: start / graceful reload / config check / recommended settings
 - **Redis**: multi-instance discovery and control, command execution (confirmation for dangerous commands), DB keyspace chart
 - **MySQL**: instance discovery and control (Windows service first; besides the env-root `mysql*` it also probes services / PATH / common install locations, configurable via `settings.mysql_dirs`), config and error log
@@ -91,6 +91,14 @@ python3 cli.py schema --json    # self-describing contract for every command / a
 - Groups cover PHP / Nginx / sites / hosts / Redis / MySQL / SQLite / database connections (`db`) / service orchestration / diagnostics / logs / backup / project config / Adminer / plugins (`plugin`) / keyboard stats (`keymouse`) / project launcher (`launcher`) / access log insights (`insights`) / site health (`health`) / git workspaces (`repos`)
 
 Full command reference: [docs/CLI.md](docs/CLI.md) (generated from `cli.py`, so it never drifts).
+
+### AI clients (MCP)
+
+```bash
+python3 cli.py mcp serve      # stdio + JSON-RPC 2.0
+```
+
+Exposes read-only capabilities (environment snapshot / site list and details / 502 diagnosis / site health probes / access-log aggregation / config reads) to MCP-capable clients such as Claude Desktop or Cursor. Creating, deleting, starting/stopping and writing configuration are **not** exposed over MCP; they still require an explicit CLI call.
 
 ## Default Port Mapping
 

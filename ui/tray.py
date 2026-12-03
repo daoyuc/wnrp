@@ -9,10 +9,17 @@ import itertools
 import os
 from ctypes import wintypes
 
+from core.config import IS_WIN
 from core.i18n import t
 
-user32 = ctypes.windll.user32
-shell32 = ctypes.windll.shell32
+# 非 Windows 上 ctypes 没有 windll / WINFUNCTYPE：句柄与函数签名必须按平台绑定，
+# 否则本模块「导入即失败」，会拖垮「导入全部模块」的架构回归守卫与打包检查。
+if IS_WIN:
+    user32 = ctypes.windll.user32
+    shell32 = ctypes.windll.shell32
+else:  # pragma: no cover - 非 Windows 只保证可导入
+    user32 = None
+    shell32 = None
 
 # ---- 常量 ----
 WM_USER = 0x0400
@@ -88,44 +95,49 @@ class NOTIFYICONDATA(ctypes.Structure):
     ]
 
 
-WNDPROC = ctypes.WINFUNCTYPE(
-    wintypes.LPARAM, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
-)
+if IS_WIN:
+    WNDPROC = ctypes.WINFUNCTYPE(
+        wintypes.LPARAM, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
+    )
 
-# 设置关键 API 签名，避免 64 位下指针被截断
-user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, WNDPROC]
-user32.SetWindowLongPtrW.restype = ctypes.c_void_p
-user32.CallWindowProcW.argtypes = [
-    ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
-]
-user32.CallWindowProcW.restype = wintypes.LPARAM
-user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
-user32.GetCursorPos.restype = wintypes.BOOL
-user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-user32.SetForegroundWindow.restype = wintypes.BOOL
-user32.TrackPopupMenuEx.argtypes = [
-    wintypes.HMENU, wintypes.UINT, ctypes.c_int, ctypes.c_int,
-    wintypes.HWND, ctypes.c_void_p,
-]
-user32.TrackPopupMenuEx.restype = wintypes.UINT
-user32.CreatePopupMenu.argtypes = []
-user32.CreatePopupMenu.restype = wintypes.HMENU
-user32.AppendMenuW.argtypes = [wintypes.HMENU, wintypes.UINT, wintypes.UINT, wintypes.LPCWSTR]
-user32.AppendMenuW.restype = wintypes.BOOL
-user32.DestroyMenu.argtypes = [wintypes.HMENU]
-user32.DestroyMenu.restype = wintypes.BOOL
-user32.LoadImageW.argtypes = [
-    wintypes.HANDLE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT
-]
-user32.LoadImageW.restype = wintypes.HICON
-shell32.Shell_NotifyIconW.argtypes = [wintypes.DWORD, ctypes.POINTER(NOTIFYICONDATA)]
-shell32.Shell_NotifyIconW.restype = wintypes.BOOL
+    # 设置关键 API 签名，避免 64 位下指针被截断
+    user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, WNDPROC]
+    user32.SetWindowLongPtrW.restype = ctypes.c_void_p
+    user32.CallWindowProcW.argtypes = [
+        ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
+    ]
+    user32.CallWindowProcW.restype = wintypes.LPARAM
+    user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+    user32.GetCursorPos.restype = wintypes.BOOL
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.SetForegroundWindow.restype = wintypes.BOOL
+    user32.TrackPopupMenuEx.argtypes = [
+        wintypes.HMENU, wintypes.UINT, ctypes.c_int, ctypes.c_int,
+        wintypes.HWND, ctypes.c_void_p,
+    ]
+    user32.TrackPopupMenuEx.restype = wintypes.UINT
+    user32.CreatePopupMenu.argtypes = []
+    user32.CreatePopupMenu.restype = wintypes.HMENU
+    user32.AppendMenuW.argtypes = [wintypes.HMENU, wintypes.UINT, wintypes.UINT, wintypes.LPCWSTR]
+    user32.AppendMenuW.restype = wintypes.BOOL
+    user32.DestroyMenu.argtypes = [wintypes.HMENU]
+    user32.DestroyMenu.restype = wintypes.BOOL
+    user32.LoadImageW.argtypes = [
+        wintypes.HANDLE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT
+    ]
+    user32.LoadImageW.restype = wintypes.HICON
+    shell32.Shell_NotifyIconW.argtypes = [wintypes.DWORD, ctypes.POINTER(NOTIFYICONDATA)]
+    shell32.Shell_NotifyIconW.restype = wintypes.BOOL
+else:  # pragma: no cover - 非 Windows 不使用托盘
+    WNDPROC = None
 
 
 class TrayIcon:
     """在给定 Tk 窗口的 HWND 上挂载系统托盘图标。"""
 
     def __init__(self, hwnd, tip, on_show=None, on_exit=None, menu_builder=None):
+        if not IS_WIN:
+            raise RuntimeError("TrayIcon requires Windows (ctypes.windll is unavailable)")
         self.hwnd = hwnd
         self.tip = tip
         self.on_show = on_show

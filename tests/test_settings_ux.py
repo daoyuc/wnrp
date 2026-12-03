@@ -4,6 +4,7 @@ import inspect
 import unittest
 
 from core import i18n as _i18n
+from tests.fakes import FakeConfig
 from ui import about_panel, dialogs, main_window as mw, php_panel, settings_panel
 
 
@@ -40,6 +41,26 @@ class SettingsImmediateApplyTest(_Lang):
     def test_autostart_change_refreshes_preview(self):
         src = inspect.getsource(mw.MainWindow._on_php_autostart_change)
         self.assertIn("_refresh_php_boot_preview", src)
+
+
+class PhpWorkerSettingTest(_Lang):
+    """并发 worker 数可在设置页直接调整（ADR 41），且写入的是 settings.php_workers。"""
+
+    def _panel(self, value):
+        panel = settings_panel.SettingsPanel.__new__(settings_panel.SettingsPanel)
+        panel.config = FakeConfig(settings={"php_workers": value})
+        return panel
+
+    def test_value_is_clamped_to_1_8(self):
+        for raw, expect in [(0, 1), (1, 1), (4, 4), (99, 8), ("oops", 4), (None, 1)]:
+            self.assertEqual(self._panel(raw)._worker_value(), expect, raw)
+
+    def test_combobox_and_apply_are_wired(self):
+        src = inspect.getsource(settings_panel.SettingsPanel._fill_general)
+        self.assertIn("_workers_box", src)
+        self.assertIn("_apply_workers_box", src)
+        apply_src = inspect.getsource(settings_panel.SettingsPanel._apply_workers_box)
+        self.assertIn('set_setting("php_workers"', apply_src)
 
 
 class PhpBootPreviewWiringTest(_Lang):

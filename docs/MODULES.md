@@ -34,7 +34,7 @@
 
 | 能力 | UI 入口 | core 落点 | 持久化 / 副作用 | 关键约束 |
 |---|---|---|---|---|
-| PHP 版本扫描与启停 | `ui/php_panel.py` | `php_manager.py`、`process_utils.py` | `config.json → ports` | 按端口 + PID + 命令行三重校验，不误杀其它版本 |
+| PHP 版本扫描与启停 | `ui/php_panel.py` | `php_manager.py`、`process_utils.py` | `config.json → ports` | 按端口 + PID + 命令行三重校验，不误杀其它版本；posix 下按 `settings.php_workers`（默认 4）注入 `PHP_FCGI_CHILDREN` fork 多个 worker、同端口并发处理，停止时按轮清理被补 fork 的进程（ADR 41）；Windows 版 php-cgi 不能 fork，恒为单进程 |
 | php.ini 查看 / 编辑 / 初始化 | `ui/php_panel.py`、`ui/dialogs.py` | `ini_editor.py`、`php_manager.ini_target/init_ini` | `<版本目录>/php.ini` + `.bak` | CLI 与 FastCGI 共用同一份 `php.ini`（`php-web.ini` 已废弃） |
 | PHP 扩展启停 / 在线安装 | `ui/extension_dialog.py` | `php_extension.py`、`php_downloader.py` | ini 写回 + `.bak` | PECL / xdebug.org 按「主版本 + NTS/TS + 编译器 + 架构」匹配；下载复用 `php_downloader`（并行分块 / 断点续传 / 有界重试），对话框有进度条 + 速度，关闭窗口即中断下载 |
 | PHP 更新内容（官方 ChangeLog） | `ui/download_dialog.py`（列表下方「更新内容」区）· CLI `php changelog` | `php_changelog.py`（复用 `php_downloader.http_get`） | 只读联网，主版本页进程内缓存 1 小时，不落盘 | 解析 php.net `ChangeLog-<主版本>.php`：「可更新」显示 本机版本（不含）→ 最新版（含）的累计变更，其它显示该版本说明；统计含 CVE/GHSA 的安全修复数；页面改版解析出 0 个版本时报错而不是显示「无更新」，并保留「官方完整日志」浏览器入口 |
@@ -73,6 +73,7 @@
 | 界面语言 / 外观主题 | 菜单栏 + 设置页 | `i18n.py`、`core/theme.py`、`ui/theme.py` | `settings.lang` / `settings.theme` | 语言重启生效；主题立即生效（走各面板 `refresh_theme()`） |
 | 托盘 | `ui/tray.py`（Windows） | `icon.py` | `phpvm.ico`（生成） | 最小化即隐藏到托盘；关闭框提供「重启」 |
 | CLI（AI / 脚本通道） | `cli.py` | 全部 `core/*` | 同 GUI（共用 config.json） | 不 import tkinter；写操作支持 `--dry-run` |
+| MCP 服务（只读工具） | `cli.py mcp serve` | `core/mcp.py`（JSON-RPC 协议与工具注册）、`cli_app/cmd_ai.py`（工具表与 argv 翻译） | 无（stdio，不落盘） | 只暴露只读查询（env / sites / site / diagnose / health / access logs / config get）；工具 = 一条 argv 复用 CLI 处理器，输出与 `--json` 一致；stdout 仅协议消息、日志只写 stderr；无后台进程（ADR 42） |
 | 打包与发布 | `packaging/build.py`、`packaging/phpvm.iss` | `.github/workflows/release.yml` | `dist/` | 打 tag 自动构建双平台并发布 Release |
 | 状态栏整机内存槽位 | 主窗口底部状态栏（`ui/main_window_monitor.py::MonitorMixin._refresh_memory()`） | `core/system_memory.py` | 只读（不写文件、不缓存进程状态） | Windows `GlobalMemoryStatusEx` / Linux `/proc/meminfo` / macOS `sysctl`+`vm_stat`；每 8s 由 worker 采集、只经 `_post()` 回主线程写 `StringVar`；取不到显示「内存 —」而非报错；与 `core/resource_monitor.py` 的「phpvm 管理进程 RSS/CPU」不是一回事 |
 | 插件框架（发现 / 开关 / 设置 / 后台拉起） | 设置页「功能模块」（自动并入） | `core/plugins/__init__.py`、`base.py`、`settings.py`、`core/modules.py` | `settings.disabled_modules`、`settings.plugin_settings` | 内置目录只声明 `MANIFEST: PluginSpec`，`pkgutil` + `importlib` 发现；单插件导入失败只 warn、不阻断启动；设置页与启动快照无需各写一遍枚举 |
