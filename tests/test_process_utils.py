@@ -72,6 +72,42 @@ class OpenTerminalDarwinTest(unittest.TestCase):
         self.assertEqual(args[-1], "echo phpvm; php -v")
 
 
+class OpenWindowsTerminalTest(unittest.TestCase):
+    """SSH 在 Windows 上优先 wt.exe：argv 逐项传入（不经 cmd 二次解析），缺失时返回 False。"""
+
+    def test_runs_argv_directly_in_new_window(self):
+        argv = ["ssh", "-o", "UserKnownHostsFile=C:\\a b\\known", "user@host"]
+        with mock.patch.object(pu, "IS_WIN", True), \
+                mock.patch.object(pu.shutil, "which",
+                                  return_value="C:\\wt.exe"), \
+                mock.patch.object(pu.subprocess, "Popen") as popen:
+            ok = pu.open_windows_terminal(argv)
+        self.assertTrue(ok)
+        args = popen.call_args[0][0]
+        self.assertEqual(args, ["C:\\wt.exe", "-w", "new", "--", *argv])
+
+    def test_missing_wt_returns_false_without_spawning(self):
+        with mock.patch.object(pu, "IS_WIN", True), \
+                mock.patch.object(pu.shutil, "which", return_value=None), \
+                mock.patch.object(pu.subprocess, "Popen") as popen:
+            self.assertFalse(pu.open_windows_terminal(["ssh", "user@host"]))
+        popen.assert_not_called()
+
+    def test_non_windows_is_noop(self):
+        with mock.patch.object(pu, "IS_WIN", False), \
+                mock.patch.object(pu.subprocess, "Popen") as popen:
+            self.assertFalse(pu.open_windows_terminal(["ssh", "user@host"]))
+        popen.assert_not_called()
+
+    def test_spawn_failure_returns_false(self):
+        with mock.patch.object(pu, "IS_WIN", True), \
+                mock.patch.object(pu.shutil, "which",
+                                  return_value="C:\\wt.exe"), \
+                mock.patch.object(pu.subprocess, "Popen",
+                                  side_effect=OSError("boom")):
+            self.assertFalse(pu.open_windows_terminal(["ssh", "user@host"]))
+
+
 class StartHiddenEnvTest(unittest.TestCase):
     """多 worker（ADR 40）：start_hidden 必须把附加 env 并进当前环境。"""
 

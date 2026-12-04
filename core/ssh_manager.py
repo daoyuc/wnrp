@@ -352,9 +352,16 @@ def exec_command(host: dict, command: str,
     return out
 
 
+#: 交互式会话的客户端保活：每 30 秒发一次探测，连续 3 次无回应才断开。
+#: 没有它时，NAT / 防火墙 / 服务器的空闲超时会在无操作一段时间后静默断连。
+SSH_KEEPALIVE_OPTIONS = ("ServerAliveInterval=30", "ServerAliveCountMax=3")
+
+
 def build_ssh_argv(host: dict) -> list[str]:
     """构造交互式 ``ssh`` 参数表（密码不参与，由终端自行提示）。"""
     args = ["ssh", "-o", f"UserKnownHostsFile={known_hosts_path()}"]
+    for opt in SSH_KEEPALIVE_OPTIONS:
+        args += ["-o", opt]
     port = int(host.get("port", 22) or 22)
     if port != 22:
         args += ["-p", str(port)]
@@ -373,5 +380,11 @@ def terminal_command(host: dict) -> str:
 
 
 def open_terminal(host: dict) -> bool:
-    """用系统终端打开该主机的 SSH 会话；返回是否成功拉起终端。"""
+    """用系统终端打开该主机的 SSH 会话；返回是否成功拉起终端。
+
+    Windows：优先 Windows Terminal（直接运行 argv，深色主题）；没装 wt.exe 时回退到
+    ``process_utils.open_terminal``（cmd）。macOS / Linux 走既有分支。
+    """
+    if IS_WIN and process_utils.open_windows_terminal(build_ssh_argv(host)):
+        return True
     return process_utils.open_terminal(command=terminal_command(host))

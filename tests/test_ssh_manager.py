@@ -406,12 +406,44 @@ class TerminalCommandTest(_Base):
 
     def test_open_terminal_passes_command_through(self):
         host = self.host()
-        with mock.patch("core.process_utils.open_terminal",
-                        return_value=True) as opener:
+        with mock.patch.object(ssh_manager, "IS_WIN", False), \
+                mock.patch("core.process_utils.open_terminal",
+                           return_value=True) as opener:
             self.assertTrue(ssh_manager.open_terminal(host))
         kwargs = opener.call_args.kwargs
         self.assertIn("ssh", kwargs["command"])
         self.assertNotIn("s3cret", kwargs["command"])
+
+    def test_open_terminal_prefers_windows_terminal_on_windows(self):
+        host = self.host()
+        with mock.patch.object(ssh_manager, "IS_WIN", True), \
+                mock.patch("core.process_utils.open_windows_terminal",
+                           return_value=True) as wt, \
+                mock.patch("core.process_utils.open_terminal") as cmd_opener:
+            self.assertTrue(ssh_manager.open_terminal(host))
+        cmd_opener.assert_not_called()
+        argv = wt.call_args.args[0]
+        self.assertEqual(argv[0], "ssh")
+        self.assertIn("deploy@10.0.0.8", argv)
+        self.assertNotIn("s3cret", " ".join(argv))
+
+    def test_open_terminal_falls_back_to_cmd_without_windows_terminal(self):
+        host = self.host()
+        with mock.patch.object(ssh_manager, "IS_WIN", True), \
+                mock.patch("core.process_utils.open_windows_terminal",
+                           return_value=False), \
+                mock.patch("core.process_utils.open_terminal",
+                           return_value=True) as cmd_opener:
+            self.assertTrue(ssh_manager.open_terminal(host))
+        self.assertIn("ssh", cmd_opener.call_args.kwargs["command"])
+
+    def test_interactive_argv_enables_client_keepalive(self):
+        argv = ssh_manager.build_ssh_argv(self.host())
+        self.assertIn("ServerAliveInterval=30", argv)
+        self.assertIn("ServerAliveCountMax=3", argv)
+        # 保活选项必须在 user@host 之前，否则会被当成远端命令
+        self.assertLess(argv.index("ServerAliveInterval=30"),
+                        argv.index("deploy@10.0.0.8"))
 
 
 if __name__ == "__main__":

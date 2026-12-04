@@ -394,7 +394,7 @@ CLI 对应 `repos list --only <substr>` / `repos show <name> --files 20`。
    → connect(hostname, port, username, password | pkey, timeout=10)
    → 测试连接：回显 latency / server banner / fingerprint
    → 远端执行：exec_command(cmd, timeout) → 边读边限流（stdout / stderr 各 256 KB）
-   → 交互式终端：build_ssh_argv() → core/process_utils.open_terminal()
+   → 交互式终端：build_ssh_argv()（带 ServerAlive 保活）→ Windows: process_utils.open_windows_terminal(argv)（wt.exe，缺失回退 process_utils.open_terminal()）；macOS/Linux: process_utils.open_terminal()
 ```
 
 **信任指纹（首次连接）**：`RejectPolicy` 抛出的 `UnknownServer` 由 `ssh_manager` 转成 `HostKeyNotTrusted`，

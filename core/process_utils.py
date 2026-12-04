@@ -12,6 +12,7 @@
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -838,3 +839,21 @@ def open_terminal(cwd: str = "", path_prepend: str = "",
     except Exception:  # noqa: BLE001
         pass
     return False
+
+
+def open_windows_terminal(argv: list[str]) -> bool:
+    """Windows：用 Windows Terminal（wt.exe）新开一个窗口，直接运行 ``argv``。
+
+    argv 以列表传入、由 Popen 逐项加引号，不经过 cmd / PowerShell 的二次解析。
+    未安装 wt.exe 或非 Windows 时返回 False，由调用方回退到其它终端。
+    """
+    if not IS_WIN or not argv:
+        return False
+    wt = shutil.which("wt.exe")
+    if not wt:
+        return False
+    try:
+        subprocess.Popen([wt, "-w", "new", "--", *argv])
+        return True
+    except Exception:  # noqa: BLE001
+        return False
