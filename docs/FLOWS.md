@@ -486,6 +486,13 @@ MySQL / Docker / 系统错误日志。全部是只读探测：不提权、不带
 `ssh_store.validate_host()` 阶段就被拒（不发起连接）；连接超时 → `error_kind=timeout`，不自动重试。
 本模块不写 `run_log`（失败回显在面板输出区与 CLI 的 `data.error` 里），因此**凭据与口令不会进任何日志**。
 
+**远端文件（SFTP，按需拉）**：`ssh file …` 与面板「远端文件」页共用 `ssh_manager.open_sftp()` +
+`core/ssh_files.py`。读路径：`ls`（排序后本地分页，默认 limit 500，标 `truncated`）/
+`stat` / `cat`（默认 256 KiB，超限截断）/ `get`（默认 32 MiB，超限失败；`--dry-run` 只探测）。
+写路径：`put`（覆盖需 `--yes` / GUI 对话框）/ `mkdir`（不递归）/ `rm`（文件或空目录，需确认，不递归）；
+CLI 可先 `--dry-run`。GUI 嵌在 `SshPanel` Notebook，切主机不自动连接，点「刷新」才 `ls`；
+指纹未信任时走与「测试连接」相同的确认重试。不装 agent、不轮询、不缓存目录树（ADR 45）。
+
 ---
 
 ## 10. 数据库连接 / 只读浏览（`core/db`）

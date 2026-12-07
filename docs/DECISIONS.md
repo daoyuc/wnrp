@@ -305,4 +305,10 @@
 
 - **背景**：ADR 43 让系统 PHP-FPM 能被发现并用于建站，但多站点仍共享同一个 www pool，资源隔离与排障都弱；宝塔常见的「每站点一个 pool」若做成自动建 systemd unit，又与 ADR 31「不创建 unit」冲突。同时 ADR 27 的 `certs list` 刻意只读，但 phpvm 自己用 mkcert/openssl 签在 `ssl_dir()` 里的本地证书过期后，用户没有 CLI 续签入口。
 - **决策**：① **FPM pool**：新增 `core/fpm_pool.py`，默认 `settings.fpm_pool_backend=off`；切 `file` 后才把 `phpvm-<site>.conf` 写入 `settings.fpm_pool_dir`（空则探测 `/etc/php/X.Y/fpm/pool.d` / `/etc/php-fpm.d`），listen 专属 unix socket（`settings.fpm_pool_socket_dir`，默认 `/run/php`），user/group 可配；写前 `.bak`，成功后把站点 `fastcgi_pass` 切到该 socket，再尽量 `systemctl reload` 对应 php-fpm（权限不足只报告）。**不创建 systemd unit、不 sudo、不改 php.ini**。登记表落 `settings.site_fpm_pools`。CLI：`site pool-status/get/set/clear`（写操作 `--dry-run`）。② **证书续签**：`cert_manager.renew_site_cert` 只允许 `ssl_dir()` 下的托管路径，备份后强制重签（mkcert > openssl）；CLI `certs renew <domain> --yes`（`--dry-run` 可预览）。**不接 Let's Encrypt / ACME、不改系统证书库、不改 vhost**（路径不变，nginx reload 即可）。`certs list` 仍只读（ADR 27 不变）。
-- **影响**：开发机默认不受影响（backend=off）。Linux 服务器需运维保证 phpvm 对 pool.d 有写权限，并对 php-fpm reload 有 polkit/root。`tests/test_fpm_pool.py` 守渲染、dry-run、写切 fastcgi、清除回退与证书路径白名单。SSH 文件管理器 / FTP / 防火墙仍不做。
+- **影响**：开发机默认不受影响（backend=off）。Linux 服务器需运维保证 phpvm 对 pool.d 有写权限，并对 php-fpm reload 有 polkit/root。`tests/test_fpm_pool.py` 守渲染、dry-run、写切 fastcgi、清除回退与证书路径白名单。FTP / 防火墙仍不做；远端文件浏览见 ADR 45。
+
+## 45. SSH 远端文件走按需 SFTP，读优先、写操作显式确认
+
+- **背景**：Linux 服务器场景需要看远端配置 / 日志 / 小文件，但不想引入 FTP、远端 agent 或第二套传输栈。若把「文件管理器」做成面板常驻连接或自动轮询，会打破 ADR 24 ⑦ 的零驻留纪律；若允许任意覆盖 / 递归删除而无门控，误操作成本过高。
+- **决策**：① 复用 `core/ssh_manager.open_sftp()`（同一 paramiko 连接 / 指纹 / 凭据纪律），业务在 `core/ssh_files.py`；CLI `ssh file ls|stat|cat|get|put|mkdir|rm`，主机解析与 `ssh host` 相同。② **读优先**：`ls` / `stat` / `cat` / `get` 不改远端；列表默认 500 条可分页并标 `truncated`；`cat` 默认 256 KiB、`get`/`put` 默认 32 MiB，超限失败或截断。③ **写受控**：`put` / `mkdir` / `rm` 支持 `--dry-run`；覆盖已有文件与删除必须 `--yes`；`rm` **不递归**（空目录走 `rmdir`，非空失败）；不做远端编辑器、不做批量同步、不做 tar/zip 管道。④ 首次连接仍须 `--trust-host`；密码 / 口令只经既有 stdin / 面板路径；不装 agent、不轮询、不缓存远端树、不新增 MCP 写工具。⑤ GUI 嵌在既有 SSH 面板 Notebook「远端文件」页（`ui/ssh_files_pane.py`，由 `ui/ssh_panel.py` 承载）：共用主机选择 / 指纹确认 / 凭据门禁与 worker 队列；**切主机或 `auto_refresh` 不自动连 SFTP**，用户点「刷新」才 `ls`；上传覆盖与删除走对话框确认（对齐 CLI `--yes`）。
+- **影响**：`tests/test_ssh_files.py` 守假 SFTP 门控；`tests/test_ssh_files_pane.py` 守路径工具与面板契约。任何「打开面板就扫全盘」或「静默信任后自动上传」属回退，需先改本 ADR。FTP / 防火墙 / cron 仍不做。

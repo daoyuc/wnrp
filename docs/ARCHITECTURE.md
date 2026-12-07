@@ -53,7 +53,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 │           cert_manager · redis_manager · mysql_manager · sqlite_manager│
 │           service_group · autostart · tuning · tool_manager · icon     │
 │           health_monitor · crash_watchdog · recover_history · updater  │
-│           ssh_store（凭据与片段持久化）· ssh_manager（paramiko 传输）  │
+│           ssh_store · ssh_manager（paramiko）· ssh_files（SFTP）       │
 │ 插件注册表：plugins/（base · settings · <name>/MANIFEST · store · stats）│
 └───────────────────────────────┬───────────────────────────────────────┘
                                 │ 通过子进程 / 系统 API 操作

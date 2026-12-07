@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""SSH 主机与命令片段命令：ssh host / ssh snippet。"""
+"""SSH 主机 / 命令片段 / 远端文件：ssh host / ssh snippet / ssh file。"""
 from core import modules
 from core.i18n import t
 from . import common as c
-from .common import COMMON, Result, _leaf, read_stdin_secret
+from .common import COMMON, Result, _leaf, human_size, read_stdin_secret
 
 
 def _ssh_libs():
@@ -11,6 +11,12 @@ def _ssh_libs():
     from core import ssh_manager, ssh_store
 
     return ssh_store, ssh_manager
+
+
+def _ssh_files():
+    from core import ssh_files
+
+    return ssh_files
 
 
 def _ssh_guard(r: Result) -> bool:
@@ -403,9 +409,163 @@ def cmd_ssh_snippet_run(a, r: Result) -> Result:
     return r
 
 
+def _ssh_file_apply(r: Result, res: dict) -> Result:
+    """把 ssh_files 结果字典落到 Result（含指纹未信任提示）。"""
+    r.data = res
+    r.ok = bool(res.get("ok"))
+    if r.ok:
+        msg = res.get("message")
+        if msg:
+            r.say(msg)
+    else:
+        r.say(t("失败：{err}", err=res.get("error") or t("未知错误")))
+        if res.get("error_kind") == "host_key" and res.get("fingerprint"):
+            r.note(t("确认指纹无误后加 --trust-host 再试一次"))
+    return r
+
+
+def cmd_ssh_file_ls(a, r: Result) -> Result:
+    store, _mgr = _ssh_libs()
+    files = _ssh_files()
+    if not _ssh_guard(r):
+        return r
+    host = _ssh_pick_host(store, a.host, r)
+    if host is None:
+        return r
+    res = files.list_dir(
+        host, a.path or ".", trust=a.trust_host, timeout=a.timeout,
+        limit=a.limit, offset=a.offset)
+    _ssh_file_apply(r, res)
+    if r.ok:
+        for ent in res.get("entries") or []:
+            r.say(f"{ent.get('mode', '?'):<10} {human_size(int(ent.get('size') or 0)):>10}  "
+                  f"{ent.get('name', '')}")
+        if res.get("truncated"):
+            r.note(t("列表已截断（offset={offset} limit={limit}，共 {total} 项）",
+                     offset=res.get("offset"), limit=res.get("limit"),
+                     total=res.get("total")))
+        elif not res.get("entries"):
+            r.say(t("（空目录）"))
+    return r
+
+
+def cmd_ssh_file_stat(a, r: Result) -> Result:
+    store, _mgr = _ssh_libs()
+    files = _ssh_files()
+    if not _ssh_guard(r):
+        return r
+    host = _ssh_pick_host(store, a.host, r)
+    if host is None:
+        return r
+    res = files.stat_path(host, a.path, trust=a.trust_host, timeout=a.timeout)
+    _ssh_file_apply(r, res)
+    if r.ok:
+        ent = res.get("entry") or {}
+        r.say(t("{path} · {type} · {mode} · {size} · mtime={mtime}",
+                path=ent.get("path") or res.get("path"),
+                type=ent.get("type"), mode=ent.get("mode"),
+                size=human_size(int(ent.get("size") or 0)),
+                mtime=ent.get("mtime")))
+    return r
+
+
+def cmd_ssh_file_cat(a, r: Result) -> Result:
+    store, _mgr = _ssh_libs()
+    files = _ssh_files()
+    if not _ssh_guard(r):
+        return r
+    host = _ssh_pick_host(store, a.host, r)
+    if host is None:
+        return r
+    res = files.read_text(
+        host, a.path, trust=a.trust_host, timeout=a.timeout,
+        max_bytes=a.max_bytes)
+    _ssh_file_apply(r, res)
+    if r.ok:
+        content = res.get("content") or ""
+        if content:
+            r.say(content if content.endswith("\n") else content + "\n")
+        if res.get("truncated"):
+            r.note(t("内容已截断（读 {n} 字节，远端 {size}）",
+                     n=res.get("read_bytes"), size=res.get("size")))
+    return r
+
+
+def cmd_ssh_file_get(a, r: Result) -> Result:
+    store, _mgr = _ssh_libs()
+    files = _ssh_files()
+    if not _ssh_guard(r):
+        return r
+    host = _ssh_pick_host(store, a.host, r)
+    if host is None:
+        return r
+    res = files.download(
+        host, a.remote, a.local, trust=a.trust_host, timeout=a.timeout,
+        max_bytes=a.max_bytes, dry_run=bool(a.dry_run))
+    return _ssh_file_apply(r, res)
+
+
+def cmd_ssh_file_put(a, r: Result) -> Result:
+    store, _mgr = _ssh_libs()
+    files = _ssh_files()
+    if not _ssh_guard(r):
+        return r
+    host = _ssh_pick_host(store, a.host, r)
+    if host is None:
+        return r
+    res = files.upload(
+        host, a.local, a.remote, trust=a.trust_host, timeout=a.timeout,
+        dry_run=bool(a.dry_run), yes=bool(a.yes), max_bytes=a.max_bytes)
+    return _ssh_file_apply(r, res)
+
+
+def cmd_ssh_file_mkdir(a, r: Result) -> Result:
+    store, _mgr = _ssh_libs()
+    files = _ssh_files()
+    if not _ssh_guard(r):
+        return r
+    host = _ssh_pick_host(store, a.host, r)
+    if host is None:
+        return r
+    res = files.mkdir(
+        host, a.path, trust=a.trust_host, timeout=a.timeout,
+        dry_run=bool(a.dry_run))
+    return _ssh_file_apply(r, res)
+
+
+def cmd_ssh_file_rm(a, r: Result) -> Result:
+    store, _mgr = _ssh_libs()
+    files = _ssh_files()
+    if not _ssh_guard(r):
+        return r
+    host = _ssh_pick_host(store, a.host, r)
+    if host is None:
+        return r
+    res = files.remove(
+        host, a.path, trust=a.trust_host, timeout=a.timeout,
+        dry_run=bool(a.dry_run), yes=bool(a.yes))
+    return _ssh_file_apply(r, res)
+
+
+def _ssh_file_common(p, *, path_required: bool = True,
+                     path_default: str | None = None) -> None:
+    """file 子命令共用：主机、超时、指纹信任；可选 path 位置参数。"""
+    p.add_argument("--host", required=True, help="目标主机名或 id")
+    if path_required:
+        if path_default is None:
+            p.add_argument("path", help="远端路径")
+        else:
+            p.add_argument("path", nargs="?", default=path_default,
+                           help="远端路径（默认 .）")
+    p.add_argument("--timeout", type=float, default=30.0,
+                   help="超时秒数（默认 30）")
+    p.add_argument("--trust-host", action="store_true",
+                   help="首次连接时信任并记录该主机指纹")
+
+
 def register(sub) -> None:
-    # ssh（主机与命令片段；凭据独立存 ssh_hosts.json，不进备份包）
-    g = sub.add_parser("ssh", help="SSH 主机与命令片段管理", parents=[COMMON])
+    # ssh（主机 / 片段 / 文件；凭据独立存 ssh_hosts.json，不进备份包）
+    g = sub.add_parser("ssh", help="SSH 主机、命令片段与远端文件", parents=[COMMON])
     objs = g.add_subparsers(dest="object", metavar="<object>")
 
     hg = objs.add_parser("host", help="主机配置 / 测试连接 / 打开终端")
@@ -481,4 +641,51 @@ def register(sub) -> None:
     p.add_argument("--trust-host", action="store_true", help="首次连接时信任该主机指纹")
     p.add_argument("--dry-run", action="store_true", help="只打印将执行的命令")
     p.add_argument("--yes", action="store_true", help="确认执行")
+
+    fg = objs.add_parser("file", help="远端 SFTP 文件浏览 / 受控写入（ADR 45）")
+    fs = fg.add_subparsers(dest="action", metavar="<action>")
+    p = _leaf(fs, "ls", cmd_ssh_file_ls, "ssh.file.ls",
+              "列出远端目录（有条数上限，可分页）")
+    _ssh_file_common(p, path_default=".")
+    p.add_argument("--limit", type=int, default=500, help="最多返回条目数（默认 500）")
+    p.add_argument("--offset", type=int, default=0, help="跳过前 N 项（默认 0）")
+    p = _leaf(fs, "stat", cmd_ssh_file_stat, "ssh.file.stat", "查看远端路径元数据")
+    _ssh_file_common(p)
+    p = _leaf(fs, "cat", cmd_ssh_file_cat, "ssh.file.cat",
+              "预览远端文本（默认最多 256 KiB，超限截断）")
+    _ssh_file_common(p)
+    p.add_argument("--max-bytes", type=int, default=256 * 1024,
+                   help="预览字节上限（默认 262144）")
+    p = _leaf(fs, "get", cmd_ssh_file_get, "ssh.file.get",
+              "下载远端文件到本地（有大小上限；可 --dry-run）")
+    p.add_argument("--host", required=True, help="目标主机名或 id")
+    p.add_argument("remote", help="远端文件路径")
+    p.add_argument("local", help="本地保存路径")
+    p.add_argument("--max-bytes", type=int, default=32 * 1024 * 1024,
+                   help="下载字节上限（默认 33554432）")
+    p.add_argument("--timeout", type=float, default=30.0, help="超时秒数（默认 30）")
+    p.add_argument("--trust-host", action="store_true",
+                   help="首次连接时信任并记录该主机指纹")
+    p.add_argument("--dry-run", action="store_true", help="只探测大小与路径，不写本地")
+    p = _leaf(fs, "put", cmd_ssh_file_put, "ssh.file.put",
+              "上传本地文件到远端（覆盖需 --yes；可 --dry-run）")
+    p.add_argument("--host", required=True, help="目标主机名或 id")
+    p.add_argument("local", help="本地文件路径")
+    p.add_argument("remote", help="远端目标路径")
+    p.add_argument("--max-bytes", type=int, default=32 * 1024 * 1024,
+                   help="上传字节上限（默认 33554432）")
+    p.add_argument("--timeout", type=float, default=30.0, help="超时秒数（默认 30）")
+    p.add_argument("--trust-host", action="store_true",
+                   help="首次连接时信任并记录该主机指纹")
+    p.add_argument("--dry-run", action="store_true", help="只报告将上传什么")
+    p.add_argument("--yes", action="store_true", help="确认覆盖已存在的远端文件")
+    p = _leaf(fs, "mkdir", cmd_ssh_file_mkdir, "ssh.file.mkdir",
+              "创建远端目录（不递归；可 --dry-run）")
+    _ssh_file_common(p)
+    p.add_argument("--dry-run", action="store_true", help="只报告将创建什么")
+    p = _leaf(fs, "rm", cmd_ssh_file_rm, "ssh.file.rm",
+              "删除远端文件或空目录（需 --yes；可 --dry-run；不递归）")
+    _ssh_file_common(p)
+    p.add_argument("--yes", action="store_true", help="确认删除")
+    p.add_argument("--dry-run", action="store_true", help="只报告将删除什么")
 

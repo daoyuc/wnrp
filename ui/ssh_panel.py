@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
-"""「SSH 管理」页签：主机清单 + 连接测试 + 命令片段 + 远端执行输出。
+"""「SSH 管理」页签：主机清单 + 连接测试 + 命令片段 + 远端文件 + 执行输出。
 
 契约（主窗口 / 主题系统）：
 
 - ``auto_refresh()``：定时 tick 调用，**只重载本地数据**，不探测主机，
-  避免离线或主机不可达时界面卡顿；
+  避免离线或主机不可达时界面卡顿（远端文件列表也不自动刷新）；
 - ``refresh_theme()``：主题切换时重设 Treeview 斑马纹配色。
 
 安全边界：网络操作全部在 worker 线程；只有用户点击「测试连接 / 打开终端 /
-运行片段」才会发起连接，没有任何自动连接或自动执行；密码只存在内存与
-``ssh_hosts.json`` 中，不写日志、不进命令行。
+运行片段 / 远端文件刷新与读写」才会发起连接，没有任何自动连接或自动执行；
+密码只存在内存与 ``ssh_hosts.json`` 中，不写日志、不进命令行。远端文件走
+``core.ssh_files``（ADR 45），写操作需对话框确认。
 """
 import queue
 import threading
@@ -22,6 +23,7 @@ from core import run_log, ssh_manager, ssh_overview, ssh_store
 from core.i18n import t
 from . import theme
 from . import widgets as w
+from .ssh_files_pane import SshFilesPane, run_file_job
 from .window_utils import rearm_poll
 
 _POLL_MS = 120
@@ -47,6 +49,8 @@ class SshPanel(ttk.Frame):
         self._detail = tk.StringVar(value=t("选择左侧主机查看详情"))
         self._overview = tk.StringVar(value=t("点击左侧主机以采集系统概览"))
         self._overview_cache = None
+        self._files_pane = None
+        self._file_job = None
         self._build()
         self.reload()
         self._poll()
@@ -57,7 +61,7 @@ class SshPanel(ttk.Frame):
     def _build(self) -> None:
         header = w.PageHeader(
             self, title=t("SSH 管理"),
-            subtitle=t("主机清单、测试连接与只读命令片段"),
+            subtitle=t("主机清单、测试连接、命令片段与远端文件"),
         )
         ttk.Label(header.actions, textvariable=self._status,
                   style="PageSub.TLabel").pack(side="left",
@@ -143,8 +147,13 @@ class SshPanel(ttk.Frame):
         ttk.Button(ovhead, text=t("刷新状态"), command=self._refresh_overview,
                    style="Toolbar.TButton").pack(side="right")
 
-        srow = ttk.Frame(right)
-        srow.pack(fill="x", pady=(theme.PAD_SM, 0))
+        self._nb = ttk.Notebook(right)
+        self._nb.pack(fill="both", expand=True, pady=(theme.PAD_SM, 0))
+
+        snip_tab = ttk.Frame(self._nb, padding=4)
+        self._nb.add(snip_tab, text=t("命令片段"))
+        srow = ttk.Frame(snip_tab)
+        srow.pack(fill="x")
         ttk.Label(srow, text=t("命令片段"), style="Section.TLabel").pack(side="left")
         self._show_builtin = False
         self._builtin_btn = ttk.Button(
@@ -153,20 +162,21 @@ class SshPanel(ttk.Frame):
         self._builtin_btn.pack(side="right", padx=(0, theme.PAD_XS))
         ttk.Button(srow, text=t("新增片段"), command=self._on_add_snippet,
                    style="Accent.TButton").pack(side="right")
-        self._stree = ttk.Treeview(right, columns=("scope", "command"),
+        stwrap = ttk.Frame(snip_tab)
+        stwrap.pack(fill="both", expand=True, pady=(theme.PAD_XS, 0))
+        self._stree = ttk.Treeview(stwrap, columns=("scope", "command"),
                                    show="tree headings", selectmode="browse",
                                    height=8)
         self._stree.column("#0", width=140)
         self._stree.column("scope", width=90)
         self._stree.column("command", width=260)
         self._stree.pack(fill="both", expand=True, side="left")
-        ssb = ttk.Scrollbar(right, orient="vertical",
+        ssb = ttk.Scrollbar(stwrap, orient="vertical",
                             command=self._stree.yview)
         ssb.pack(side="right", fill="y")
         self._stree.configure(yscrollcommand=ssb.set)
         self._stree.bind("<Double-1>", lambda e: self._on_run_snippet())
-
-        sbtns = ttk.Frame(self)
+        sbtns = ttk.Frame(snip_tab)
         sbtns.pack(fill="x", pady=(theme.PAD_SM, 0))
         for text, fn in ((t("编辑片段"), self._on_edit_snippet),
                          (t("删除片段"), self._on_remove_snippet),
@@ -175,9 +185,20 @@ class SshPanel(ttk.Frame):
             ttk.Button(sbtns, text=text, command=fn).pack(
                 side="left", padx=(0, theme.PAD_SM))
 
+        files_tab = ttk.Frame(self._nb, padding=0)
+        self._nb.add(files_tab, text=t("远端文件"))
+        self._files_pane = SshFilesPane(
+            files_tab,
+            get_host=lambda: self._selected_host,
+            start_job=self._start_file_job,
+            notify=self.notify,
+            set_status=self._status.set,
+        )
+        self._files_pane.pack(fill="both", expand=True)
+
         ttk.Label(self, text=t("输出"), style="Section.TLabel").pack(
             anchor="w", pady=(theme.PAD_SM, 0))
-        self._out = ScrolledText(self, height=8, wrap="word",
+        self._out = ScrolledText(self, height=6, wrap="word",
                                  state="disabled", font=theme.mono(9))
         self._out.pack(fill="both", expand=True)
 
@@ -217,6 +238,9 @@ class SshPanel(ttk.Frame):
                               insertbackground=theme.LOG_FG)
             except (tk.TclError, AttributeError):
                 pass
+        pane = getattr(self, "_files_pane", None)
+        if pane is not None:
+            pane.refresh_theme()
 
     # ------------------------------------------------------------------ #
     # 渲染
@@ -255,6 +279,11 @@ class SshPanel(ttk.Frame):
         self._sync_cred_actions()
         self._render_snippets()
         self._refresh_overview()
+        pane = getattr(self, "_files_pane", None)
+        if pane is not None:
+            # 切主机不自动连 SFTP，避免未点「刷新」就发起连接
+            pane.reset_listing()
+            pane.sync_actions()
 
     def _render_detail(self) -> None:
         host = self._selected_host
@@ -278,11 +307,14 @@ class SshPanel(ttk.Frame):
         state = "normal" if ready else "disabled"
         for btn in (self.btn_test, self.btn_terminal):
             btn.configure(state=state)
+        pane = getattr(self, "_files_pane", None)
+        if pane is not None:
+            pane.sync_actions()
         hint = getattr(self, "_cred_hint", None)
         if hint is None:
             return
         if host and not ready:
-            hint.configure(text=t("先补密码或私钥后再测试 / 打开终端（保存仍允许缺凭据）"))
+            hint.configure(text=t("先补密码或私钥后再测试 / 打开终端 / 浏览文件（保存仍允许缺凭据）"))
             if not hint.winfo_ismapped():
                 hint.pack(anchor="w", pady=(0, theme.PAD_XS),
                           before=self._filter_bar)
@@ -370,6 +402,19 @@ class SshPanel(ttk.Frame):
             return False
         return True
 
+    def _start_file_job(self, op: str, **kwargs) -> None:
+        """远端文件子页入口：组装 job 后走同一套 busy / 指纹重试队列。"""
+        host = self._selected_host
+        if host is None:
+            self.notify(t("请先选择一台主机"), "error")
+            return
+        if not self._require_dep():
+            return
+        job = dict(kwargs)
+        job["op"] = op
+        self._file_job = job
+        self._start_bg("file", host)
+
     def _start_bg(self, kind: str, host: dict, trust: bool = False) -> None:
         if self._busy:
             self.notify(t("上一个操作还未完成，请稍候"), "error")
@@ -377,6 +422,7 @@ class SshPanel(ttk.Frame):
         self._busy = True
         self._busy_since = time.time()
         command = getattr(self, "_run_command", "")
+        file_job = dict(self._file_job or {}) if kind == "file" else {}
 
         def work() -> None:
             try:
@@ -384,6 +430,13 @@ class SshPanel(ttk.Frame):
                     res = ssh_manager.test_connection(host, trust=trust)
                 elif kind == "overview":
                     res = ssh_overview.collect_overview(host, trust=trust)
+                elif kind == "file":
+                    res = run_file_job(host, file_job, trust=trust)
+                    res = dict(res or {})
+                    res["_file_op"] = file_job.get("op")
+                    # put 覆盖重试需要带回 local
+                    if file_job.get("local"):
+                        res.setdefault("local", file_job["local"])
                 else:
                     res = ssh_manager.exec_command(host, command, trust=trust)
             except Exception as e:  # noqa: BLE001 - 线程内异常必须转成消息
@@ -419,6 +472,10 @@ class SshPanel(ttk.Frame):
                 self._start_bg(kind, host, trust=True)
             else:
                 self._status.set(t("已取消：指纹未信任"))
+                if kind == "file" and self._files_pane is not None:
+                    self._files_pane.apply_result(
+                        res.get("_file_op") or (self._file_job or {}).get("op"),
+                        res)
             return
         if kind == "test":
             if res.get("ok"):
@@ -451,6 +508,17 @@ class SshPanel(ttk.Frame):
             self._overview.set(t("采集失败：{err}", err=res.get("error", "")))
             self._status.set(t("采集失败"))
             self.notify(t("采集失败"), "error")
+            return
+        if kind == "file":
+            op = res.get("_file_op") or (self._file_job or {}).get("op") or ""
+            if self._files_pane is not None:
+                self._files_pane.apply_result(op, res)
+            if res.get("ok"):
+                msg = res.get("message") or t("文件操作完成")
+                self._append(f"[file:{op}] {msg}")
+            else:
+                self._append(t("[文件操作失败] {err}",
+                               err=res.get("error", "")))
             return
         if res.get("stdout"):
             self._append(res["stdout"])

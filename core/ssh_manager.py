@@ -388,3 +388,18 @@ def open_terminal(host: dict) -> bool:
     if IS_WIN and process_utils.open_windows_terminal(build_ssh_argv(host)):
         return True
     return process_utils.open_terminal(command=terminal_command(host))
+
+
+def open_sftp(host: dict, timeout: float = DEFAULT_TIMEOUT, trust: bool = False):
+    """建立连接并打开 SFTP；调用方必须 ``client.close()``（会关掉 sftp）。
+
+    供 ``core/ssh_files`` 使用；异常类型与 :func:`exec_command` 一致
+    （``HostKeyNotTrusted`` / ``ParamikoMissing`` / ``MissingCredential`` 等）。
+    """
+    client = _connect(host, timeout, trust)
+    try:
+        sftp = client.open_sftp()
+    except Exception:
+        client.close()
+        raise
+    return client, sftp

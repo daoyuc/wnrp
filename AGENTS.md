@@ -143,6 +143,15 @@ python3 cli.py ssh snippet list --host demo --json
 python3 cli.py ssh snippet run snip-xxxx --host demo --dry-run --json
 python3 cli.py ssh snippet run snip-xxxx --host demo --yes --json   # 远端执行必须有副作用确认
 
+# SSH 远端文件（SFTP；读优先；写操作先 --dry-run，删除/覆盖需 --yes）
+python3 cli.py ssh file ls --host demo /var/www --json
+python3 cli.py ssh file stat --host demo /etc/nginx/nginx.conf --json
+python3 cli.py ssh file cat --host demo /etc/hosts --max-bytes 65536 --json
+python3 cli.py ssh file get --host demo /etc/hosts ./hosts.copy --dry-run --json
+python3 cli.py ssh file put --host demo ./local.conf /tmp/local.conf --dry-run --json
+python3 cli.py ssh file mkdir --host demo /tmp/phpvm-demo --dry-run --json
+python3 cli.py ssh file rm --host demo /tmp/phpvm-demo --yes --dry-run --json
+
 # 站点资源配额（软限制，写操作先 --dry-run；无需 root / agent）
 python3 cli.py site quota-set app.test --rate-limit 1m --req-limit 10r/s --conn-limit 50 --dry-run
 python3 cli.py site quota-set app.test --rate-limit 1m --php-memory-limit 128M

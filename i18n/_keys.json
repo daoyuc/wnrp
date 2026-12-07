@@ -782,6 +782,12 @@
    "ui/tray_menu.py"
   ]
  },
+ "SFTP 失败：{err}": {
+  "count": 2,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "SHA-256 校验失败：文件可能被篡改或下载不完整，已自动清理临时文件。": {
   "count": 1,
   "files": [
@@ -1283,6 +1289,12 @@
   ]
  },
  "[执行失败] {err}": {
+  "count": 1,
+  "files": [
+   "ui/ssh_panel.py"
+  ]
+ },
+ "[文件操作失败] {err}": {
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
@@ -1901,6 +1913,12 @@
    "ui/db_panel.py"
   ]
  },
+ "{path} · {type} · {mode} · {size} · mtime={mtime}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_ssh.py"
+  ]
+ },
  "{prefix}：{name} · PHP {version}": {
   "count": 1,
   "files": [
@@ -2143,11 +2161,36 @@
    "ui/site_wizard.py"
   ]
  },
+ "上传": {
+  "count": 2,
+  "files": [
+   "ui/ssh_files_pane.py",
+   "core/ssh_files.py"
+  ]
+ },
  "上传上限": {
   "count": 2,
   "files": [
    "ui/php_panel_consts.py",
    "ui/php_panel_metrics.py"
+  ]
+ },
+ "上传完成": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "上传文件": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "上级": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "下一步": {
@@ -2161,6 +2204,12 @@
   "files": [
    "ui/db_panel.py",
    "ui/sqlite_panel.py"
+  ]
+ },
+ "下载": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "下载 Adminer 单文件并托管为 http://{domain}（零驱动依赖）。Adminer 具备写库能力，仅供本地开发使用。": {
@@ -2203,6 +2252,12 @@
   "count": 1,
   "files": [
    "core/adminer.py"
+  ]
+ },
+ "下载到本地": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "下载失败（已自动重试 {n} 次）：{err}": {
@@ -2296,6 +2351,18 @@
    "core/backup_bundle.py"
   ]
  },
+ "不能下载目录": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "不能下载目录：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "不能为空": {
   "count": 2,
   "files": [
@@ -2387,9 +2454,16 @@
    "core/ssh_store.py"
   ]
  },
- "主机指纹尚未信任：{fp}": {
-  "count": 2,
+ "主机指纹尚未信任": {
+  "count": 1,
   "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "主机指纹尚未信任：{fp}": {
+  "count": 3,
+  "files": [
+   "core/ssh_files.py",
    "core/ssh_manager.py"
   ]
  },
@@ -2399,7 +2473,7 @@
    "core/ssh_manager.py"
   ]
  },
- "主机清单、测试连接与只读命令片段": {
+ "主机清单、测试连接、命令片段与远端文件": {
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
@@ -2660,6 +2734,12 @@
    "ui/diag_dialog.py"
   ]
  },
+ "修改时间": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "修改注册表失败，请检查权限": {
   "count": 1,
   "files": [
@@ -2791,7 +2871,7 @@
    "ui/ssh_panel.py"
   ]
  },
- "先补密码或私钥后再测试 / 打开终端（保存仍允许缺凭据）": {
+ "先补密码或私钥后再测试 / 打开终端 / 浏览文件（保存仍允许缺凭据）": {
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
@@ -2801,6 +2881,12 @@
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
+  ]
+ },
+ "先补密码或私钥后再浏览远端文件": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "全不选": {
@@ -3056,9 +3142,10 @@
   ]
  },
  "其他": {
-  "count": 1,
+  "count": 2,
   "files": [
-   "ui/nav.py"
+   "ui/nav.py",
+   "ui/ssh_files_pane.py"
   ]
  },
  "其他程序": {
@@ -3110,6 +3197,12 @@
   "count": 1,
   "files": [
    "ui/run_log_panel.py"
+  ]
+ },
+ "内容已截断（读 {n} 字节，远端 {size}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_ssh.py"
   ]
  },
  "内置": {
@@ -3256,9 +3349,16 @@
   ]
  },
  "凭据未配置": {
-  "count": 2,
+  "count": 3,
   "files": [
+   "ui/ssh_files_pane.py",
    "ui/ssh_panel.py"
+  ]
+ },
+ "凭据未配置，请先编辑主机补齐": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "凭据未配置，连接前先在「编辑主机」里补齐": {
@@ -3334,6 +3434,18 @@
    "ui/sqlite_panel.py"
   ]
  },
+ "列表已截断": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "列表已截断（offset={offset} limit={limit}，共 {total} 项）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_ssh.py"
+  ]
+ },
  "刚需默认开启。「SQLite 数据库」已并入「数据库」，新装默认关闭；取消勾选后对应页面下次启动不再加载，改完点「立即重启」即可。": {
   "count": 1,
   "files": [
@@ -3372,9 +3484,10 @@
   ]
  },
  "删除": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/db_panel.py",
+   "ui/ssh_files_pane.py",
    "ui/ssh_panel.py"
   ]
  },
@@ -3444,6 +3557,18 @@
    "ui/vhost_panel.py"
   ]
  },
+ "删除远端路径": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "删除远端路径需 --yes（可先 --dry-run 预览）": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "删除连接": {
   "count": 1,
   "files": [
@@ -3469,7 +3594,7 @@
   ]
  },
  "刷新": {
-  "count": 18,
+  "count": 19,
   "files": [
    "ui/db_panel.py",
    "ui/mail_panel.py",
@@ -3479,6 +3604,7 @@
    "ui/redis_panel.py",
    "ui/run_log_panel.py",
    "ui/sqlite_panel.py",
+   "ui/ssh_files_pane.py",
    "ui/ssh_panel.py",
    "ui/vhost_panel.py",
    "ui/plugins/access_insights_panel.py",
@@ -3730,7 +3856,7 @@
   ]
  },
  "取消": {
-  "count": 12,
+  "count": 13,
   "files": [
    "ui/confirm.py",
    "ui/db_panel.py",
@@ -3739,6 +3865,7 @@
    "ui/extension_dialog.py",
    "ui/main_window_tray.py",
    "ui/site_wizard.py",
+   "ui/ssh_files_pane.py",
    "ui/ssh_panel.py",
    "ui/plugins/project_launcher_panel.py"
   ]
@@ -3962,11 +4089,12 @@
   ]
  },
  "名称": {
-  "count": 8,
+  "count": 9,
   "files": [
    "ui/db_panel.py",
    "ui/extension_dialog.py",
    "ui/sqlite_panel.py",
+   "ui/ssh_files_pane.py",
    "ui/ssh_panel.py",
    "ui/plugins/project_launcher_panel.py"
   ]
@@ -4255,7 +4383,7 @@
   ]
  },
  "命令片段": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/ssh_panel.py"
   ]
@@ -4524,10 +4652,11 @@
   ]
  },
  "大小": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/download_dialog.py",
    "ui/mail_panel.py",
+   "ui/ssh_files_pane.py",
    "ui/plugins/site_health_panel.py"
   ]
  },
@@ -4542,8 +4671,9 @@
   ]
  },
  "失败：{err}": {
-  "count": 3,
+  "count": 6,
   "files": [
+   "ui/ssh_files_pane.py",
    "cli_app/cmd_ssh.py"
   ]
  },
@@ -4835,6 +4965,18 @@
    "ui/php_panel_table.py"
   ]
  },
+ "将{verb} {local} → {remote}（{size} 字节）": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "将上传\n{local}\n→ {remote}\n\n确认吗？": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "将下载 Adminer 单文件并创建站点 http://{domain}，同时写入 hosts（可能请求系统授权）。\n\n确定继续？": {
   "count": 1,
   "files": [
@@ -4845,6 +4987,12 @@
   "count": 1,
   "files": [
    "core/adminer.py"
+  ]
+ },
+ "将下载 {remote} → {local}（{size} 字节）": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
   ]
  },
  "将为 {name} 生成证书并追加 443 server 块；改前自动备份，校验失败会回滚。\n确定继续？": {
@@ -4877,6 +5025,12 @@
    "ui/tuning_dialog.py"
   ]
  },
+ "将创建目录：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "将删除 FPM pool {path}": {
   "count": 1,
   "files": [
@@ -4893,6 +5047,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "将删除远端{kind}：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
   ]
  },
  "将删除邮件目录下的全部 .eml（{n} 封）：\n{dir}\n\n确定继续？": {
@@ -4935,6 +5095,12 @@
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
+  ]
+ },
+ "将在远端创建目录：{path}\n确认吗？": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "将域名：{doms}": {
@@ -5210,10 +5376,23 @@
    "ui/plugins/site_health_panel.py"
   ]
  },
+ "已上传 {local} → {remote}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "已下载 Adminer：{path}": {
   "count": 1,
   "files": [
    "core/adminer.py"
+  ]
+ },
+ "已下载 {remote} → {local}": {
+  "count": 2,
+  "files": [
+   "ui/ssh_files_pane.py",
+   "core/ssh_files.py"
   ]
  },
  "已下载（未启用）": {
@@ -5383,16 +5562,40 @@
    "ui/dialogs.py"
   ]
  },
+ "已列出 {path}（{n} 项）": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "已创建推荐目录 {d}": {
   "count": 1,
   "files": [
    "ui/site_wizard.py"
   ]
  },
+ "已创建目录": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "已创建目录 {root}": {
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "已创建目录：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "已删除": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "已删除主机": {
@@ -5448,6 +5651,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "已删除：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
   ]
  },
  "已加载 {n} 个数据库": {
@@ -5580,6 +5789,12 @@
   "files": [
    "ui/nginx_panel.py",
    "ui/redis_panel.py"
+  ]
+ },
+ "已在顶层目录": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "已复制到剪贴板": {
@@ -6187,6 +6402,12 @@
   "files": [
    "ui/ssh_panel.py",
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "已预览 {path}": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "帮助": {
@@ -7030,6 +7251,18 @@
    "core/tuning.py"
   ]
  },
+ "拒绝删除根路径": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "拒绝在根路径创建目录": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "指纹：{fp}": {
   "count": 1,
   "files": [
@@ -7356,6 +7589,13 @@
    "ui/main_window.py"
   ]
  },
+ "文件": {
+  "count": 3,
+  "files": [
+   "ui/ssh_files_pane.py",
+   "core/ssh_files.py"
+  ]
+ },
  "文件不存在": {
   "count": 2,
   "files": [
@@ -7367,6 +7607,12 @@
   "count": 1,
   "files": [
    "core/sqlite_manager.py"
+  ]
+ },
+ "文件操作完成": {
+  "count": 1,
+  "files": [
+   "ui/ssh_panel.py"
   ]
  },
  "文档根(root)：{doc}": {
@@ -7409,6 +7655,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "新建目录": {
+  "count": 3,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "新建站点 · 可视化向导": {
@@ -8674,6 +8926,12 @@
    "cli_app/cmd_core.py"
   ]
  },
+ "未知文件操作：{op}": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "未知的 PHP 启动策略：{scope}，已按「仅最新版本」处理": {
   "count": 1,
   "files": [
@@ -8687,8 +8945,9 @@
   ]
  },
  "未知错误": {
-  "count": 5,
+  "count": 7,
   "files": [
+   "ui/ssh_files_pane.py",
    "core/nginx_manager.py",
    "cli_app/cmd_ssh.py"
   ]
@@ -8752,6 +9011,18 @@
    "ui/extension_dialog.py"
   ]
  },
+ "本地文件不存在：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "本地文件过大（{size} > {limit} 字节）": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "本地没有带宽瓶颈，压缩反而多花 CPU、拉长首字节时间；抓包看明文也更方便": {
   "count": 1,
   "files": [
@@ -8780,6 +9051,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "权限": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "来源": {
@@ -8988,10 +9265,22 @@
    "ui/main_window_services.py"
   ]
  },
+ "正在上传…": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "正在下载": {
   "count": 2,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "正在下载 {path}…": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "正在下载安装包…": {
@@ -9034,6 +9323,24 @@
   "count": 2,
   "files": [
    "ui/vhost_panel.py"
+  ]
+ },
+ "正在列出 {path}…": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "正在创建目录…": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "正在删除…": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "正在删除站点…": {
@@ -9330,6 +9637,12 @@
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
+  ]
+ },
+ "正在预览 {path}…": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "正常": {
@@ -9866,6 +10179,13 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "目录": {
+  "count": 3,
+  "files": [
+   "ui/ssh_files_pane.py",
+   "core/ssh_files.py"
+  ]
+ },
  "目录不存在": {
   "count": 3,
   "files": [
@@ -9885,6 +10205,30 @@
   "count": 1,
   "files": [
    "core/ssh_store.py"
+  ]
+ },
+ "目录名": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "目录名不能含路径分隔符": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "目录已存在：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "目录请双击进入，不能预览": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "目录：{dir}（{n} 封）": {
@@ -9924,10 +10268,11 @@
   ]
  },
  "确定": {
-  "count": 5,
+  "count": 6,
   "files": [
    "ui/db_panel.py",
    "ui/dialogs.py",
+   "ui/ssh_files_pane.py",
    "ui/ssh_panel.py",
    "ui/plugins/project_launcher_panel.py"
   ]
@@ -9950,6 +10295,12 @@
    "ui/plugins/project_launcher_panel.py"
   ]
  },
+ "确定删除远端{kind}：\n{path}\n\n仅支持文件或空目录，不可恢复。": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "确定删除连接 {name}？": {
   "count": 1,
   "files": [
@@ -9969,7 +10320,7 @@
   ]
  },
  "确认指纹无误后加 --trust-host 再试一次": {
-  "count": 2,
+  "count": 3,
   "files": [
    "cli_app/cmd_ssh.py"
   ]
@@ -10388,10 +10739,11 @@
   ]
  },
  "类型": {
-  "count": 5,
+  "count": 6,
   "files": [
    "ui/db_panel.py",
-   "ui/sqlite_panel.py"
+   "ui/sqlite_panel.py",
+   "ui/ssh_files_pane.py"
   ]
  },
  "系统与发行版信息": {
@@ -10871,6 +11223,18 @@
    "ui/main_window_tray.py"
   ]
  },
+ "覆盖": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "覆盖远端文件": {
+  "count": 2,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "视图": {
   "count": 1,
   "files": [
@@ -11270,6 +11634,12 @@
    "ui/ssh_panel.py"
   ]
  },
+ "请先选择一个文件": {
+  "count": 2,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "请先选择一个连接": {
   "count": 1,
   "files": [
@@ -11277,8 +11647,9 @@
   ]
  },
  "请先选择一台主机": {
-  "count": 2,
+  "count": 4,
   "files": [
+   "ui/ssh_files_pane.py",
    "ui/ssh_panel.py"
   ]
  },
@@ -11286,6 +11657,12 @@
   "count": 1,
   "files": [
    "ui/run_log_panel.py"
+  ]
+ },
+ "请先选择要删除的项": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "请先选择项目与命令": {
@@ -11334,6 +11711,12 @@
   "count": 3,
   "files": [
    "core/db/mysql_cli.py"
+  ]
+ },
+ "请指定本地保存路径": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
   ]
  },
  "请指定表名": {
@@ -11543,10 +11926,28 @@
    "ui/plugins/access_insights_panel.py"
   ]
  },
+ "路径含非法字符": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "路径已存在且不是目录：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "路径已存在但是文件，无法作为项目目录：\n{root}": {
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "路径是目录，请用 ls：{path}": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
   ]
  },
  "路径解析缓存：框架每次请求上千次 stat()，默认 16K 太小": {
@@ -11583,6 +11984,12 @@
   "count": 1,
   "files": [
    "ui/update_dialog.py"
+  ]
+ },
+ "转到": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "软件更新": {
@@ -11781,6 +12188,42 @@
    "cli_app/cmd_ssh.py"
   ]
  },
+ "远端已存在 {path}，确定覆盖吗？": {
+  "count": 2,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
+ "远端已存在 {path}，覆盖请加 --yes": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "远端文件": {
+  "count": 1,
+  "files": [
+   "ui/ssh_panel.py"
+  ]
+ },
+ "远端文件过大（{size} > {limit} 字节）": {
+  "count": 1,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "远端权限不足：{err}": {
+  "count": 2,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
+ "远端路径不存在：{err}": {
+  "count": 2,
+  "files": [
+   "core/ssh_files.py"
+  ]
+ },
  "连接": {
   "count": 2,
   "files": [
@@ -11904,6 +12347,12 @@
    "ui/download_dialog.py"
   ]
  },
+ "选择主机后点「刷新」浏览远端目录（不会自动连接）": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "选择左侧主机查看详情": {
   "count": 3,
   "files": [
@@ -11932,6 +12381,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "选择要上传的文件": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "选择要绑定到该域名的项目目录（Laravel/ThinkPHP 等会自动拼 /public）。": {
@@ -12262,6 +12717,12 @@
    "ui/tray_menu.py"
   ]
  },
+ "链接": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "销毁主窗口失败，改为直接销毁窗口：{err}": {
   "count": 1,
   "files": [
@@ -12583,6 +13044,12 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "预览": {
+  "count": 2,
+  "files": [
+   "ui/ssh_files_pane.py"
+  ]
+ },
  "领先": {
   "count": 1,
   "files": [
@@ -12671,6 +13138,12 @@
   "count": 1,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "（内容已截断：读 {n} / 远端 {size} 字节）": {
+  "count": 1,
+  "files": [
+   "ui/ssh_files_pane.py"
   ]
  },
  "（已安装 {inst}）": {
@@ -12799,6 +13272,12 @@
   "count": 1,
   "files": [
    "ui/plugins/project_launcher_panel.py"
+  ]
+ },
+ "（空目录）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_ssh.py"
   ]
  },
  "（空）": {

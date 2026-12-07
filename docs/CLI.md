@@ -61,7 +61,7 @@
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
 | `sqlite` | SQLite 只读查询 | `columns` · `query` · `tables` |
-| `ssh` | SSH 主机与命令片段管理 | `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
+| `ssh` | SSH 主机、命令片段与远端文件 | `file`（`cat` · `get` · `ls` · `mkdir` · `put` · `rm` · `stat`） · `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
 | `tune` | 开发环境配置推荐（PHP / Nginx） | `apply` · `suggest` |
 | `update` | 软件更新 | `check` · `download` |
 | `version` | 输出版本与环境路径信息 | — |
@@ -1029,7 +1029,23 @@
 |---|---|---|---|
 | `<path>` | 是 |  | 数据库文件路径 |
 
-## `ssh` — SSH 主机与命令片段管理
+## `ssh` — SSH 主机、命令片段与远端文件
+
+### `ssh file` — 远端 SFTP 文件浏览 / 受控写入（ADR 45）
+
+（无参数）
+
+**子动作**（用法：`python3 cli.py ssh file <子动作> [options]`）：
+
+| 子动作 | 说明 | 参数 |
+|---|---|---|
+| `cat` | 预览远端文本（默认最多 256 KiB，超限截断） | `--host`、`<path>`、`--timeout`、`--trust-host`、`--max-bytes` |
+| `get` | 下载远端文件到本地（有大小上限；可 --dry-run） | `--host`、`<remote>`、`<local>`、`--max-bytes`、`--timeout`、`--trust-host`、`--dry-run` |
+| `ls` | 列出远端目录（有条数上限，可分页） | `--host`、`<path>`、`--timeout`、`--trust-host`、`--limit`、`--offset` |
+| `mkdir` | 创建远端目录（不递归；可 --dry-run） | `--host`、`<path>`、`--timeout`、`--trust-host`、`--dry-run` |
+| `put` | 上传本地文件到远端（覆盖需 --yes；可 --dry-run） | `--host`、`<local>`、`<remote>`、`--max-bytes`、`--timeout`、`--trust-host`、`--dry-run`、`--yes` |
+| `rm` | 删除远端文件或空目录（需 --yes；可 --dry-run；不递归） | `--host`、`<path>`、`--timeout`、`--trust-host`、`--yes`、`--dry-run` |
+| `stat` | 查看远端路径元数据 | `--host`、`<path>`、`--timeout`、`--trust-host` |
 
 ### `ssh host` — 主机配置 / 测试连接 / 打开终端
 

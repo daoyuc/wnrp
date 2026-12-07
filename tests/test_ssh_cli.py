@@ -106,6 +106,8 @@ class SshCliTest(_Lang):
             ("ssh", "host", "connect", "demo"): "ssh.host.connect",
             ("ssh", "snippet", "list"): "ssh.snippet.list",
             ("ssh", "snippet", "run", "x", "--host", "demo"): "ssh.snippet.run",
+            ("ssh", "file", "ls", "--host", "demo"): "ssh.file.ls",
+            ("ssh", "file", "rm", "--host", "demo", "/tmp/x"): "ssh.file.rm",
         }
         for argv, expected in cases.items():
             with self.subTest(argv):
