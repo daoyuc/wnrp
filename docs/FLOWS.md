@@ -155,6 +155,21 @@ PhpManager.scan_versions 额外扫 /usr/sbin/php-fpm*
 
 **边界**：不是宝塔克隆 —— 不做 FTP / 防火墙 / cron / 一键装栈；远端继续走 SSH（ADR 24）。
 
+## 3c3. 每站点 FPM pool 与托管证书续签（ADR 44）
+
+```
+config set settings.fpm_pool_backend file
+site pool-set app.test --php php82 [--dry-run]
+  → 写 /etc/php/8.2/fpm/pool.d/phpvm-app.test.conf（listen unix socket）
+  → 站点 fastcgi_pass → unix:/run/php/phpvm-app.test.sock
+  → systemctl reload php8.2-fpm（无权限只报告）
+site pool-clear app.test --php php82   → 删 pool 文件，可选切回版本默认 socket/端口
+
+certs renew app.test --yes [--dry-run]
+  → 仅 ssl_dir() 下托管证书：备份 → 删除 → ensure_site_cert 重签
+  → 不改 vhost 路径；需要时 nginx reload
+```
+
 ## 3d. cgroup 硬限制（可选，ADR 31）
 
 ```

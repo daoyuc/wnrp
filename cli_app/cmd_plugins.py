@@ -222,6 +222,25 @@ def cmd_certs_list(a, r: Result) -> Result:
     return r
 
 
+def cmd_certs_renew(a, r: Result) -> Result:
+    """续签 phpvm 托管目录内的本地证书（mkcert/openssl），不碰 ACME / 系统库。"""
+    from core import cert_manager
+
+    domain = (getattr(a, "domain", "") or "").strip()
+    if not domain:
+        return r.fail(t("请指定要续签的域名"))
+    if not getattr(a, "yes", False) and not getattr(a, "dry_run", False):
+        return r.fail(t("续签会覆盖现有证书，请加 --yes 确认（或 --dry-run 预览）"))
+    res = cert_manager.renew_site_cert(
+        domain, force=True, dry_run=bool(getattr(a, "dry_run", False)))
+    r.ok = bool(res.get("ok"))
+    r.data = res
+    if not res.get("ok"):
+        r.data["error"] = res.get("message", "")
+    r.say(res.get("message", ""))
+    return r
+
+
 # --------------------------------------------------------------------------- #
 # repos（Git 工作区：只读 status / log，不 fetch / pull / 提交）
 # --------------------------------------------------------------------------- #
@@ -765,15 +784,20 @@ def register_observe(sub) -> None:
     _p.add_argument("--limit", type=int, default=200,
                     help="最近错误保留条数（默认 200）")
 
-    # certs（站点证书到期：只读 vhost + openssl）
-    g = sub.add_parser("certs", help="站点证书到期（只读，不续期）",
+    # certs（到期只读 + 托管证书续签）
+    g = sub.add_parser("certs", help="站点证书：到期查询（只读）与托管证书续签",
                        parents=[COMMON])
     gs = g.add_subparsers(dest="action", metavar="<action>")
     _p = _leaf(gs, "list", cmd_certs_list, "certs.list",
-               "按剩余天数列出各站点 SSL 证书")
+               "按剩余天数列出各站点 SSL 证书（只读，不续期）")
     _p.add_argument("--within", type=int, default=0,
                     help="只看剩余天数不超过 N 天的证书（含已过期）")
     _p.add_argument("--only", default="", help="按站点名 / 证书路径子串过滤")
+    _p = _leaf(gs, "renew", cmd_certs_renew, "certs.renew",
+               "续签 phpvm 托管目录内的本地证书（mkcert/openssl，需 --yes）")
+    _p.add_argument("domain", help="证书对应的域名")
+    _p.add_argument("--yes", action="store_true", help="确认覆盖现有证书")
+    _p.add_argument("--dry-run", action="store_true", help="只报告将续签哪份证书")
 
     # repos（Git 工作区：只读 status / log）
     g = sub.add_parser("repos", help="Git 工作区（只读 status / log）",

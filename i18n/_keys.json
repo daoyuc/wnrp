@@ -878,6 +878,12 @@
    "ui/plugins/port_scan_panel.py"
   ]
  },
+ "Windows 不支持系统 PHP-FPM pool 文件后端": {
+  "count": 2,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "Windows 服务": {
   "count": 1,
   "files": [
@@ -1354,6 +1360,18 @@
    "core/diag.py"
   ]
  },
+ "file 后端就绪：{path}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
+ "fpm_pool_backend=off；config set settings.fpm_pool_backend file 后启用": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "helper 调用失败（sudo 需要 root 或 sudoers 授权）": {
   "count": 1,
   "files": [
@@ -1605,6 +1623,18 @@
   "count": 1,
   "files": [
    "ui/about_panel.py"
+  ]
+ },
+ "pool 已写但切换 fastcgi_pass 失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
+ "pool 目录不存在：{path}（可用 settings.fpm_pool_dir 覆盖）": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
   ]
  },
  "releases.json 内容无法解析": {
@@ -1911,6 +1941,12 @@
   "count": 1,
   "files": [
    "core/crash_watchdog.py"
+  ]
+ },
+ "{site}：{php} → {sock}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_web.py"
   ]
  },
  "{time} {ver}{app} 异常码 {code}": {
@@ -3138,6 +3174,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "写入 pool 失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "写入 {file} …": {
   "count": 1,
   "files": [
@@ -3334,6 +3376,12 @@
   "files": [
    "ui/db_panel.py",
    "ui/ssh_panel.py"
+  ]
+ },
+ "删除 pool 失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
   ]
  },
  "删除主机": {
@@ -4372,6 +4420,12 @@
    "core/hosts_manager.py"
   ]
  },
+ "备份/移除旧证书失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/cert_manager.py"
+  ]
+ },
  "备份失败，未做修改：{err}": {
   "count": 3,
   "files": [
@@ -4805,6 +4859,12 @@
    "ui/vhost_panel.py"
   ]
  },
+ "将写入 FPM pool {path} 并把站点切到 {sock}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "将写入 hosts：{doms}": {
   "count": 1,
   "files": [
@@ -4815,6 +4875,12 @@
   "count": 1,
   "files": [
    "ui/tuning_dialog.py"
+  ]
+ },
+ "将删除 FPM pool {path}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
   ]
  },
  "将删除全部键鼠统计记录（不可恢复）。确定继续？": {
@@ -4997,6 +5063,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "将重签托管证书：{path}": {
+  "count": 1,
+  "files": [
+   "core/cert_manager.py"
+  ]
+ },
  "将隐藏：{names}。点「立即重启」生效。": {
   "count": 1,
   "files": [
@@ -5148,6 +5220,12 @@
   "count": 1,
   "files": [
    "ui/extension_dialog.py"
+  ]
+ },
+ "已为 {site} 创建 FPM pool 并指向 {sock}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
   ]
  },
  "已从 hosts 移除：{doms}": {
@@ -5916,6 +5994,12 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "已清除站点 {site} 的 FPM pool": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "已清除站点配额：{site}": {
   "count": 1,
   "files": [
@@ -5951,6 +6035,12 @@
   "count": 1,
   "files": [
    "core/site_service.py"
+  ]
+ },
+ "已续签托管证书：{path}": {
+  "count": 1,
+  "files": [
+   "core/cert_manager.py"
   ]
  },
  "已自动在 http 块补上 include {path}/*.conf": {
@@ -7425,6 +7515,12 @@
    "ui/ssh_panel.py"
   ]
  },
+ "无法创建 pool 目录 {path}：{err}": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "无法创建下载目录：{err}": {
   "count": 1,
   "files": [
@@ -8233,6 +8329,12 @@
    "core/cert_manager.py"
   ]
  },
+ "未找到 php-fpm systemd 单元，请手动 reload": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "未找到 redis-cli 可执行文件，无法测试连接": {
   "count": 1,
   "files": [
@@ -8431,7 +8533,7 @@
   ]
  },
  "未指定域名": {
-  "count": 1,
+  "count": 2,
   "files": [
    "core/cert_manager.py"
   ]
@@ -10017,6 +10119,12 @@
    "ui/plugins/cert_watch_panel.py"
   ]
  },
+ "站点 {site} 尚未配置独立 FPM pool": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_web.py"
+  ]
+ },
  "站点与 hosts 当前看起来正常": {
   "count": 1,
   "files": [
@@ -10415,6 +10523,18 @@
   "count": 1,
   "files": [
    "ui/plugins/keymouse_panel.py"
+  ]
+ },
+ "续签会覆盖现有证书，请加 --yes 确认（或 --dry-run 预览）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "续签失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/cert_manager.py"
   ]
  },
  "编译器": {
@@ -10856,6 +10976,12 @@
    "ui/plugins/site_health_panel.py"
   ]
  },
+ "证书仍有效，未强制续签：{path}": {
+  "count": 1,
+  "files": [
+   "core/cert_manager.py"
+  ]
+ },
  "证书列表渲染失败：{err}": {
   "count": 1,
   "files": [
@@ -10914,6 +11040,12 @@
   "count": 1,
   "files": [
    "ui/plugins/cert_watch_panel.py"
+  ]
+ },
+ "证书路径不在 phpvm 托管目录内：{path}": {
+  "count": 1,
+  "files": [
+   "core/cert_manager.py"
   ]
  },
  "诊断": {
@@ -11084,6 +11216,12 @@
    "ui/xdebug_dialog.py"
   ]
  },
+ "请先 config set settings.fpm_pool_backend file（当前：{b}）": {
+  "count": 1,
+  "files": [
+   "core/fpm_pool.py"
+  ]
+ },
  "请先勾选「我知道会清空…」再继续。": {
   "count": 1,
   "files": [
@@ -11203,6 +11341,12 @@
   "files": [
    "core/db/mysql_cli.py",
    "core/db/sqlite_file.py"
+  ]
+ },
+ "请指定要续签的域名": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
   ]
  },
  "请检查系统终端是否可用": {
@@ -12296,6 +12440,12 @@
   "files": [
    "core/php_changelog.py",
    "core/php_installer.py"
+  ]
+ },
+ "非法站点标识：{key}": {
+  "count": 2,
+  "files": [
+   "core/fpm_pool.py"
   ]
  },
  "项目": {

@@ -146,3 +146,68 @@ def remove_cert(domain: str) -> None:
                 os.remove(p)
         except OSError:
             pass
+
+
+def renew_site_cert(domain: str, *, force: bool = True,
+                    dry_run: bool = False) -> dict:
+    """续签 / 强制重签 phpvm 托管目录（``ssl_dir()``）内的证书。
+
+    只处理 phpvm 自己生成的路径；不碰系统证书库、不调用 ACME、不改 vhost
+    （路径不变，nginx 平滑重载即可加载新文件）。返回
+    ``{ok, cert, key, renewed, dry_run, backup, message}``。
+    """
+    from . import file_backup
+
+    dom = (domain or "").strip().lower()
+    if not dom:
+        return {"ok": False, "cert": "", "key": "", "renewed": False,
+                "dry_run": dry_run, "backup": "",
+                "message": t("未指定域名")}
+    cert, key = cert_paths(dom)
+    # 只允许 ssl_dir() 下的托管证书，防任意路径续签
+    root = os.path.realpath(ssl_dir())
+    for p in (cert, key):
+        try:
+            real = os.path.realpath(p)
+        except OSError:
+            real = os.path.abspath(p)
+        if not real.startswith(root + os.sep) and real != root:
+            return {"ok": False, "cert": cert, "key": key, "renewed": False,
+                    "dry_run": dry_run, "backup": "",
+                    "message": t("证书路径不在 phpvm 托管目录内：{path}", path=p)}
+    exists = os.path.exists(cert) and os.path.exists(key)
+    if exists and not force:
+        return {"ok": True, "cert": cert, "key": key, "renewed": False,
+                "dry_run": dry_run, "backup": "",
+                "message": t("证书仍有效，未强制续签：{path}", path=cert)}
+    if dry_run:
+        return {"ok": True, "cert": cert, "key": key, "renewed": False,
+                "dry_run": True, "backup": "",
+                "message": t("将重签托管证书：{path}", path=cert)}
+
+    backups: list[str] = []
+    if exists:
+        for p in (cert, key):
+            try:
+                backups.append(file_backup.backup(p))
+                os.remove(p)
+            except OSError as e:
+                return {"ok": False, "cert": cert, "key": key, "renewed": False,
+                        "dry_run": False, "backup": backups[0] if backups else "",
+                        "message": t("备份/移除旧证书失败：{err}", err=e)}
+
+    res = ensure_site_cert(dom)
+    if not res.get("ok"):
+        # 尽量还原
+        for bak, dst in zip(backups, (cert, key)):
+            if bak:
+                file_backup.restore(bak, dst)
+        return {**res, "renewed": False, "dry_run": False,
+                "backup": backups[0] if backups else "",
+                "message": t("续签失败：{err}", err=res.get("message") or "")}
+    return {
+        "ok": True, "cert": res.get("cert", cert), "key": res.get("key", key),
+        "renewed": True, "dry_run": False,
+        "backup": backups[0] if backups else "",
+        "message": t("已续签托管证书：{path}", path=res.get("cert", cert)),
+    }

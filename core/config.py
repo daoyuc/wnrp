@@ -96,6 +96,13 @@ DEFAULT_SETTINGS = {
     # 系统包 nginx 的站点目录布局（ADR 43）：auto 时 Debian→sites-enabled、RHEL→conf.d，
     # 非 system 模式始终 vhost/；可强制 vhost / sites-enabled / conf.d
     "nginx_site_layout": "auto",
+    # 每站点 PHP-FPM pool 文件（ADR 44）：默认 off；切 file 后写 pool.d，不创建 unit
+    "fpm_pool_backend": "off",   # "off" | "file"
+    "fpm_pool_dir": "",          # 空 = 按 PHP 系列探测 /etc/php/X.Y/fpm/pool.d 等
+    "fpm_pool_socket_dir": "",   # 空 = /run/php
+    "fpm_pool_user": "",         # 空 = www-data（Debian）或 nginx（RHEL 探测）
+    "fpm_pool_group": "",
+    "site_fpm_pools": {},        # {站点标识: {php, socket, pool_file, ...}}
     # cgroup v2 硬限制（ADR 31）：默认 soft（只做 nginx 软限制）。切 hard 前需
     # 运维装好 tools/phpvm_quota_helper.py 并在 sudoers 放行；unit 必须显式配置。
     "quota_backend": "soft",

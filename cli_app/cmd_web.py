@@ -10,6 +10,7 @@ from core import (
     diag,
     disk_quota,
     file_backup,
+    fpm_pool,
     hosts_manager,
     log_sources,
     modules,
@@ -885,6 +886,104 @@ def cmd_site_quota_list(a, r: Result) -> Result:
     return r
 
 
+# --------------------------------------------------------------------------- #
+# site pool：每站点 PHP-FPM pool 文件（ADR 44，默认关闭）
+# --------------------------------------------------------------------------- #
+def cmd_site_pool_status(a, r: Result) -> Result:
+    data = fpm_pool.status(c.new_config())
+    r.data = data
+    r.say(data.get("message") or "")
+    for key, row in sorted((data.get("pools") or {}).items()):
+        r.say(f"  {key}: {row.get('php')} → {row.get('socket')} ({row.get('pool_file')})")
+    return r
+
+
+def cmd_site_pool_get(a, r: Result) -> Result:
+    cfg = c.new_config()
+    vm = c.new_vhost_manager(cfg)
+    e = _pick_site(vm, a.target, r)
+    if e is None:
+        return r
+    site_key = _site_key_of(e)
+    row = fpm_pool.get_pool(cfg, site_key)
+    r.data = {"site_key": site_key, "pool": row or {},
+              "backend": fpm_pool.backend(cfg)}
+    if not row:
+        r.say(t("站点 {site} 尚未配置独立 FPM pool", site=site_key))
+        return r
+    r.say(t("{site}：{php} → {sock}",
+            site=site_key, php=row.get("php"), sock=row.get("socket")))
+    r.say(f"  {row.get('pool_file')}")
+    return r
+
+
+def cmd_site_pool_set(a, r: Result) -> Result:
+    cfg = c.new_config()
+    vm = c.new_vhost_manager(cfg)
+    e = _pick_site(vm, a.target, r)
+    if e is None:
+        return r
+    pm = _php_manager(cfg, refresh=False)
+    v = _pick_php(pm, a.php, r)
+    if v is None:
+        return r
+    site_key = _site_key_of(e)
+    children = getattr(a, "max_children", None) or 5
+    res = fpm_pool.apply_pool(
+        config=cfg, site_key=site_key, php_name=v.name,
+        display=getattr(v, "display", "") or "",
+        docroot=getattr(e, "root", "") or "",
+        vhost_path=e.file, server_name=e.server_name,
+        dry_run=bool(a.dry_run),
+        reload_fpm=not bool(getattr(a, "no_reload", False)),
+        reload_nginx=not bool(getattr(a, "no_reload", False)),
+        pm_max_children=int(children),
+    )
+    r.ok = bool(res.get("ok"))
+    r.data = res
+    if not res.get("ok"):
+        r.data["error"] = res.get("message", "")
+    r.say(res.get("message", ""))
+    for note in res.get("notes") or []:
+        r.note(note)
+    return r
+
+
+def cmd_site_pool_clear(a, r: Result) -> Result:
+    cfg = c.new_config()
+    vm = c.new_vhost_manager(cfg)
+    e = _pick_site(vm, a.target, r)
+    if e is None:
+        return r
+    site_key = _site_key_of(e)
+    row = fpm_pool.get_pool(cfg, site_key) or {}
+    fallback_socket = ""
+    fallback_port = None
+    php_name = (getattr(a, "php", None) or row.get("php") or "").strip()
+    if php_name:
+        pm = _php_manager(cfg, refresh=False)
+        v = _pick_php(pm, php_name, r)
+        if v is None:
+            return r
+        fallback_socket = getattr(v, "socket", "") or ""
+        fallback_port = None if fallback_socket else v.port
+    res = fpm_pool.clear_pool(
+        config=cfg, site_key=site_key,
+        vhost_path=e.file if (fallback_socket or fallback_port is not None) else "",
+        server_name=e.server_name if (fallback_socket or fallback_port is not None) else "",
+        fallback_port=fallback_port, fallback_socket=fallback_socket,
+        dry_run=bool(a.dry_run),
+        reload_fpm=not bool(getattr(a, "no_reload", False)),
+        reload_nginx=not bool(getattr(a, "no_reload", False)),
+    )
+    r.ok = bool(res.get("ok"))
+    r.data = res
+    if not res.get("ok"):
+        r.data["error"] = res.get("message", "")
+    r.say(res.get("message", ""))
+    return r
+
+
 def cmd_site_sync_port(a, r: Result) -> Result:
     cfg = c.new_config()
     vm = c.new_vhost_manager(cfg)
@@ -1155,6 +1254,29 @@ def register_sites(sub) -> None:
     p = _leaf(gs, "quota-disk-status", cmd_site_quota_disk_status,
               "site.quota-disk-status", "只读查看 project quota 用量报表")
     p.add_argument("--docroot", default="", help="站点文档根目录的绝对路径")
+
+    # 每站点 FPM pool（ADR 44；默认 fpm_pool_backend=off）
+    _leaf(gs, "pool-status", cmd_site_pool_status, "site.pool-status",
+          "查看 FPM pool 后端与已登记的站点 pool（只读）")
+    p = _leaf(gs, "pool-get", cmd_site_pool_get, "site.pool-get",
+              "查看单个站点的独立 FPM pool")
+    p.add_argument("target", help="域名 / 配置文件名 / 配置文件路径")
+    p = _leaf(gs, "pool-set", cmd_site_pool_set, "site.pool-set",
+              "为站点写独立 PHP-FPM pool 并切换 fastcgi_pass（需 fpm_pool_backend=file）")
+    p.add_argument("target", help="域名 / 配置文件名 / 配置文件路径")
+    p.add_argument("--php", required=True, help="PHP 版本名（决定 reload 哪个 FPM 单元）")
+    p.add_argument("--max-children", dest="max_children", type=int, default=5,
+                   help="pm.max_children（默认 5）")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p.add_argument("--no-reload", action="store_true",
+                   help="写完不 reload php-fpm / nginx")
+    p = _leaf(gs, "pool-clear", cmd_site_pool_clear, "site.pool-clear",
+              "删除站点的独立 FPM pool（可选 --php 把 fastcgi 切回版本默认）")
+    p.add_argument("target", help="域名 / 配置文件名 / 配置文件路径")
+    p.add_argument("--php", default="", help="清除后切回该 PHP 版本的默认 socket/端口")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p.add_argument("--no-reload", action="store_true",
+                   help="删完不 reload php-fpm / nginx")
 
     # diag（一键体检 / 502 诊断，只读）
     g = sub.add_parser("diag", help="一键体检 / 502 诊断（只读）", parents=[COMMON])

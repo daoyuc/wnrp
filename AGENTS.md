@@ -163,6 +163,12 @@ python3 cli.py config set settings.service_units '{"mysql":"mariadb.service"}'
 # 发行版站点布局（ADR 43）：auto → Debian sites-enabled / RHEL conf.d
 python3 cli.py config set settings.nginx_site_layout auto
 python3 cli.py env --json   # 看 nginx.layout / php[].backend|socket
+# 每站点 FPM pool（ADR 44；默认 off，写 pool.d，不创建 unit）
+python3 cli.py config set settings.fpm_pool_backend file
+python3 cli.py site pool-set app.test --php php82 --dry-run
+python3 cli.py site pool-set app.test --php php82
+python3 cli.py certs renew app.test --dry-run
+python3 cli.py certs renew app.test --yes
 
 python3 cli.py nginx test                # 任何改配置后都建议先跑
 ```

@@ -32,7 +32,7 @@
 |---|---|---|
 | `adminer` | Adminer 数据库 GUI（单文件托管） | `install` · `open` · `status` |
 | `backup` | 环境备份与迁移（仅配置，不含数据库数据） | `export` · `restore` |
-| `certs` | 站点证书到期（只读，不续期） | `list` |
+| `certs` | 站点证书：到期查询（只读）与托管证书续签 | `list` · `renew` |
 | `config` | 配置读写（config.json） | `get` · `list` · `set` |
 | `db` | 数据库连接与只读浏览（MySQL / SQLite；写路径后续接入审计） | `audit`（`list`） · `columns` · `conn`（`add` · `list` · `remove` · `suggest` · `test` · `update`） · `databases` · `query` · `tables` |
 | `diag` | 一键体检 / 502 诊断（只读） | `all` · `site` |
@@ -59,7 +59,7 @@
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
-| `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
+| `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
 | `sqlite` | SQLite 只读查询 | `columns` · `query` · `tables` |
 | `ssh` | SSH 主机与命令片段管理 | `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
 | `tune` | 开发环境配置推荐（PHP / Nginx） | `apply` · `suggest` |
@@ -103,14 +103,22 @@
 | `--dry-run` |  |  | 只报告将恢复哪些文件 |
 | `--yes` |  |  | 确认恢复（覆盖当前配置） |
 
-## `certs` — 站点证书到期（只读，不续期）
+## `certs` — 站点证书：到期查询（只读）与托管证书续签
 
-### `certs list` — 按剩余天数列出各站点 SSL 证书
+### `certs list` — 按剩余天数列出各站点 SSL 证书（只读，不续期）
 
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--within` |  |  | 只看剩余天数不超过 N 天的证书（含已过期） |
 | `--only` |  |  | 按站点名 / 证书路径子串过滤 |
+
+### `certs renew` — 续签 phpvm 托管目录内的本地证书（mkcert/openssl，需 --yes）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<domain>` | 是 |  | 证书对应的域名 |
+| `--yes` |  |  | 确认覆盖现有证书 |
+| `--dry-run` |  |  | 只报告将续签哪份证书 |
 
 ## `config` — 配置读写（config.json）
 
@@ -855,6 +863,35 @@
 |---|---|---|---|
 | `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
 | `--php` | 是 |  | 目标 PHP 版本名 |
+
+### `site pool-clear` — 删除站点的独立 FPM pool（可选 --php 把 fastcgi 切回版本默认）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
+| `--php` |  |  | 清除后切回该 PHP 版本的默认 socket/端口 |
+| `--dry-run` |  |  | 只报告将做什么 |
+| `--no-reload` |  |  | 删完不 reload php-fpm / nginx |
+
+### `site pool-get` — 查看单个站点的独立 FPM pool
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
+
+### `site pool-set` — 为站点写独立 PHP-FPM pool 并切换 fastcgi_pass（需 fpm_pool_backend=file）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
+| `--php` | 是 |  | PHP 版本名（决定 reload 哪个 FPM 单元） |
+| `--max-children` |  | 5 | pm.max_children（默认 5） |
+| `--dry-run` |  |  | 只报告将做什么 |
+| `--no-reload` |  |  | 写完不 reload php-fpm / nginx |
+
+### `site pool-status` — 查看 FPM pool 后端与已登记的站点 pool（只读）
+
+（无参数）
 
 ### `site quota-clear` — 清除站点配额（需显式指令，自动备份）
 
