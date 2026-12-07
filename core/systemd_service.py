@@ -15,6 +15,7 @@
   `systemctl show -p MainPID`，避免 stale 缓存。
 """
 import os
+import re
 import shutil
 import sys
 
@@ -32,9 +33,37 @@ DEFAULT_UNITS = {
     "redis": ("redis-server.service", "redis.service"),
     "mysql": ("mysql.service", "mysqld.service", "mariadb.service"),
     "php": ("php-fpm.service", "php8.4-fpm.service", "php8.3-fpm.service",
-            "php8.2-fpm.service", "php8.1-fpm.service", "php-fpm84.service",
-            "php-fpm83.service", "php-fpm82.service"),
+            "php8.2-fpm.service", "php8.1-fpm.service", "php8.0-fpm.service",
+            "php7.4-fpm.service", "php-fpm84.service", "php-fpm83.service",
+            "php-fpm82.service"),
 }
+
+
+def version_unit_candidates(version: str) -> list[str]:
+    """由版本短名推导 PHP-FPM unit 候选：``php82`` → ``php8.2-fpm.service`` 等。"""
+    ver = (version or "").strip().lower()
+    if not ver:
+        return []
+    series = ""
+    m = re.fullmatch(r"php(\d)\.(\d+)", ver)
+    if m:
+        series = f"{m.group(1)}.{m.group(2)}"
+    else:
+        m = re.fullmatch(r"php(\d)(\d)(?:-fpm)?", ver)
+        if m:
+            series = f"{m.group(1)}.{m.group(2)}"
+        else:
+            m = re.fullmatch(r"php(\d+)-fpm", ver)
+            if m and len(m.group(1)) >= 2:
+                digits = m.group(1)
+                series = f"{digits[0]}.{digits[1:]}"
+    if not series:
+        return []
+    return [
+        f"php{series}-fpm.service",
+        f"php-fpm{series}.service",
+        f"php-fpm@{series}.service",
+    ]
 
 _IS_LINUX = sys.platform.startswith("linux")
 _checked = False
@@ -107,6 +136,8 @@ def unit_name(kind: str, config=None, version: str = "") -> str:
     if version:
         candidates += [str(overrides.get(version) or ""),
                        str(overrides.get(f"{key}.{version}") or "")]
+        if key == "php":
+            candidates += version_unit_candidates(version)
     candidates.append(str(overrides.get(key) or ""))
     candidates += list(DEFAULT_UNITS.get(key, ()))
     found = ""
@@ -115,7 +146,9 @@ def unit_name(kind: str, config=None, version: str = "") -> str:
             continue
         code, _out, _err = pu.run_cmd(
             ["systemctl", "show", name, "-p", "LoadState", "--value"], timeout=5)
-        if code == 0:
+        # LoadState=loaded 才算真有这个 unit（not-found 时 show 也可能 exit 0）
+        state = (_out or "").strip()
+        if code == 0 and state and state != "not-found":
             found = name
             break
     _units_cache[cache_key] = found
@@ -213,10 +246,21 @@ def report(config=None) -> dict:
         "systemd_available": available(),
         "platform": sys.platform,
         "units": {},
+        "php_units": {},
     }
     if data["backend"] != "systemd":
         return data
     for kind in ("nginx", "php", "redis", "mysql"):
         unit = unit_for(kind, cfg)
         data["units"][kind] = unit.describe() if unit else {"unit": "", "active": False, "pids": []}
+    # 按版本短名再报一层（php82 → php8.2-fpm.service），便于 Linux 服务器排障
+    try:
+        ports = getattr(cfg, "ports", {}) or {}
+        version_names = list(ports.keys()) if isinstance(ports, dict) else []
+    except (AttributeError, TypeError):
+        version_names = []
+    for ver in version_names:
+        u = unit_for("php", cfg, ver)
+        if u:
+            data["php_units"][ver] = u.describe()
     return data

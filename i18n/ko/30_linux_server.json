@@ -1,0 +1,11 @@
+{
+  "{name}（FPM {sock}）": "{name}（FPM {sock}）",
+  "PHP {disp}（FPM {sock}）": "PHP {disp}（FPM {sock}）",
+  "[{name}] 是系统 PHP-FPM，需由 systemd 管理；请确认已安装对应 unit，或在 settings.service_units 中指定（如 {{\"php82\": \"php8.2-fpm.service\"}}）": "[{name}]은(는) 시스템 PHP-FPM이며 systemd로 관리해야 합니다. 해당 unit을 설치하거나 settings.service_units에 지정하세요(예: {{\"php82\": \"php8.2-fpm.service\"}})",
+  "已将 {name} 的 PHP 后端改为 {target}，备份保留于 .bak": "{name}의 PHP 백엔드를 {target}(으)로 변경했습니다(.bak 백업 유지)",
+  "已写入配置，但启用 symlink 失败：{err}": "설정은 썼지만 symlink 활성화에 실패했습니다: {err}",
+  "启用状态切换失败：{err}": "사용/중지 전환에 실패했습니다: {err}",
+  "该站点没有 fastcgi_pass（静态 / 纯前端站点无需指定 PHP 版本）": "이 사이트에 fastcgi_pass가 없습니다(정적/프론트 전용 사이트는 PHP 버전 불필요)",
+  "发行版布局（{kind}）下主配置应已 include {path}；phpvm 不自动改发行版 nginx.conf，请运维确认 include 后重试": "배포판 레이아웃({kind})에서는 주 설정이 이미 {path}를 include해야 합니다. phpvm은 배포판 nginx.conf를 자동으로 고치지 않습니다. include를 확인한 뒤 다시 시도하세요",
+  "未指定 PHP 端口或 socket": "PHP 포트 또는 socket이 지정되지 않았습니다"
+}

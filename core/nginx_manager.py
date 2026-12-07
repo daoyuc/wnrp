@@ -13,6 +13,7 @@ import os
 import re
 import time
 
+from . import nginx_layout as nl
 from . import process_utils as pu
 from .config import IS_WIN, WNRP_ROOT, brew_prefixes
 from .i18n import t
@@ -78,7 +79,7 @@ class NginxManager:
         """phpvm 站点管理基准目录 = 实际生效主配置所在目录：
         - root/Windows 布局（nginx 带 `-p <prefix>`）：主配置默认读
           <prefix>/conf/nginx.conf → 基准 = <prefix>/conf；
-        - brew 布局（无 -p）：主配置默认读 <prefix>/nginx.conf → 基准 = <prefix>。
+        - brew / system 布局（无 -p）：主配置默认读 <prefix>/nginx.conf → 基准 = <prefix>。
         """
         if IS_WIN or self.mode == "root":
             return os.path.join(self.prefix, "conf")
@@ -90,9 +91,26 @@ class NginxManager:
         return os.path.join(self.site_base, "nginx.conf")
 
     @property
+    def layout(self) -> nl.NginxSiteLayout:
+        """站点目录布局（Debian sites-enabled / RHEL conf.d / phpvm vhost）。"""
+        setting = "auto"
+        if self.config is not None:
+            try:
+                setting = str(self.config.get_setting(nl.LAYOUT_KEY, "auto") or "auto")
+            except (AttributeError, TypeError):
+                setting = "auto"
+        return nl.detect(
+            self.prefix, self.site_base, setting=setting, mode=self.mode)
+
+    @property
     def vhost_dir(self) -> str:
-        """phpvm 生成站点配置的目录（写入后需被主配置 include）。"""
-        return os.path.join(self.site_base, "vhost")
+        """phpvm 生成站点配置的目录（写入后需被主配置 include / symlink）。"""
+        return self.layout.available_dir
+
+    @property
+    def enabled_dir(self) -> str:
+        """Debian sites-enabled 目录；其它布局为空串。"""
+        return self.layout.enabled_dir or ""
 
     # ------------------------------------------------------------------ #
     # nginx 日志目录（UI 日志面板共用，唯一事实来源）
@@ -140,6 +158,8 @@ class NginxManager:
             else:
                 brew_root = os.path.dirname(os.path.dirname(self.prefix))
             cands.append(os.path.join(brew_root, "var", "log", "nginx"))
+        if self.mode == "system":
+            cands.append("/var/log/nginx")
         return cands
 
     # ------------------------------------------------------------------ #

@@ -126,9 +126,34 @@ services systemd-status [--refresh]  → 只读报告：后端（auto/native/sys
 ```
 
 **单元解析**：`settings.service_units` 的 `<version>` / `<kind>.<version>` / `<kind>` 键优先，
-其次是发行版默认候选名（nginx / php-fpm / php8.2-fpm / redis-server / mysql|mysqld|mariadb），
-用 `systemctl show <unit> -p LoadState --value` 确认存在；结果缓存在模块内，`--refresh` 或
-配置变更后清缓存。**不打包 unit 文件、不 sudo**；状态不缓存，PID 取 `MainPID`。
+其次由版本短名推导（`php82` → `php8.2-fpm.service` 等），再是发行版默认候选名
+（nginx / php-fpm / php8.2-fpm / redis-server / mysql|mysqld|mariadb），
+用 `systemctl show <unit> -p LoadState --value` 确认存在（`not-found` 不算）；
+结果缓存在模块内，`--refresh` 或配置变更后清缓存。**不打包 unit 文件、不 sudo**；
+状态不缓存，PID 取 `MainPID`。
+
+## 3c2. Linux 发行版建站布局与系统 PHP-FPM（ADR 43）
+
+```
+NginxManager.mode == "system"（PATH 上的发行版 nginx）
+  → nginx_layout.detect(settings.nginx_site_layout=auto|…)
+       Debian：available=sites-available，enabled=sites-enabled（symlink）
+       RHEL： available=conf.d（无 symlink）
+       其它：  available=<prefix>/vhost（与开发机一致）
+
+site create / write_vhost
+  → 写入 available_dir/<name>.conf
+  → Debian：ensure_enabled_link（相对 symlink → sites-enabled）
+  → include_status：认 sites-enabled / conf.d 为已覆盖
+  → 发行版布局未覆盖时 ensure_include **只报告、不改** nginx.conf
+
+PhpManager.scan_versions 额外扫 /usr/sbin/php-fpm*
+  → backend=fpm + socket=/run/php/phpX.Y-fpm.sock
+  → 建站 / site php：fastcgi_pass unix:…（优先于 TCP 端口）
+  → start：无 systemd unit 则拒绝进程直管（提示配 service_units）
+```
+
+**边界**：不是宝塔克隆 —— 不做 FTP / 防火墙 / cron / 一键装栈；远端继续走 SSH（ADR 24）。
 
 ## 3d. cgroup 硬限制（可选，ADR 31）
 

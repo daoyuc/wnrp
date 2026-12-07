@@ -1,0 +1,11 @@
+{
+  "{name}（FPM {sock}）": "{name}（FPM {sock}）",
+  "PHP {disp}（FPM {sock}）": "PHP {disp}（FPM {sock}）",
+  "[{name}] 是系统 PHP-FPM，需由 systemd 管理；请确认已安装对应 unit，或在 settings.service_units 中指定（如 {{\"php82\": \"php8.2-fpm.service\"}}）": "[{name}] 是系統 PHP-FPM，需由 systemd 管理；請確認已安裝對應 unit，或在 settings.service_units 中指定（如 {{\"php82\": \"php8.2-fpm.service\"}}）",
+  "已将 {name} 的 PHP 后端改为 {target}，备份保留于 .bak": "已將 {name} 的 PHP 後端改為 {target}，備份保留於 .bak",
+  "已写入配置，但启用 symlink 失败：{err}": "已寫入設定，但啟用 symlink 失敗：{err}",
+  "启用状态切换失败：{err}": "啟用狀態切換失敗：{err}",
+  "该站点没有 fastcgi_pass（静态 / 纯前端站点无需指定 PHP 版本）": "該站點沒有 fastcgi_pass（靜態 / 純前端站點無需指定 PHP 版本）",
+  "发行版布局（{kind}）下主配置应已 include {path}；phpvm 不自动改发行版 nginx.conf，请运维确认 include 后重试": "發行版佈局（{kind}）下主設定應已 include {path}；phpvm 不自動改發行版 nginx.conf，請運維確認 include 後重試",
+  "未指定 PHP 端口或 socket": "未指定 PHP 連接埠或 socket"
+}

@@ -44,7 +44,7 @@ class SiteWizardDialog(tk.Toplevel):
         self._step = 0
         self._busy = False
         self._finished = False
-        self._php_map: list[dict] = []   # {label, name, port}
+        self._php_map: list[dict] = []   # {label, name, port, socket}
         self._tpl_key = TEMPLATES[0]["key"]
         # 本次创建的改动记录（由 core/site_service 填充，供一键回滚）。
         # 注意：属性名不能叫 _rollback —— 会遮蔽同名方法 self._rollback()
@@ -433,6 +433,10 @@ class SiteWizardDialog(tk.Toplevel):
         sel = self._php_selected
         return sel["port"] if sel else None
 
+    def _selected_socket(self) -> str:
+        sel = self._php_selected
+        return (sel.get("socket") or "") if sel else ""
+
     # ------------------------------------------------------------------ #
     # 数据刷新
     # ------------------------------------------------------------------ #
@@ -528,15 +532,24 @@ class SiteWizardDialog(tk.Toplevel):
         running_default = None
         for v in versions or []:
             disp = v.display or ""
-            label = f"{v.name} · " + t("PHP {disp}（FastCGI 端口 {port}）", disp=disp, port=v.port)
-            self._php_map.append({"label": label, "name": v.name, "port": v.port})
+            sock = getattr(v, "socket", "") or ""
+            if sock:
+                label = f"{v.name} · " + t("PHP {disp}（FPM {sock}）",
+                                           disp=disp, sock=sock)
+            else:
+                label = f"{v.name} · " + t("PHP {disp}（FastCGI 端口 {port}）",
+                                           disp=disp, port=v.port)
+            self._php_map.append({
+                "label": label, "name": v.name, "port": v.port, "socket": sock,
+            })
             labels.append(label)
             if default is None:
                 default = label
             if getattr(v, "running", False) and running_default is None:
                 running_default = label
         none_label = t("不使用 PHP（静态 / 纯前端）")
-        self._php_map.append({"label": none_label, "name": None, "port": None})
+        self._php_map.append({"label": none_label, "name": None, "port": None,
+                              "socket": ""})
         labels.append(none_label)
 
         if not versions:
@@ -579,7 +592,8 @@ class SiteWizardDialog(tk.Toplevel):
             ssl_cert, ssl_key = cert_manager.cert_paths(real_doms[0])
         text = render_config(tpl["key"], server_name=" ".join(doms),
                              docroot=doc if root else "", port=self._selected_port(),
-                             ssl_cert=ssl_cert, ssl_key=ssl_key)
+                             ssl_cert=ssl_cert, ssl_key=ssl_key,
+                             socket=self._selected_socket())
         self.preview.configure(state="normal")
         self.preview.delete("1.0", "end")
         self.preview.insert("1.0", text)
@@ -626,8 +640,14 @@ class SiteWizardDialog(tk.Toplevel):
         file_path = os.path.join(self.vhost_mgr.vhost_dir, fname)
         self.conf_path = file_path
         self._fname = fname
-        php_txt = (t("{name}（FastCGI 端口 {port}）", name=sel["name"], port=sel["port"])
-                   if sel and sel["name"] else t("不使用 PHP"))
+        if sel and sel["name"]:
+            if sel.get("socket"):
+                php_txt = t("{name}（FPM {sock}）", name=sel["name"], sock=sel["socket"])
+            else:
+                php_txt = t("{name}（FastCGI 端口 {port}）",
+                            name=sel["name"], port=sel["port"])
+        else:
+            php_txt = t("不使用 PHP")
         lines = [
             t("域名：{v}", v=" ".join(doms) or t("（未填写）")),
             t("配置文件名：{v}", v=fname),
@@ -643,7 +663,7 @@ class SiteWizardDialog(tk.Toplevel):
         ]
         if os.path.exists(file_path):
             lines.append(t("\n注意：同名配置文件已存在，创建时将覆盖（原文件自动备份为 .bak）"))
-        if tpl["needs_php"] and not (sel and sel["port"]):
+        if tpl["needs_php"] and not (sel and sel["name"]):
             lines.append(t("\n[错误] 当前模板需要 PHP，但未选择任何 PHP 版本 —— 请返回第 1 步选择。"))
         self.summary.configure(state="normal")
         self.summary.delete("1.0", "end")
@@ -657,7 +677,7 @@ class SiteWizardDialog(tk.Toplevel):
             return
         tpl = self._tpl
         sel = self._php_selected
-        if tpl["needs_php"] and not (sel and sel["port"]):
+        if tpl["needs_php"] and not (sel and sel["name"]):
             messagebox.showwarning(
                 t("缺少 PHP 版本"),
                 t("模板 [{tpl}] 需要 PHP 解析，但未选择任何 PHP 版本。\n"
@@ -678,6 +698,7 @@ class SiteWizardDialog(tk.Toplevel):
             template_key=self._tpl["key"],
             docroot=self._docroot(),
             port=self._selected_port(),
+            socket=self._selected_socket(),
             conf_name=fname,
             https=bool(self.v_https.get()) and self._https_ok,
             hosts=bool(self.v_hosts.get()),

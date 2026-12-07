@@ -85,6 +85,18 @@ class UnitResolutionTest(unittest.TestCase):
             self.assertEqual(ss.unit_name("mysql", cfg), "mariadb.service")
             self.assertEqual(ss.unit_name("php", cfg, "php82"), "php8.2-fpm.service")
 
+    def test_derives_php_fpm_unit_from_version_name(self):
+        cfg = FakeConfig(settings={"service_backend": "systemd"})
+        def run(args, timeout=15):
+            if args[0] == "systemctl" and args[1] == "show":
+                if args[2] == "php8.2-fpm.service":
+                    return 0, "loaded", ""
+                return 0, "not-found", ""
+            return 1, "", ""
+        with mock.patch.object(ss, "available", return_value=True), \
+                mock.patch.object(ss.pu, "run_cmd", side_effect=run):
+            self.assertEqual(ss.unit_name("php", cfg, "php82"), "php8.2-fpm.service")
+
     def test_default_name_when_unit_exists(self):
         cfg = FakeConfig(settings={"service_backend": "systemd"})
         def run(args, timeout=15):

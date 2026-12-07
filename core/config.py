@@ -93,6 +93,9 @@ DEFAULT_SETTINGS = {
     "service_backend": "auto",
     # 按发行版覆盖 systemd 单元名：{"mysql": "mariadb.service", "php82": "php8.2-fpm.service"}
     "service_units": {},
+    # 系统包 nginx 的站点目录布局（ADR 43）：auto 时 Debian→sites-enabled、RHEL→conf.d，
+    # 非 system 模式始终 vhost/；可强制 vhost / sites-enabled / conf.d
+    "nginx_site_layout": "auto",
     # cgroup v2 硬限制（ADR 31）：默认 soft（只做 nginx 软限制）。切 hard 前需
     # 运维装好 tools/phpvm_quota_helper.py 并在 sudoers 放行；unit 必须显式配置。
     "quota_backend": "soft",

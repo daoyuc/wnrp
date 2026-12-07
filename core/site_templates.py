@@ -43,7 +43,7 @@ _PHP_LOCATION = r"""    location ~ \.php$ {
         fastcgi_param  REDIRECT_STATUS    200;
         fastcgi_param  SCRIPT_FILENAME    $document_root$fastcgi_script_name;
         fastcgi_index index.php;
-{{php_value}}        fastcgi_pass 127.0.0.1:{{port}};
+{{php_value}}        fastcgi_pass {{fastcgi_pass}};
     }
 """
 
@@ -343,15 +343,27 @@ def inject_quota(text: str, quota: dict, site_key: str) -> str:
         + body[match.end():]
 
 
+def fastcgi_pass_target(*, port: int | None = None, socket: str = "") -> str:
+    """拼 nginx ``fastcgi_pass`` 目标：优先 unix socket，否则 TCP 端口。"""
+    sock = (socket or "").strip()
+    if sock:
+        return sock if sock.startswith("unix:") else f"unix:{sock}"
+    if port:
+        return f"127.0.0.1:{int(port)}"
+    return ""
+
+
 def render_config(key: str, *, server_name: str, docroot: str,
                   port: int | None, ssl_cert: str = "", ssl_key: str = "",
-                  quota: dict | None = None, site_key: str = "") -> str:
+                  quota: dict | None = None, site_key: str = "",
+                  socket: str = "") -> str:
     """渲染完整 vhost 配置文件文本。
 
     server_name：已格式化的域名串（空格分隔，可含通配符）
     docroot    ：文档根；Windows 反斜杠会在此统一转正斜杠
                  （nginx 会把 ``\\w``/``\\a`` 当转义，写进配置就成坏路径）
-    port       ：FastCGI 端口（PHP 模板必填；非 PHP 模板可传 None）
+    port       ：FastCGI TCP 端口（与 socket 二选一；PHP 模板必填其一）
+    socket     ：PHP-FPM unix socket 路径（Linux 发行版常见）
     ssl_cert / ssl_key：非空时生成 HTTPS 变体（listen 443 ssl + 证书指令）
     quota / site_key：非空时把软限制指令（limit_rate / limit_req / limit_conn /
                  client_max_body_size / PHP_VALUE）注入 server 块与 php location
@@ -370,19 +382,23 @@ def render_config(key: str, *, server_name: str, docroot: str,
     php_value = site_quotas.php_value_directive(quota or {})
     body = body.replace("{{php_value}}", php_value)
 
+    fcgi = fastcgi_pass_target(port=port, socket=socket)
     replacements = {
         "server_name": server_name.strip(),
         # 统一正斜杠：调用方可能直接传 os.path.join 的结果（Windows 下是反斜杠），
         # 不转换会生成 root "C:\wnrp\..." 这类被 nginx 当转义解析的坏配置
         "docroot": docroot.strip().replace("\\", "/").rstrip("/"),
         "port": str(port) if port else "",
+        "fastcgi_pass": fcgi,
     }
     for token, value in replacements.items():
         body = body.replace("{{%s}}" % token, value)
 
-    # 若 PHP 模板缺端口却仍残留占位（异常），给出显式注释便于发现
+    # 若 PHP 模板缺后端却仍残留占位（异常），给出显式注释便于发现
     if "{{port}}" in body:
         body = body.replace("{{port}}", "0  # 未选择 PHP 版本")
+    if "{{fastcgi_pass}}" in body:
+        body = body.replace("{{fastcgi_pass}}", "127.0.0.1:0  # 未选择 PHP 版本")
     if "{{php_value}}" in body:
         body = body.replace("{{php_value}}", "")
     stamp = time.strftime("%Y-%m-%d %H:%M")

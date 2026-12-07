@@ -160,6 +160,9 @@ python3 cli.py site quota-hard-status --json
 python3 cli.py services systemd-status --json
 python3 cli.py config set settings.service_backend native   # 开发机强制进程直管
 python3 cli.py config set settings.service_units '{"mysql":"mariadb.service"}'
+# 发行版站点布局（ADR 43）：auto → Debian sites-enabled / RHEL conf.d
+python3 cli.py config set settings.nginx_site_layout auto
+python3 cli.py env --json   # 看 nginx.layout / php[].backend|socket
 
 python3 cli.py nginx test                # 任何改配置后都建议先跑
 ```

@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass
 
 from . import file_backup
+from . import nginx_layout as nl
 from .config import Config
 from .i18n import t
 from .nginx_manager import NginxManager
@@ -29,6 +30,8 @@ _RE_DOMAIN = re.compile(
 )
 # 匹配行首（可带缩进）fastcgi_pass 指向本机端口，保留行尾注释
 _RE_FCGI_LOCAL = re.compile(r"^(\s*)fastcgi_pass\s+127\.0\.0\.1:(\d+)(\s*;.*)$", re.M)
+# 任意 fastcgi_pass 目标（TCP / unix socket / upstream），用于站点级切换 PHP
+_RE_FCGI_ANY = re.compile(r"^(\s*)fastcgi_pass\s+(\S+)(\s*;.*)$", re.M)
 # 块内任意位置出现的 fastcgi_pass 目标（用于判断指向 upstream 名称）
 _RE_FCGI_TARGET = re.compile(r"^\s*fastcgi_pass\s+(\S+)\s*;", re.M)
 _RE_SERVER_NAME = re.compile(r"^\s*server_name\s+(.+?)\s*;\s*$", re.M)
@@ -90,7 +93,7 @@ class VhostManager:
 
     def __init__(self, config: Config | None = None):
         self.config = config or Config()
-        self.nginx = NginxManager()
+        self.nginx = NginxManager(self.config)
 
     # ------------------------------------------------------------------ #
     # 站点目录（派生自实际生效的 nginx 布局，而非硬编码 WNRP_ROOT）
@@ -114,19 +117,27 @@ class VhostManager:
     # 扫描
     # ------------------------------------------------------------------ #
     def scan_files(self, include_disabled: bool = False) -> list[str]:
-        """返回需扫描的配置文件：生效主配置 nginx.conf + 站点目录 vhost/*.conf。
+        """返回需扫描的配置文件：生效主配置 nginx.conf + 站点目录 *.conf。
 
-        include_disabled=True 时额外包含被禁用的 <name>.conf.disabled（用于面板展示与重新启用）。
+        include_disabled=True 时额外包含被禁用的站点：
+        - vhost/conf.d：``<name>.conf.disabled``；
+        - sites-enabled 布局：sites-available 下仍是 ``.conf``，靠缺 symlink 判定禁用。
         """
         files: list[str] = []
         if os.path.exists(self.main_conf):
             files.append(self.main_conf)
+        layout = self.nginx.layout
         if os.path.isdir(self.vhost_dir):
             for f in sorted(os.listdir(self.vhost_dir)):
+                path = os.path.join(self.vhost_dir, f)
                 if f.endswith(".conf"):
-                    files.append(os.path.join(self.vhost_dir, f))
+                    if include_disabled or nl.is_site_enabled(layout, path):
+                        files.append(path)
+                    elif layout.manages_symlink:
+                        # symlink 布局：未启用也保留 .conf 文件名，仅在 include_disabled 时收录
+                        pass
                 elif include_disabled and f.endswith(".conf" + self.DISABLED_SUFFIX):
-                    files.append(os.path.join(self.vhost_dir, f))
+                    files.append(path)
         return files
 
     def port_to_versions(self) -> dict[int, list[str]]:
@@ -149,9 +160,15 @@ class VhostManager:
                     text = f.read()
             except OSError:
                 continue
+            layout = self.nginx.layout
             for block in _iter_server_blocks(text):
                 entry = _parse_block(block, path, port_versions, self.conf_dir)
-                entry.disabled = path.endswith(self.DISABLED_SUFFIX)
+                if path.endswith(self.DISABLED_SUFFIX):
+                    entry.disabled = True
+                elif layout.manages_symlink:
+                    entry.disabled = not nl.is_site_enabled(layout, path)
+                else:
+                    entry.disabled = False
                 entries.append(entry)
         return entries
 
@@ -258,7 +275,8 @@ class VhostManager:
         """把站点配置写入站点目录/<filename>。
 
         已存在时先备份为 <filename>.bak（不覆盖删除）。
-        返回 {path, existed, backup, ok, message}。
+        Debian sites-enabled 布局还会确保 sites-enabled 下有相对 symlink。
+        返回 {path, existed, backup, ok, message, enabled_link, link_changed}。
         """
         self.ensure_vhost_dir()
         path = os.path.join(self.vhost_dir, filename)
@@ -269,11 +287,22 @@ class VhostManager:
                 backup = file_backup.backup(path)
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(content)
-            return {"path": path, "existed": existed, "backup": backup,
-                    "ok": True, "message": t("已写入")}
         except OSError as e:
             return {"path": path, "existed": existed, "backup": backup,
-                    "ok": False, "message": t("写入失败：{err}", err=e)}
+                    "ok": False, "message": t("写入失败：{err}", err=e),
+                    "enabled_link": "", "link_changed": False}
+        link_res = nl.ensure_enabled_link(self.nginx.layout, path)
+        if not link_res.get("ok"):
+            return {"path": path, "existed": existed, "backup": backup,
+                    "ok": False,
+                    "message": t("已写入配置，但启用 symlink 失败：{err}",
+                                 err=link_res.get("message") or ""),
+                    "enabled_link": link_res.get("path") or "",
+                    "link_changed": False}
+        return {"path": path, "existed": existed, "backup": backup,
+                "ok": True, "message": t("已写入"),
+                "enabled_link": link_res.get("path") or "",
+                "link_changed": bool(link_res.get("changed"))}
 
     # ------------------------------------------------------------------ #
     # 站点级操作（启用/禁用、切换 PHP 版本）
@@ -287,11 +316,16 @@ class VhostManager:
         return ""
 
     def set_site_enabled(self, path: str, enabled: bool) -> dict:
-        """启用 / 禁用站点：重命名配置文件（<name>.conf ↔ <name>.conf.disabled）。
+        """启用 / 禁用站点。
 
-        nginx 只 include *.conf，改名后该站点即不再加载（重新启用只需改回）。
-        返回 {ok, path, message}；nginx -t 失败时自动改回原名。
+        - vhost / conf.d：重命名 ``<name>.conf`` ↔ ``<name>.conf.disabled``；
+        - sites-enabled：只动 symlink，sites-available 文件保留。
+
+        返回 {ok, path, message}；nginx -t 失败时自动还原。
         """
+        layout = self.nginx.layout
+        if layout.manages_symlink:
+            return self._set_site_enabled_symlink(path, enabled)
         disabled = path.endswith(self.DISABLED_SUFFIX)
         if enabled and not disabled:
             return {"ok": True, "path": path, "message": t("站点已处于启用状态")}
@@ -318,12 +352,51 @@ class VhostManager:
         verb = t("已启用") if enabled else t("已禁用")
         return {"ok": True, "path": target, "message": f"{verb}：{os.path.basename(target)}"}
 
-    def set_site_php(self, path: str, server_name: str, new_port: int) -> dict:
-        """把指定 server 块的 fastcgi_pass 端口改为 new_port（站点级切换 PHP 版本）。
+    def _set_site_enabled_symlink(self, path: str, enabled: bool) -> dict:
+        """Debian：用 sites-enabled symlink 启用 / 禁用。"""
+        layout = self.nginx.layout
+        currently = nl.is_site_enabled(layout, path)
+        if enabled and currently:
+            return {"ok": True, "path": path, "message": t("站点已处于启用状态")}
+        if not enabled and not currently:
+            return {"ok": True, "path": path, "message": t("站点已处于禁用状态")}
+        if enabled:
+            res = nl.ensure_enabled_link(layout, path)
+        else:
+            res = nl.remove_enabled_link(layout, path)
+        if not res.get("ok"):
+            return {"ok": False, "path": path,
+                    "message": t("启用状态切换失败：{err}",
+                                 err=res.get("message") or "")}
+        output = (self.nginx.test_config() or "").strip()
+        if output and "failed" in output.lower():
+            # 还原：启用失败则摘链，禁用失败则补回
+            if enabled:
+                nl.remove_enabled_link(layout, path)
+            else:
+                nl.ensure_enabled_link(layout, path)
+            return {"ok": False, "path": path,
+                    "message": t("nginx -t 校验失败，已还原：{output}", output=output)}
+        verb = t("已启用") if enabled else t("已禁用")
+        return {"ok": True, "path": path,
+                "message": f"{verb}：{os.path.basename(path)}"}
+
+    def set_site_php(self, path: str, server_name: str, new_port: int | None = None,
+                     *, socket: str = "", fastcgi_pass: str = "") -> dict:
+        """把指定 server 块的 fastcgi_pass 改为目标 PHP（端口或 unix socket）。
 
         只改目标 server 块（同文件多 server 时互不影响）；改前备份 .bak，
         nginx -t 失败自动还原。返回 {ok, message, backup}。
         """
+        if fastcgi_pass:
+            target_pass = fastcgi_pass.strip()
+        elif socket:
+            target_pass = f"unix:{socket.strip()}"
+        elif new_port is not None:
+            target_pass = f"127.0.0.1:{int(new_port)}"
+        else:
+            return {"ok": False, "backup": None,
+                    "message": t("未指定 PHP 端口或 socket")}
         try:
             with open(path, "r", encoding="utf-8") as f:
                 text = f.read()
@@ -343,12 +416,12 @@ class VhostManager:
         start, end, block = target
 
         def _sub(m: re.Match) -> str:
-            return f"{m.group(1)}fastcgi_pass 127.0.0.1:{new_port}{m.group(3)}"
+            return f"{m.group(1)}fastcgi_pass {target_pass}{m.group(3)}"
 
-        new_block, count = _RE_FCGI_LOCAL.subn(_sub, block)
+        new_block, count = _RE_FCGI_ANY.subn(_sub, block)
         if count == 0:
             return {"ok": False, "backup": None,
-                    "message": t("该站点没有指向 127.0.0.1 的 fastcgi_pass"
+                    "message": t("该站点没有 fastcgi_pass"
                                  "（静态 / 纯前端站点无需指定 PHP 版本）")}
         backup = ""
         try:
@@ -365,8 +438,8 @@ class VhostManager:
             return {"ok": False, "backup": None,
                     "message": t("nginx -t 校验失败，已自动还原：{output}", output=output)}
         return {"ok": True, "backup": backup,
-                "message": t("已将 {name} 的 PHP 端口改为 {port}，备份保留于 .bak",
-                             name=server_name, port=new_port)}
+                "message": t("已将 {name} 的 PHP 后端改为 {target}，备份保留于 .bak",
+                             name=server_name, target=target_pass)}
 
     # ------------------------------------------------------------------ #
     # include 自动检测 / 补全（针对「实际生效的 nginx.conf」）
@@ -397,7 +470,12 @@ class VhostManager:
             return info
         targets = [m.group(1).strip().strip('"').strip("'") for m in _RE_INCLUDE.finditer(http)]
         info["lines"] = targets
-        vhost = os.path.normpath(self.vhost_dir)
+        layout = self.nginx.layout
+        info["layout"] = layout.kind
+        # 覆盖目录：写入目录；Debian 另认 sites-enabled（主配置通常 include 它）
+        covered_dirs = {os.path.normpath(self.vhost_dir)}
+        if layout.enabled_dir:
+            covered_dirs.add(os.path.normpath(layout.enabled_dir))
         conf_root = os.path.normpath(self.conf_dir)
         for target in targets:
             # 注意：变量名不要用 t —— 会遮蔽 i18n 的 t() 翻译函数（历史缺陷）
@@ -405,7 +483,7 @@ class VhostManager:
             if not head:
                 continue
             full = head if os.path.isabs(head) else os.path.join(conf_root, head)
-            if os.path.normpath(full) == vhost:
+            if os.path.normpath(full) in covered_dirs:
                 info["covered"] = True
                 break
         if not info["covered"]:
@@ -422,6 +500,9 @@ class VhostManager:
     def ensure_include(self) -> dict:
         """若生效 nginx.conf 未 include 站点目录，在 http 块内自动补一行（绝对路径）。
 
+        发行版 sites-enabled / conf.d 布局**不**自动改主配置（避免与包管理器冲突），
+        未覆盖时只报告。自定义 vhost 布局仍自动注入。
+
         改前备份 nginx.conf → <name>.bak。返回
         {changed, ok, message, backup}。校验失败回滚由调用方（向导）负责。
         """
@@ -429,6 +510,15 @@ class VhostManager:
         if status["covered"]:
             return {"changed": False, "ok": True,
                     "message": t("生效 nginx.conf 已 include 站点目录，无需修改"), "backup": None}
+        layout = self.nginx.layout
+        if layout.kind in (nl.LAYOUT_SITES, nl.LAYOUT_CONFD):
+            expect = layout.enabled_dir or self.vhost_dir
+            return {"changed": False, "ok": False,
+                    "message": t(
+                        "发行版布局（{kind}）下主配置应已 include {path}；"
+                        "phpvm 不自动改发行版 nginx.conf，请运维确认 include 后重试",
+                        kind=layout.kind, path=expect),
+                    "backup": None}
         if not os.path.exists(self.main_conf):
             return {"changed": False, "ok": False,
                     "message": t("未找到生效主配置 {path}，无法自动补 include，请手动配置",

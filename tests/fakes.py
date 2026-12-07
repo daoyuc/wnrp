@@ -25,13 +25,25 @@ class FakeNginx:
 
     def __init__(self, prefix: str, test_output: str = SUCCESS):
         self.prefix = prefix
+        self.mode = "root"
         self.site_base = os.path.join(prefix, "conf")
         self.main_conf = os.path.join(self.site_base, "nginx.conf")
         self.vhost_dir = os.path.join(self.site_base, "vhost")
+        self.enabled_dir = ""
         self.exe = os.path.join(prefix, "nginx.exe")
         self.test_output = test_output
         self.running = False
         self.reload_count = 0
+
+    @property
+    def layout(self):
+        from core.nginx_layout import NginxSiteLayout
+        return NginxSiteLayout(
+            kind="vhost",
+            available_dir=self.vhost_dir,
+            enabled_dir=self.enabled_dir or None,
+            manages_symlink=bool(self.enabled_dir),
+        )
 
     def test_config(self) -> str:
         return self.test_output

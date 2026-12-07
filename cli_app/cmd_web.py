@@ -394,7 +394,7 @@ def cmd_diag_all(a, r: Result) -> Result:
 
 
 def _plan_site(a, r: Result):
-    """解析并校验建站参数，返回 (doms, tpl, docroot, port, php_name, conf_name)。"""
+    """解析并校验建站参数，返回 (doms, tpl, docroot, port, php_name, conf, socket)。"""
     doms = [d.strip().lower() for d in (a.domain or "").split() if d.strip()]
     if not doms:
         r.fail("请提供 --domain（可多个，空格分隔）")
@@ -419,7 +419,7 @@ def _plan_site(a, r: Result):
     if tpl.get("root_suffix") and not os.path.isdir(docroot):
         r.note(f"文档根 {docroot} 不存在；若项目入口就在项目根目录，"
                "请改用 --template php")
-    port, php_name = None, None
+    port, php_name, socket = None, None, ""
     if a.no_php:
         port = None
     elif a.port:
@@ -434,6 +434,7 @@ def _plan_site(a, r: Result):
         if v is None:
             return None
         port, php_name = v.port, v.name
+        socket = getattr(v, "socket", "") or ""
     elif tpl.get("needs_php", True):
         r.fail("该模板需要 PHP：请用 --php <版本名> 指定，"
                "或加 --no-php 明确创建静态站点")
@@ -441,10 +442,11 @@ def _plan_site(a, r: Result):
     conf = (a.conf or safe_conf_base(doms[0]) + ".conf").strip()
     if not conf.endswith(".conf"):
         conf += ".conf"
-    return doms, tpl, docroot, port, php_name, conf
+    return doms, tpl, docroot, port, php_name, conf, socket
 
 
-def _to_site_plan(a, doms, tpl, docroot, port, conf, r: Result | None = None):
+def _to_site_plan(a, doms, tpl, docroot, port, conf, r: Result | None = None,
+                  socket: str = ""):
     """CLI 参数 → core 建站计划；配额参数非法时经 ``r.fail`` 返回 None。
 
     策略保持 CLI 的严格口径：生效主配置缺失时 include 记为失败
@@ -459,6 +461,7 @@ def _to_site_plan(a, doms, tpl, docroot, port, conf, r: Result | None = None):
         return None
     return site_service.SitePlan(
         domains=doms, template_key=tpl["key"], docroot=docroot, port=port,
+        socket=socket or "",
         conf_name=conf, https=bool(getattr(a, "https", False)),
         hosts=bool(getattr(a, "hosts", False)),
         reload=not getattr(a, "no_reload", False),
@@ -471,8 +474,8 @@ def cmd_site_render(a, r: Result) -> Result:
     plan = _plan_site(a, r)
     if plan is None:
         return r
-    doms, tpl, docroot, port, php_name, conf = plan
-    site_plan = _to_site_plan(a, doms, tpl, docroot, port, conf, r)
+    doms, tpl, docroot, port, php_name, conf, socket = plan
+    site_plan = _to_site_plan(a, doms, tpl, docroot, port, conf, r, socket=socket)
     if site_plan is None:
         return r
     content, cert_res = site_service.render_config_for(site_plan)
@@ -480,8 +483,8 @@ def cmd_site_render(a, r: Result) -> Result:
         return r.fail((cert_res or {}).get("message", "配置渲染失败"),
                       cert=cert_res or {})
     r.data = {"template": tpl["key"], "domains": doms, "docroot": docroot,
-              "port": port, "php": php_name, "conf": conf, "https": bool(a.https),
-              "content": content}
+              "port": port, "php": php_name, "socket": socket, "conf": conf,
+              "https": bool(a.https), "content": content}
     r.say(content)
     return r
 
@@ -490,10 +493,10 @@ def cmd_site_create(a, r: Result) -> Result:
     plan = _plan_site(a, r)
     if plan is None:
         return r
-    doms, tpl, docroot, port, php_name, conf = plan
+    doms, tpl, docroot, port, php_name, conf, socket = plan
     cfg = c.new_config()
     vm = c.new_vhost_manager(cfg)
-    site_plan = _to_site_plan(a, doms, tpl, docroot, port, conf, r)
+    site_plan = _to_site_plan(a, doms, tpl, docroot, port, conf, r, socket=socket)
     if site_plan is None:
         return r
 
@@ -504,7 +507,8 @@ def cmd_site_create(a, r: Result) -> Result:
                           cert=cert_res or {})
         r.data = {"dry_run": True, "template": tpl["key"], "domains": doms,
                   "docroot": docroot, "port": port, "php": php_name,
-                  "conf": conf, "path": os.path.join(vm.vhost_dir, conf),
+                  "socket": socket, "conf": conf,
+                  "path": os.path.join(vm.vhost_dir, conf),
                   "hosts": [d for d in doms if not d.startswith("*.")],
                   "content": content}
         r.say(f"[dry-run] 将写入 {os.path.join(vm.vhost_dir, conf)}")
@@ -622,10 +626,12 @@ def cmd_site_php(a, r: Result) -> Result:
     v = _pick_php(pm, a.php, r)
     if v is None:
         return r
-    res = vm.set_site_php(e.file, e.server_name, v.port)
+    sock = getattr(v, "socket", "") or ""
+    res = vm.set_site_php(e.file, e.server_name, None if sock else v.port,
+                          socket=sock)
     r.ok = bool(res.get("ok"))
     r.data = {"site": e.file, "server_name": e.server_name,
-              "php": v.name, "port": v.port, **res}
+              "php": v.name, "port": v.port, "socket": sock, **res}
     if not res.get("ok"):
         r.data["error"] = res.get("message", "")
     r.say(res.get("message", ""))

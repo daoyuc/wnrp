@@ -10,7 +10,9 @@
 - macOS / Linux：WNRP_ROOT 下 php* 目录优先；其次自动发现 Homebrew keg
   （/opt/homebrew/opt/php@X.Y …，二进制在 dir/bin 或 dir/sbin）。
   brew 版本默认不带独立 ini 时以 PHP 编译默认配置运行（对应 brew 的
-  /opt/homebrew/etc/php/<ver>/php.ini）。
+  /opt/homebrew/etc/php/<ver>/php.ini）；
+- Linux 发行版：再探测系统包 PHP-FPM（``/usr/sbin/php-fpmX.Y`` +
+  ``/run/php/phpX.Y-fpm.sock``），backend=fpm，启停走 systemd（ADR 30/43）。
 """
 import glob
 import os
@@ -95,12 +97,22 @@ class PhpVersion:
     name: str            # 目录名/短名：php / php56 / php74 / php82 ...
     display: str         # PHP 版本号，如 8.2.4
     dir: str             # 版本根目录（绝对路径）
-    cgi: str             # php-cgi 可执行文件完整路径
+    cgi: str             # php-cgi / php-fpm 可执行文件完整路径
     ini: str             # FastCGI 配置文件路径（"" 表示使用 PHP 编译默认配置）
-    port: int            # 当前配置端口
+    port: int            # 当前配置端口（FPM 时仍保留映射，建站优先用 socket）
     running: bool = False
     pid: int | None = None
     error: str = ""      # `php -v` 失败时的可读原因（如缺少动态库）；空表示正常
+    backend: str = "cgi"  # "cgi"（php-cgi TCP）| "fpm"（发行版 PHP-FPM）
+    socket: str = ""      # FPM unix socket 路径；空表示走 TCP port
+
+
+def fastcgi_target(v: PhpVersion) -> str:
+    """该版本写入 nginx 的 ``fastcgi_pass`` 目标。"""
+    sock = (getattr(v, "socket", "") or "").strip()
+    if sock:
+        return sock if sock.startswith("unix:") else f"unix:{sock}"
+    return f"127.0.0.1:{int(v.port)}"
 
 
 # 版本号：display（8.2.4）优先，目录名（php85）只在 display 不可用时兜底
@@ -224,6 +236,89 @@ def _brew_etc_ini(d: str) -> str:
     return ""
 
 
+# --------------------------------------------------------------------------- #
+# Linux 发行版 PHP-FPM 发现（Debian/Ubuntu / RHEL 常见路径）
+# --------------------------------------------------------------------------- #
+_RE_FPM_VER = re.compile(
+    r"(?:^|/)php-fpm(\d+(?:\.\d+)?)(?:$)|(?:^|/)php(\d+(?:\.\d+)?)-fpm(?:$)")
+
+
+def _fpm_series_from_path(path: str) -> str:
+    """从可执行路径抽出系列号：``php-fpm8.2`` / ``php8.2-fpm`` → ``8.2``。"""
+    base = os.path.basename(path)
+    m = re.fullmatch(r"php-fpm(\d+(?:\.\d+)?)", base)
+    if m:
+        return m.group(1)
+    m = re.fullmatch(r"php(\d+(?:\.\d+)?)-fpm", base)
+    if m:
+        return m.group(1)
+    return ""
+
+
+def _fpm_short_name(series: str) -> str:
+    """``8.2`` → ``php82``；空系列 → ``php``。"""
+    if not series:
+        return "php"
+    parts = series.split(".")
+    if len(parts) >= 2:
+        return f"php{parts[0]}{parts[1]}"
+    return f"php{parts[0]}"
+
+
+def _fpm_socket_candidates(series: str) -> list[str]:
+    """常见 socket 候选（存在才用）。"""
+    cands: list[str] = []
+    if series:
+        cands += [
+            f"/run/php/php{series}-fpm.sock",
+            f"/var/run/php/php{series}-fpm.sock",
+            f"/run/php-fpm/php{series}-fpm.sock",
+        ]
+    cands += [
+        "/run/php/php-fpm.sock",
+        "/run/php-fpm/www.sock",
+        "/var/run/php-fpm/www.sock",
+    ]
+    return cands
+
+
+def _discover_system_fpm() -> list[tuple[str, str, str, str]]:
+    """扫描系统 PHP-FPM：返回 [(name, fpm_bin, socket, series), ...]。
+
+    仅 posix；Windows 返回空。同名时不覆盖（WNRP/brew 优先）。
+    """
+    if IS_WIN:
+        return []
+    bins: list[str] = []
+    for pattern in ("/usr/sbin/php-fpm[0-9]*", "/usr/sbin/php[0-9]*-fpm",
+                    "/usr/sbin/php-fpm"):
+        bins.extend(sorted(glob.glob(pattern)))
+    # 去重并保序
+    seen_bin: set[str] = set()
+    out: list[tuple[str, str, str, str]] = []
+    for exe in bins:
+        if not os.path.isfile(exe) or not os.access(exe, os.X_OK):
+            continue
+        real = os.path.realpath(exe)
+        if real in seen_bin:
+            continue
+        seen_bin.add(real)
+        series = _fpm_series_from_path(exe)
+        sock = ""
+        for cand in _fpm_socket_candidates(series):
+            if os.path.exists(cand):
+                sock = cand
+                break
+        # socket 暂时不存在也可能是 FPM 未启动——仍登记，建站时写 unix: 路径
+        if not sock and series:
+            sock = f"/run/php/php{series}-fpm.sock"
+        elif not sock:
+            sock = "/run/php-fpm/www.sock"
+        name = _fpm_short_name(series)
+        out.append((name, exe, sock, series))
+    return out
+
+
 class PhpManager:
     def __init__(self, config: Config):
         self.config = config
@@ -265,8 +360,9 @@ class PhpManager:
         return list(found.values())
 
     def scan_versions(self) -> list[PhpVersion]:
-        """扫描全部候选目录，自动发现版本。"""
+        """扫描全部候选目录，自动发现版本（含 Linux 系统包 PHP-FPM）。"""
         self.versions = []
+        seen_names: set[str] = set()
         for d, is_brew in self._candidate_dirs():
             base = os.path.basename(d)
             name = base if not is_brew else _brew_name(base)
@@ -282,8 +378,41 @@ class PhpManager:
                     cgi=cgi,
                     ini=ini,
                     port=self.config.get_port(name),
+                    backend="cgi",
                 )
             )
+            seen_names.add(name)
+        for name, exe, sock, series in _discover_system_fpm():
+            if name in seen_names:
+                # 已有同名 WNRP/brew 版本时，改用 php{series}-fpm 避免覆盖
+                alt = f"php{series.replace('.', '')}-fpm" if series else "php-fpm"
+                if alt in seen_names:
+                    continue
+                name = alt
+            # FPM 的「目录」取可执行文件所在目录；ini 尽量找发行版 conf
+            ini = ""
+            if series:
+                for cand in (
+                    f"/etc/php/{series}/fpm/php.ini",
+                    f"/etc/php/{series}/php.ini",
+                    f"/etc/php.ini",
+                ):
+                    if os.path.exists(cand):
+                        ini = cand
+                        break
+            self.versions.append(
+                PhpVersion(
+                    name=name,
+                    display="",
+                    dir=os.path.dirname(exe),
+                    cgi=exe,
+                    ini=ini,
+                    port=self.config.get_port(name),
+                    backend="fpm",
+                    socket=sock,
+                )
+            )
+            seen_names.add(name)
         # 默认版本（php）保持最前，其余按名称排序
         self.versions.sort(key=lambda v: (v.name != "php", v.name))
         self._dedupe_same_binary()
@@ -453,6 +582,12 @@ class PhpManager:
         unit = self._systemd_unit(v)
         if unit:
             return unit.start()
+        if getattr(v, "backend", "cgi") == "fpm":
+            raise RuntimeError(t(
+                "[{name}] 是系统 PHP-FPM，需由 systemd 管理；"
+                "请确认已安装对应 unit，或在 settings.service_units 中指定"
+                "（如 {{\"php82\": \"php8.2-fpm.service\"}}）",
+                name=v.name))
         running, pid = self.get_status(v)
         if running:
             return t("[{name}] 已在运行（PID {pid}，端口 {port}）",

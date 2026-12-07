@@ -120,6 +120,12 @@
    "core/redis_manager.py"
   ]
  },
+ "1 = 单进程（旧行为）；2–8 = 同一端口同时处理的请求数。修改后需重启对应 PHP 版本。": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
+  ]
+ },
  "127.0.0.1:端口（按版本配置，见 PHP 版本管理页）": {
   "count": 1,
   "files": [
@@ -566,6 +572,12 @@
    "ui/about_panel.py"
   ]
  },
+ "PHP {disp}（FPM {sock}）": {
+  "count": 1,
+  "files": [
+   "ui/site_wizard.py"
+  ]
+ },
  "PHP {disp}（FastCGI 端口 {port}）": {
   "count": 1,
   "files": [
@@ -624,6 +636,12 @@
   "count": 1,
   "files": [
    "core/service_group.py"
+  ]
+ },
+ "PHP 并发 worker 数已设为 {n}（重启对应 PHP 版本后生效）": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
   ]
  },
  "PHP 推荐设置 · {name}": {
@@ -878,6 +896,12 @@
    "core/tuning.py"
   ]
  },
+ "Windows 版 php-cgi 不支持多 worker，始终为单进程。": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
+  ]
+ },
  "Windows 用 select 事件模型，连接数上限就是 1024，写更大只会告警": {
   "count": 1,
   "files": [
@@ -1088,6 +1112,12 @@
   "count": 1,
   "files": [
    "ui/mail_panel.py"
+  ]
+ },
+ "[{name}] 是系统 PHP-FPM，需由 systemd 管理；请确认已安装对应 unit，或在 settings.service_units 中指定（如 {{\"php82\": \"php8.2-fpm.service\"}}）": {
+  "count": 1,
+  "files": [
+   "core/php_manager.py"
   ]
  },
  "[{name}] 未在运行": {
@@ -1469,7 +1499,7 @@
   ]
  },
  "nginx -t 校验失败，已还原：{output}": {
-  "count": 1,
+  "count": 2,
   "files": [
    "core/vhost_manager.py"
   ]
@@ -1770,6 +1800,12 @@
   "count": 1,
   "files": [
    "core/php_installer.py"
+  ]
+ },
+ "{name}（FPM {sock}）": {
+  "count": 1,
+  "files": [
+   "ui/site_wizard.py"
   ]
  },
  "{name}（FastCGI 端口 {port}）": {
@@ -3639,6 +3675,12 @@
    "ui/main_window_tools.py"
   ]
  },
+ "发行版布局（{kind}）下主配置应已 include {path}；phpvm 不自动改发行版 nginx.conf，请运维确认 include 后重试": {
+  "count": 1,
+  "files": [
+   "core/vhost_manager.py"
+  ]
+ },
  "取消": {
   "count": 12,
   "files": [
@@ -4088,6 +4130,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "启用状态切换失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/vhost_manager.py"
   ]
  },
  "启用站点": {
@@ -5227,6 +5275,12 @@
    "ui/nginx_panel.py"
   ]
  },
+ "已写入配置，但启用 symlink 失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/vhost_manager.py"
+  ]
+ },
  "已写入，立即重启 [{name}]？": {
   "count": 1,
   "files": [
@@ -5398,7 +5452,7 @@
   ]
  },
  "已启用": {
-  "count": 5,
+  "count": 6,
   "files": [
    "ui/extension_dialog.py",
    "core/vhost_manager.py",
@@ -5531,7 +5585,7 @@
    "ui/run_log_panel.py"
   ]
  },
- "已将 {name} 的 PHP 端口改为 {port}，备份保留于 .bak": {
+ "已将 {name} 的 PHP 后端改为 {target}，备份保留于 .bak": {
   "count": 1,
   "files": [
    "core/vhost_manager.py"
@@ -5888,7 +5942,7 @@
   ]
  },
  "已禁用": {
-  "count": 1,
+  "count": 2,
   "files": [
    "core/vhost_manager.py"
   ]
@@ -8370,6 +8424,12 @@
    "ui/ssh_panel.py"
   ]
  },
+ "未指定 PHP 端口或 socket": {
+  "count": 1,
+  "files": [
+   "core/vhost_manager.py"
+  ]
+ },
  "未指定域名": {
   "count": 1,
   "files": [
@@ -8869,7 +8929,7 @@
   ]
  },
  "正在切换 {name} 的 PHP 版本…": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/vhost_panel.py"
   ]
@@ -9176,6 +9236,12 @@
    "ui/diag_dialog.py",
    "ui/dialogs.py",
    "ui/plugins/site_health_panel.py"
+  ]
+ },
+ "每个 PHP 版本的并发 worker 数：": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
   ]
  },
  "每次请求都检查文件时间戳（默认 2 秒），改完代码刷新即生效": {
@@ -9994,13 +10060,13 @@
   ]
  },
  "站点已处于启用状态": {
-  "count": 1,
+  "count": 2,
   "files": [
    "core/vhost_manager.py"
   ]
  },
  "站点已处于禁用状态": {
-  "count": 1,
+  "count": 2,
   "files": [
    "core/vhost_manager.py"
   ]
@@ -10940,6 +11006,12 @@
    "core/site_service.py"
   ]
  },
+ "该站点没有 fastcgi_pass（静态 / 纯前端站点无需指定 PHP 版本）": {
+  "count": 1,
+  "files": [
+   "core/vhost_manager.py"
+  ]
+ },
  "该站点没有可用的项目根目录：{path}": {
   "count": 1,
   "files": [
@@ -10962,12 +11034,6 @@
   "count": 3,
   "files": [
    "ui/vhost_panel.py"
-  ]
- },
- "该站点没有指向 127.0.0.1 的 fastcgi_pass（静态 / 纯前端站点无需指定 PHP 版本）": {
-  "count": 1,
-  "files": [
-   "core/vhost_manager.py"
   ]
  },
  "该能力当前仅支持 Windows（写入用户「启动」目录）。": {

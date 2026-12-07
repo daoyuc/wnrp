@@ -415,13 +415,27 @@ class VhostPanel(ttk.Frame):
         self._menu.add_separator()
 
         self._php_menu.delete(0, "end")
-        ports = dict(self.vhost_mgr.config.ports)
-        if entry.port is None:
+        has_fcgi = entry.port is not None
+        if not has_fcgi:
+            try:
+                with open(entry.file, "r", encoding="utf-8", errors="replace") as fh:
+                    has_fcgi = "fastcgi_pass" in fh.read()
+            except OSError:
+                has_fcgi = False
+        versions = list(getattr(self.php_mgr, "versions", None) or [])
+        if not has_fcgi:
             self._php_menu.add_command(label=t("（该站点无 fastcgi_pass）"),
                                        state="disabled")
+        elif versions:
+            for v in versions:
+                sock = getattr(v, "socket", "") or ""
+                mark = "✔ " if (entry.port is not None and not sock
+                                 and v.port == entry.port) else ""
+                self._php_menu.add_command(
+                    label=f"{mark}{v.name} · {sock or v.port}",
+                    command=lambda vv=v: self._set_php_version(vv))
         else:
-            for name in sorted(ports):
-                port = ports[name]
+            for name, port in sorted(self.vhost_mgr.config.ports.items()):
                 mark = "✔ " if port == entry.port else ""
                 self._php_menu.add_command(
                     label=f"{mark}{name} · {port}",
@@ -599,6 +613,17 @@ class VhostPanel(ttk.Frame):
             return
         self._run_op(
             lambda: self.vhost_mgr.set_site_php(entry.file, entry.server_name, port),
+            t("正在切换 {name} 的 PHP 版本…", name=entry.server_name))
+
+    def _set_php_version(self, version) -> None:
+        entry = self._selected()
+        if not entry:
+            return
+        sock = getattr(version, "socket", "") or ""
+        self._run_op(
+            lambda: self.vhost_mgr.set_site_php(
+                entry.file, entry.server_name,
+                None if sock else version.port, socket=sock),
             t("正在切换 {name} 的 PHP 版本…", name=entry.server_name))
 
     def _remove_hosts(self) -> None:

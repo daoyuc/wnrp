@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import cert_manager, file_backup, hosts_manager
-from . import nginx_conf, site_quotas, site_templates
+from . import nginx_conf, nginx_layout, site_quotas, site_templates
 from .config import Config
 from .i18n import t
 from .vhost_manager import VhostManager, safe_conf_base
@@ -47,6 +47,8 @@ class SitePlan:
     template_key: str
     docroot: str
     port: int | None = None
+    #: PHP-FPM unix socket（优先于 port；Linux 发行版布局）
+    socket: str = ""
     conf_name: str = ""
     https: bool = False
     hosts: bool = False
@@ -129,7 +131,7 @@ def render_config_for(plan: SitePlan,
     content = site_templates.render_config(
         plan.template_key, server_name=" ".join(plan.domains), docroot=plan.docroot,
         port=plan.port, ssl_cert=ssl_cert, ssl_key=ssl_key,
-        quota=plan.quotas, site_key=site_key)
+        quota=plan.quotas, site_key=site_key, socket=plan.socket or "")
     return content, cert_step
 
 
@@ -400,8 +402,13 @@ def rollback_site(rb: SiteRollback, config: Config | None = None) -> list[dict]:
         out.append({"target": "vhost", "path": path, "ok": ok, "backup": backup,
                     "message": "" if ok else t("还原失败：{path}（备份 {backup}）",
                                                path=path, backup=backup)})
+    vm_for_layout = None
     for path in list(reversed(rb.created)):
         try:
+            # Debian：先摘 sites-enabled symlink，再删 sites-available 文件
+            if vm_for_layout is None:
+                vm_for_layout = VhostManager(config)
+            nginx_layout.remove_enabled_link(vm_for_layout.nginx.layout, path)
             if os.path.isfile(path):
                 os.remove(path)
             out.append({"target": "created", "path": path, "ok": True,

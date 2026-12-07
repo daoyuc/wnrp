@@ -120,6 +120,8 @@ def _php_dict(v) -> dict:
         "cgi": v.cgi,
         "ini": v.ini,
         "error": v.error,
+        "backend": getattr(v, "backend", "cgi") or "cgi",
+        "socket": getattr(v, "socket", "") or "",
     }
 
 
@@ -152,6 +154,7 @@ def _nginx() -> NginxManager:
 
 def _nginx_dict(ng: NginxManager, with_version: bool = True) -> dict:
     running, pids = ng.get_status()
+    layout = ng.layout.as_dict() if hasattr(ng, "layout") else {}
     return {
         "running": running,
         "pids": pids,
@@ -162,6 +165,8 @@ def _nginx_dict(ng: NginxManager, with_version: bool = True) -> dict:
         "conf_dir": ng.conf_dir,
         "main_conf": ng.main_conf,
         "vhost_dir": ng.vhost_dir,
+        "enabled_dir": getattr(ng, "enabled_dir", "") or "",
+        "layout": layout,
         "logs_dir": ng.logs_dir,
         "version": ng.get_version() if (with_version and os.path.exists(ng.exe)) else "",
     }
