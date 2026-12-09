@@ -13,6 +13,7 @@ from .base import (
     ColumnInfo,
     DriverError,
     Filter,
+    IndexInfo,
     QueryResult,
     TableInfo,
     build_where,
@@ -82,6 +83,62 @@ class SqliteFileDriver:
             for c in cols
         ]
 
+    def list_indexes(self, table: str, database: str = "") -> list[IndexInfo]:
+        tbl = (table or "").strip()
+        if not tbl:
+            raise DriverError(t("请指定表名"))
+        out: list[IndexInfo] = []
+        try:
+            idx_list = self._mgr.query(
+                f"PRAGMA index_list({quote_ident(tbl, engine='sqlite')})",
+                limit=200,
+            )
+            for row in idx_list.rows:
+                # seq, name, unique, origin, partial
+                if len(row) < 3:
+                    continue
+                idx_name = str(row[1] or "")
+                unique = bool(row[2])
+                origin = str(row[3] or "") if len(row) > 3 else ""
+                info = self._mgr.query(
+                    f"PRAGMA index_info({quote_ident(idx_name, engine='sqlite')})",
+                    limit=100,
+                )
+                if not info.rows:
+                    out.append(IndexInfo(
+                        name=idx_name, column="", unique=unique,
+                        index_type=origin, seq=1,
+                    ))
+                else:
+                    for col_row in info.rows:
+                        # seqno, cid, name
+                        seq = int(col_row[0]) + 1 if col_row and col_row[0] is not None else 1
+                        col_name = str(col_row[2] or "") if len(col_row) > 2 else ""
+                        out.append(IndexInfo(
+                            name=idx_name, column=col_name, unique=unique,
+                            index_type=origin, seq=seq,
+                        ))
+        except Exception as e:  # noqa: BLE001
+            raise DriverError(str(e)) from e
+        return out
+
+    def table_ddl(self, table: str, database: str = "") -> str:
+        tbl = (table or "").strip()
+        if not tbl:
+            raise DriverError(t("请指定表名"))
+        lit = "'" + tbl.replace("'", "''") + "'"
+        try:
+            res = self._mgr.query(
+                f"SELECT sql FROM sqlite_master WHERE name = {lit} "
+                "AND type IN ('table', 'view')",
+                limit=1,
+            )
+            if res.rows and res.rows[0] and res.rows[0][0]:
+                return str(res.rows[0][0])
+        except Exception as e:  # noqa: BLE001
+            raise DriverError(str(e)) from e
+        return ""
+
     def select_table(self, table: str, *, database: str = "",
                      filters: Optional[list[Filter]] = None,
                      order: str = "",
@@ -105,7 +162,8 @@ class SqliteFileDriver:
                f"{where}{order_sql} LIMIT {lim + 1} OFFSET {off}")
         return self.query(sql, limit=lim)
 
-    def query(self, sql: str, *, limit: int = 200) -> QueryResult:
+    def query(self, sql: str, *, database: str = "",
+              limit: int = 200) -> QueryResult:
         lim = clamp_limit(limit)
         t0 = time.perf_counter()
         try:

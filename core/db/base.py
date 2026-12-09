@@ -33,6 +33,15 @@ class TableInfo:
 
 
 @dataclass
+class IndexInfo:
+    name: str
+    column: str = ""
+    unique: bool = False
+    index_type: str = ""
+    seq: int = 1
+
+
+@dataclass
 class QueryResult:
     columns: list[str] = field(default_factory=list)
     rows: list[list[Any]] = field(default_factory=list)

@@ -181,13 +181,59 @@ def select_rows(conn_id: str, table: str, *, database: str = "",
     }
 
 
-def query_sql(conn_id: str, sql: str, *, limit: int = 200,
-              password: str = "") -> dict:
+def table_info(conn_id: str, table: str, *, database: str = "",
+               password: str = "") -> dict:
+    """一次性返回表的列定义、索引与 DDL（减少 GUI 往返次数）。"""
     conn = _load_secret(conn_id, password_override=password)
     driver = _driver(conn)
-    result = driver.query(sql, limit=limit)
+    cols = driver.list_columns(table, database=database)
+    indexes = []
+    try:
+        indexes = driver.list_indexes(table, database=database)
+    except DriverError:
+        indexes = []
+    ddl = ""
+    try:
+        ddl = driver.table_ddl(table, database=database)
+    except DriverError:
+        ddl = ""
     return {
         "connection": store.public(conn),
+        "database": database or conn.get("database") or "",
+        "table": table,
+        "columns": [
+            {
+                "name": c.name,
+                "type": c.type,
+                "nullable": c.nullable,
+                "primary_key": c.primary_key,
+                "default": c.default,
+                "extra": c.extra,
+            }
+            for c in cols
+        ],
+        "indexes": [
+            {
+                "name": idx.name,
+                "column": idx.column,
+                "unique": idx.unique,
+                "type": idx.index_type,
+                "seq": idx.seq,
+            }
+            for idx in indexes
+        ],
+        "ddl": ddl,
+    }
+
+
+def query_sql(conn_id: str, sql: str, *, database: str = "",
+              limit: int = 200, password: str = "") -> dict:
+    conn = _load_secret(conn_id, password_override=password)
+    driver = _driver(conn)
+    result = driver.query(sql, database=database, limit=limit)
+    return {
+        "connection": store.public(conn),
+        "database": database or conn.get("database") or "",
         "columns": result.columns,
         "rows": result.rows,
         "truncated": result.truncated,

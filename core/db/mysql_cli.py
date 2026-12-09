@@ -15,7 +15,7 @@ import tempfile
 import time
 from typing import Optional
 
-from core import file_backup
+from core import file_backup, process_utils
 from core.i18n import t
 
 from .base import (
@@ -23,6 +23,7 @@ from .base import (
     ColumnInfo,
     DriverError,
     Filter,
+    IndexInfo,
     QueryResult,
     TableInfo,
     build_where,
@@ -130,6 +131,53 @@ class MysqlCliDriver:
             ))
         return cols
 
+    def list_indexes(self, table: str, database: str = "") -> list[IndexInfo]:
+        db = (database or self.conn.get("database") or "").strip()
+        if not db:
+            raise DriverError(t("请指定数据库（--database）"))
+        tbl = (table or "").strip()
+        if not tbl:
+            raise DriverError(t("请指定表名"))
+        fq = f"{quote_ident(db)}.{quote_ident(tbl)}"
+        res = self._exec(f"SHOW INDEX FROM {fq}", expect_table=True)
+        col_idx = {c.lower(): i for i, c in enumerate(res.columns)}
+        out: list[IndexInfo] = []
+        for row in res.rows:
+            def _get(key: str, default: str = "") -> str:
+                idx = col_idx.get(key)
+                if idx is None or idx >= len(row):
+                    return default
+                return "" if row[idx] is None else str(row[idx])
+
+            non_unique = _get("non_unique", "1")
+            seq_raw = _get("seq_in_index", "1")
+            try:
+                seq = int(seq_raw)
+            except ValueError:
+                seq = 1
+            out.append(IndexInfo(
+                name=_get("key_name"),
+                column=_get("column_name"),
+                unique=(non_unique == "0"),
+                index_type=_get("index_type"),
+                seq=seq,
+            ))
+        return out
+
+    def table_ddl(self, table: str, database: str = "") -> str:
+        db = (database or self.conn.get("database") or "").strip()
+        if not db:
+            raise DriverError(t("请指定数据库（--database）"))
+        tbl = (table or "").strip()
+        if not tbl:
+            raise DriverError(t("请指定表名"))
+        fq = f"{quote_ident(db)}.{quote_ident(tbl)}"
+        res = self._exec(f"SHOW CREATE TABLE {fq}", expect_table=True)
+        if res.rows and len(res.rows[0]) >= 2:
+            # mysql --batch --raw may return literal \n in SHOW CREATE TABLE
+            return str(res.rows[0][1] or "").replace("\\n", "\n")
+        return ""
+
     def select_table(self, table: str, *, database: str = "",
                      filters: Optional[list[Filter]] = None,
                      order: str = "",
@@ -166,22 +214,23 @@ class MysqlCliDriver:
         res.sql = sql.replace(f"LIMIT {lim + 1}", f"LIMIT {lim}")
         return res
 
-    def query(self, sql: str, *, limit: int = 200) -> QueryResult:
+    def query(self, sql: str, *, database: str = "",
+              limit: int = 200) -> QueryResult:
         """只读自由 SQL：仅允许单条 SELECT/SHOW/DESCRIBE/EXPLAIN/WITH。"""
         text = (sql or "").strip().rstrip(";")
         if not text or ";" in text:
             raise DriverError(t("只允许单条只读语句"))
-        head = text.split(None, 1)[0].lower()
+        head = _first_keyword(text)
         if head not in ("select", "show", "describe", "desc", "explain", "with"):
             raise DriverError(t("自由 SQL 仅允许 SELECT / SHOW / DESCRIBE / EXPLAIN / WITH"))
         lim = clamp_limit(limit)
         # 外层包一层限制行数（SHOW 等可能不支持，失败则原样执行再截断）
         wrapped = f"SELECT * FROM ({text}) AS _phpvm_q LIMIT {lim + 1}"
         try:
-            res = self._exec(wrapped, expect_table=True)
+            res = self._exec(wrapped, expect_table=True, database=database)
             res.sql = text
         except DriverError:
-            res = self._exec(text, expect_table=True)
+            res = self._exec(text, expect_table=True, database=database)
             res.sql = text
         if len(res.rows) > lim:
             res.rows = res.rows[:lim]
@@ -200,7 +249,7 @@ class MysqlCliDriver:
         return ""
 
     def _exec(self, sql: str, *, expect_table: bool = False,
-              timeout: float = 30.0) -> QueryResult:
+              timeout: float = 30.0, database: str = "") -> QueryResult:
         cnf = self._write_cnf()
         t0 = time.perf_counter()
         try:
@@ -212,20 +261,23 @@ class MysqlCliDriver:
                 "--default-character-set=utf8mb4",
                 "-e", sql,
             ]
-            db = (self.conn.get("database") or "").strip()
+            db = (database or self.conn.get("database") or "").strip()
             if db:
                 argv.extend(["--database", db])
             try:
-                proc = subprocess.run(
-                    argv,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=timeout,
-                    check=False,
-                    env=_clean_env(),
-                )
+                run_kw: dict = {
+                    "capture_output": True,
+                    "text": True,
+                    "encoding": "utf-8",
+                    "errors": "replace",
+                    "timeout": timeout,
+                    "check": False,
+                    "env": _clean_env(),
+                }
+                flags = process_utils.no_window_flags()
+                if flags:
+                    run_kw["creationflags"] = flags
+                proc = subprocess.run(argv, **run_kw)
             except subprocess.TimeoutExpired as e:
                 raise DriverError(t("查询超时（{sec}s）", sec=int(timeout)),
                                   kind="timeout") from e
@@ -276,6 +328,27 @@ class MysqlCliDriver:
                 pass
             raise
         return path
+
+
+def _first_keyword(sql: str) -> str:
+    """去掉前导注释与空白后取首关键字（小写）。"""
+    s = (sql or "").lstrip()
+    while s:
+        if s.startswith("--") or s.startswith("#"):
+            nl = s.find("\n")
+            if nl < 0:
+                return ""
+            s = s[nl + 1:].lstrip()
+        elif s.startswith("/*"):
+            end = s.find("*/")
+            if end < 0:
+                return ""
+            s = s[end + 2:].lstrip()
+        else:
+            break
+    if not s:
+        return ""
+    return s.split(None, 1)[0].strip("(;").lower()
 
 
 def _lit(value: str) -> str:

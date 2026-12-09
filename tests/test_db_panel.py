@@ -1,14 +1,18 @@
 # -*- coding: utf-8 -*-
-"""数据库面板：模块登记、导入与自动刷新契约。"""
+"""数据库面板：模块登记、SQLyog 编辑器/工具逻辑、结构 DDL 与自动刷新契约。"""
+import csv
+import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from unittest import mock
 
 from core import i18n as _i18n
 from core import modules
-from core.db import store
+from core.db import facade, mysql_cli, store
 from tests import tk_support
+from ui import db_sql_utils as sqlu
 
 
 class DbModuleTest(unittest.TestCase):
@@ -57,10 +61,155 @@ class DbFilterComposeTest(unittest.TestCase):
         self.assertIn("_filter_col_cb", build)
         self.assertIn("EmptyState", build)
         self.assertIn("写操作的审计会出现在这里", build)
+        # 确认已使用 QueueDrainer 而不是手写轮询
+        init_src = inspect.getsource(db_panel.DbPanel.__init__)
+        self.assertIn("QueueDrainer", init_src)
+
+
+class DbSqlUtilsTest(unittest.TestCase):
+    """SQLyog 编辑器纯逻辑：多语句切分、光标提取、高亮、格式化、导出与排序。"""
+
+    def test_split_statements_ignores_strings_and_comments(self):
+        sql = (
+            "-- comment with ; semicolon\n"
+            "SELECT 'a;b' AS x FROM t1;\n"
+            "/* block ; comment */\n"
+            "SELECT \"c;d\" FROM t2 WHERE name = 'o''reilly;1';\n"
+            "SELECT 3"
+        )
+        stmts = sqlu.split_statements(sql)
+        self.assertEqual(len(stmts), 3)
+        self.assertIn("SELECT 'a;b'", stmts[0][2])
+        self.assertIn("FROM t2", stmts[1][2])
+        self.assertEqual(stmts[2][2], "SELECT 3")
+
+    def test_extract_statement_at_cursor(self):
+        sql = "SELECT 1;\n\nSELECT 2;\nSELECT 3;"
+        # 光标在第一条语句中
+        self.assertEqual(sqlu.extract_statement_at(sql, 4), "SELECT 1")
+        # 光标在第一条分号后
+        self.assertEqual(sqlu.extract_statement_at(sql, 9), "SELECT 1")
+        # 光标在第二条语句中
+        pos2 = sql.index("SELECT 2") + 3
+        self.assertEqual(sqlu.extract_statement_at(sql, pos2), "SELECT 2")
+        # 光标在末尾
+        self.assertEqual(sqlu.extract_statement_at(sql, len(sql)), "SELECT 3")
+
+    def test_tokenize_sql_kinds(self):
+        sql = "-- hi\nSELECT COUNT(*) FROM users WHERE id = 42 AND name = 'alice'"
+        toks = sqlu.tokenize_sql(sql)
+        kinds = {k for k, _s, _e in toks}
+        self.assertTrue({"comment", "keyword", "function", "number", "string"} <= kinds)
+
+    def test_format_sql_preserves_strings_and_uppercases_keywords(self):
+        raw = "select id, name from users where status = 'select from' and age > 18 order by id desc;"
+        formatted = sqlu.format_sql(raw)
+        self.assertIn("SELECT id, name", formatted)
+        self.assertIn("\nFROM users", formatted)
+        self.assertIn("\nWHERE status = 'select from'", formatted)
+        self.assertIn("\n  AND age > 18", formatted)
+        self.assertIn("\nORDER BY id DESC;", formatted)
+
+    def test_generate_sql_templates(self):
+        s_mysql = sqlu.generate_sql("select", "users", database="app",
+                                    columns=["id", "email"], engine="mysql")
+        self.assertIn("`app`.`users`", s_mysql)
+        self.assertIn("`id`, `email`", s_mysql)
+
+        s_sqlite = sqlu.generate_sql("ddl", "users", engine="sqlite")
+        self.assertIn("sqlite_master", s_sqlite)
+
+        s_cnt = sqlu.generate_sql("count", "orders", engine="sqlite")
+        self.assertIn('COUNT(*)', s_cnt)
+        self.assertIn('"orders"', s_cnt)
+
+    def test_row_formatters_and_csv_export(self):
+        cols = ["id", "name", "note"]
+        row = [1, "Alice", "NULL"]
+        self.assertEqual(sqlu.format_row_tsv(row), "1\tAlice\tNULL")
+        parsed = json.loads(sqlu.format_row_json(cols, row))
+        self.assertEqual(parsed, {"id": 1, "name": "Alice", "note": None})
+
+        ins = sqlu.format_row_insert("users", cols, [1, "O'Neil", None], engine="sqlite")
+        self.assertEqual(
+            ins,
+            'INSERT INTO "users" ("id", "name", "note") VALUES (\'1\', \'O\'\'Neil\', NULL);',
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            out_path = os.path.join(td, "out.csv")
+            n = sqlu.export_rows_csv(out_path, cols, [[1, "Alice", "ok"], [2, "Bob", None]])
+            self.assertEqual(n, 2)
+            with open(out_path, "r", encoding="utf-8-sig", newline="") as f:
+                rows = list(csv.reader(f))
+            self.assertEqual(rows[0], cols)
+            self.assertEqual(rows[1], ["1", "Alice", "ok"])
+            self.assertEqual(rows[2], ["2", "Bob", ""])
+
+    def test_sort_rows_numeric_and_nulls_last(self):
+        rows = [["10", "b"], ["2", "a"], ["NULL", "z"], ["1", "c"]]
+        asc = sqlu.sort_rows(rows, 0, reverse=False)
+        self.assertEqual([r[0] for r in asc], ["1", "2", "10", "NULL"])
+        desc = sqlu.sort_rows(rows, 0, reverse=True)
+        self.assertEqual([r[0] for r in desc], ["10", "2", "1", "NULL"])
+
+    def test_mysql_first_keyword_skips_comments(self):
+        self.assertEqual(
+            mysql_cli._first_keyword("-- comment\n/* block */ SELECT 1"),
+            "select",
+        )
+        self.assertEqual(mysql_cli._first_keyword("# hash\nSHOW TABLES"), "show")
+
+
+class DbTableInfoSqliteTest(unittest.TestCase):
+    """验证 facade.table_info（列 + 索引 + DDL）与 query_sql(database=...)。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        env = mock.patch.dict(os.environ, {
+            "PHPVM_DB_CONNECTIONS": os.path.join(self._tmp.name, "db_connections.json"),
+            "PHPVM_DB_AUDIT_DIR": os.path.join(self._tmp.name, "db_audit"),
+        })
+        env.start()
+        self.addCleanup(env.stop)
+        from core import file_backup
+        mock.patch.object(file_backup, "set_secret_permissions", return_value=True).start()
+        self.addCleanup(mock.patch.stopall)
+
+        self._db_path = os.path.join(self._tmp.name, "demo.sqlite")
+        con = sqlite3.connect(self._db_path)
+        con.execute(
+            "CREATE TABLE users ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "email TEXT NOT NULL UNIQUE, "
+            "name TEXT DEFAULT ''"
+            ")"
+        )
+        con.execute("CREATE INDEX idx_users_name ON users(name)")
+        con.execute("INSERT INTO users (email, name) VALUES ('a@b.com', 'Alice')")
+        con.commit()
+        con.close()
+
+        added = facade.add_connection({"name": "demo", "engine": "sqlite", "path": self._db_path})
+        self._cid = added["connection"]["id"]
+
+    def test_table_info_returns_columns_indexes_and_ddl(self):
+        info = facade.table_info(self._cid, "users", database="main")
+        col_names = [c["name"] for c in info["columns"]]
+        self.assertEqual(col_names, ["id", "email", "name"])
+        idx_names = {i["name"] for i in info["indexes"]}
+        self.assertIn("idx_users_name", idx_names)
+        self.assertIn("CREATE TABLE users", info["ddl"])
+
+    def test_query_sql_accepts_database_param(self):
+        res = facade.query_sql(self._cid, "SELECT email, name FROM users", database="main")
+        self.assertEqual(res["columns"], ["email", "name"])
+        self.assertEqual(res["rows"], [["a@b.com", "Alice"]])
 
 
 class DbPanelSmokeTest(unittest.TestCase):
-    """无显示环境时跳过；有显示时真建一次面板。"""
+    """无显示环境时跳过；有显示时真建一次面板并验证多标签、排序、结构与主题切换。"""
 
     def setUp(self):
         self._lang = _i18n.current_language()
@@ -80,7 +229,7 @@ class DbPanelSmokeTest(unittest.TestCase):
     def tearDown(self):
         _i18n.set_language(self._lang)
 
-    def test_panel_builds_and_reloads(self):
+    def test_panel_builds_and_exercises_sqlyog_features(self):
         if not tk_support.has_display():
             self.skipTest("no display")
         try:
@@ -88,17 +237,57 @@ class DbPanelSmokeTest(unittest.TestCase):
         except Exception:  # noqa: BLE001
             self.skipTest("no display")
         try:
+            from ui import theme
             from ui.db_panel import DbPanel
             store.add({"name": "app", "engine": "sqlite",
                        "path": os.path.join(self._tmp.name, "missing.sqlite")})
-            # path 文件可不存在：列表只读本地清单
             notes = []
             panel = DbPanel(root, lambda msg, level="info": notes.append((msg, level)))
             self.assertTrue(hasattr(panel, "auto_refresh"))
             self.assertTrue(hasattr(panel, "refresh_theme"))
             panel.auto_refresh()
             self.assertEqual(len(panel._connections), 1)
+
+            # 多标签编辑器：新建、设置 SQL、格式化、历史、关闭
+            self.assertEqual(panel._editor.tab_count(), 1)
+            panel._editor.new_tab(title="Tab 2", initial_sql="select 1 from dual;")
+            self.assertEqual(panel._editor.tab_count(), 2)
+            panel._editor.format_current()
+            self.assertIn("SELECT 1", panel._editor.current_statement())
+            panel._editor.push_history("SELECT 1;")
+            panel._editor.close_current_tab()
+            self.assertEqual(panel._editor.tab_count(), 1)
+
+            # 结果网格渲染 + 列排序
+            panel._render_grid({
+                "columns": ["id", "name"],
+                "rows": [["10", "Bob"], ["2", "Alice"]],
+                "elapsed_ms": 1.5,
+                "truncated": False,
+            }, mode="sql")
+            panel._sort_grid_by("id")
+            self.assertEqual([r[0] for r in panel._grid_rows], ["2", "10"])
+
+            # 结构 + 索引 + DDL 渲染
+            panel._render_structure({
+                "columns": [{"name": "id", "type": "INTEGER", "nullable": False, "primary_key": True}],
+                "indexes": [{"name": "idx_id", "column": "id", "unique": True, "type": "BTREE"}],
+                "ddl": "CREATE TABLE demo (id INTEGER PRIMARY KEY);",
+            })
+            self.assertEqual(len(panel._coltree.get_children()), 1)
+            self.assertEqual(len(panel._idxtree.get_children()), 1)
+
+            # 消息历史
+            panel._append_message(ctx="app/main", ok=True, rows=2, ms=1.5,
+                                  detail="SELECT * FROM demo", sql="SELECT * FROM demo")
+            self.assertEqual(len(panel._msgtree.get_children()), 1)
+
+            # 明/暗主题热切换
+            theme.set_mode("dark")
             panel.refresh_theme()
+            theme.set_mode("light")
+            panel.refresh_theme()
+
             panel.destroy()
         finally:
             tk_support.destroy_root(root)

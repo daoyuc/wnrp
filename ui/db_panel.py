@@ -1,16 +1,17 @@
 # -*- coding: utf-8 -*-
-"""「数据库」页：连接清单 + 只读浏览（表 / 结构 / 数据 / 审计）。
+"""「数据库」页：SQLyog 风格对象浏览器 + 多标签 SQL 编辑器 + 多页签结果区。
 
 契约（主窗口 / 主题系统）：
 
 - ``auto_refresh()``：只重载本地连接清单，不探测远端库；
-- ``refresh_theme()``：主题切换时重设 Treeview 斑马纹。
+- ``refresh_theme()``：主题切换时重设 Treeview 斑马纹、编辑器与 DDL 语法着色。
 
-安全边界：库操作全部在 worker 线程；密码只经对话框内存传入 facade，
-不写日志、不进命令行；写路径（DML/DDL）本面板未开放（ADR 28）。
+安全边界：库操作全部在 worker 线程并经 ``QueueDrainer`` 回主线程；密码只经对话框
+内存传入 facade，不写日志、不进命令行；写路径（DML/DDL）本面板未开放（ADR 28）。
 """
 from __future__ import annotations
 
+import datetime
 import queue
 import threading
 import time
@@ -20,13 +21,27 @@ from tkinter import filedialog, messagebox, ttk
 from core.db import facade
 from core.db.base import DriverError
 from core.i18n import t
+
 from . import theme
 from . import widgets as w
-from .window_utils import rearm_poll
+from .db_editor import (
+    SqlEditorPane,
+    apply_sql_highlight,
+    configure_sql_text_theme,
+)
+from .db_sql_utils import (
+    export_rows_csv,
+    format_row_insert,
+    format_row_json,
+    format_row_tsv,
+    generate_sql,
+    sort_rows,
+)
+from .window_utils import QueueDrainer, fit_window
 
-_POLL_MS = 120
 _BUSY_TIMEOUT = 60.0
-_PAGE = 100
+_DEFAULT_PAGE = 100
+_PAGE_SIZES = ("100", "200", "500")
 
 # 筛选控件：展示名 → facade DSL 算子（底层仍走 col=op:value）
 _FILTER_OPS: tuple[tuple[str, str], ...] = (
@@ -41,7 +56,7 @@ _NULL_OPS = frozenset({"isnull", "notnull"})
 
 
 class DbPanel(ttk.Frame):
-    """数据库连接与只读浏览面板。"""
+    """SQLyog 风格数据库连接、多标签 SQL 编辑器与只读浏览面板。"""
 
     def __init__(self, master, notify):
         super().__init__(master, padding=8)
@@ -49,23 +64,51 @@ class DbPanel(ttk.Frame):
         self._queue: queue.Queue = queue.Queue()
         self._busy = False
         self._busy_since = 0.0
-        self._connections: list = []
+        self._connections: list[dict] = []
         self._selected: dict | None = None
-        self._tables: list = []
         self._database = tk.StringVar(value="")
+        self._current_table = ""
+        self._tree_filter = tk.StringVar(value="")
+
+        # 对象浏览器缓存（按 (cid, db) 存表清单，按 (cid, db, tbl) 存结构缓存）
+        self._node_meta: dict[str, dict] = {}
+        self._tables_cache: dict[tuple[str, str], list[dict]] = {}
+        self._table_info_cache: dict[tuple[str, str, str], dict] = {}
+
+        # 表数据筛选与结果集状态
         self._filter_col = tk.StringVar(value="")
         self._filter_op = tk.StringVar(value=t("等于"))
         self._filter_val = tk.StringVar(value="")
+        self._page_size_var = tk.StringVar(value=str(_DEFAULT_PAGE))
         self._status = tk.StringVar(value=t("就绪"))
+        self._grid_info = tk.StringVar(value="")
         self._offset = 0
         self._has_more = False
-        self._current_table = ""
+        self._grid_mode = "table"  # "table" | "sql"
+        self._grid_columns: list[str] = []
+        self._grid_rows: list[list] = []
+        self._sort_col: str | None = None
+        self._sort_desc = False
+        self._ctx_row_iid: str = ""
+        self._ctx_col_idx: int = 0
+
+        # 消息历史
+        self._msg_sql_by_iid: dict[str, str] = {}
+
+        # 审计页延迟加载
         self._audit_tab_index: int | None = None
         self._audit_loaded = False
-        self._build()
-        self.reload()
-        self._poll()
 
+        self._build()
+        self._drainer = QueueDrainer(
+            self, self._queue, self._on_bg_item,
+            active_ms=80, idle_ms=400,
+        )
+        self._drainer.start()
+        self.reload()
+
+    # ------------------------------------------------------------------ #
+    # 界面构建（SQLyog 三区布局：左对象树 + 右上多标签编辑器 + 右下多页签结果）
     # ------------------------------------------------------------------ #
     def _build(self) -> None:
         header = w.PageHeader(
@@ -89,72 +132,75 @@ class DbPanel(ttk.Frame):
          self.btn_reload) = tb.buttons
 
         body = ttk.PanedWindow(self, orient="horizontal")
-        body.pack(fill="both", expand=True, pady=(theme.PAD_MD, 0))
+        body.pack(fill="both", expand=True, pady=(theme.PAD_SM, 0))
 
+        # ---- 左侧：SQLyog 对象浏览器 ----
         left = ttk.Frame(body)
         body.add(left, weight=1)
-        head = ttk.Frame(left)
-        head.pack(fill="x")
-        ttk.Label(head, text=t("连接"), style="Section.TLabel").pack(side="left")
-        self._ccount = ttk.Label(head, text="", style="CardDim.TLabel")
+        lhead = ttk.Frame(left)
+        lhead.pack(fill="x")
+        ttk.Label(lhead, text=t("对象浏览器"),
+                  style="Section.TLabel").pack(side="left")
+        self._ccount = ttk.Label(lhead, text="", style="CardDim.TLabel")
         self._ccount.pack(side="right")
-        self._ctree = ttk.Treeview(
-            left, columns=("engine", "target"),
-            show="tree headings", selectmode="browse", height=14,
-        )
-        self._ctree.heading("#0", text=t("名称"))
-        self._ctree.heading("engine", text=t("引擎"))
-        self._ctree.heading("target", text=t("目标"))
-        self._ctree.column("#0", width=120)
-        self._ctree.column("engine", width=70, stretch=False)
-        self._ctree.column("target", width=160)
-        self._ctree.pack(fill="both", expand=True, side="left")
-        csb = ttk.Scrollbar(left, orient="vertical", command=self._ctree.yview)
-        csb.pack(side="right", fill="y")
-        self._ctree.configure(yscrollcommand=csb.set)
-        self._ctree.bind("<<TreeviewSelect>>", lambda e: self._on_pick_conn())
 
-        right = ttk.Frame(body)
+        # 表 / 视图快速过滤框
+        srow = ttk.Frame(left)
+        srow.pack(fill="x", pady=(theme.PAD_XS, theme.PAD_XS))
+        self._tree_filter_entry = ttk.Entry(
+            srow, textvariable=self._tree_filter,
+        )
+        self._tree_filter_entry.pack(side="left", fill="x", expand=True)
+        ttk.Button(
+            srow, text="×", width=2, style="Toolbar.TButton",
+            command=lambda: self._tree_filter.set(""),
+        ).pack(side="left", padx=(theme.PAD_XS, 0))
+        self._tree_filter.trace_add("write", lambda *_a: self._apply_tree_filter())
+
+        owrap = ttk.Frame(left)
+        owrap.pack(fill="both", expand=True)
+        self._otree = ttk.Treeview(
+            owrap, columns=("meta",),
+            show="tree headings", selectmode="browse", height=18,
+        )
+        self._otree.heading("#0", text=t("对象"))
+        self._otree.heading("meta", text=t("信息"))
+        self._otree.column("#0", width=180, minwidth=120)
+        self._otree.column("meta", width=85, stretch=False, anchor="e")
+        osb = ttk.Scrollbar(owrap, orient="vertical", command=self._otree.yview)
+        osb.pack(side="right", fill="y")
+        self._otree.configure(yscrollcommand=osb.set)
+        self._otree.pack(side="left", fill="both", expand=True)
+
+        self._otree.bind("<<TreeviewSelect>>", self._on_tree_select)
+        self._otree.bind("<<TreeviewOpen>>", self._on_tree_open)
+        self._otree.bind("<Double-1>", self._on_tree_double_click)
+        self._otree.bind("<Button-3>", self._on_tree_right_click)
+        self._otree.bind("<Button-2>", self._on_tree_right_click)
+        self._tree_menu = tk.Menu(self._otree, tearoff=0)
+
+        # ---- 右侧：上下分栏（上：多标签 SQL 编辑器；下：结果 / 结构 / 消息 / 审计） ----
+        right = ttk.PanedWindow(body, orient="vertical")
         body.add(right, weight=3)
 
-        dbrow = ttk.Frame(right)
-        dbrow.pack(fill="x")
-        ttk.Label(dbrow, text=t("数据库"), style="PageSub.TLabel").pack(side="left")
-        self._db_cb = ttk.Combobox(dbrow, textvariable=self._database, width=24)
-        self._db_cb.pack(side="left", padx=(theme.PAD_XS, theme.PAD_SM))
-        # 选库即加载表，不再要用户点「加载表」
-        self._db_cb.bind("<<ComboboxSelected>>", lambda e: self._load_tables())
-
-        mid = ttk.PanedWindow(right, orient="horizontal")
-        mid.pack(fill="both", expand=True, pady=(theme.PAD_SM, 0))
-
-        tblf = ttk.Frame(mid)
-        mid.add(tblf, weight=1)
-        ttk.Label(tblf, text=t("表 / 视图"), style="Section.TLabel").pack(anchor="w")
-        self._ttree = ttk.Treeview(
-            tblf, columns=("kind", "rows"),
-            show="tree headings", selectmode="browse", height=12,
+        self._editor = SqlEditorPane(
+            right,
+            on_run_statements=self._run_sql_statements,
+            on_status=lambda msg: self._status.set(msg),
         )
-        self._ttree.heading("#0", text=t("名称"))
-        self._ttree.heading("kind", text=t("类型"))
-        self._ttree.heading("rows", text=t("约行数"))
-        self._ttree.column("#0", width=140)
-        self._ttree.column("kind", width=60, stretch=False)
-        self._ttree.column("rows", width=70, stretch=False)
-        self._ttree.pack(fill="both", expand=True, side="left")
-        tsb = ttk.Scrollbar(tblf, orient="vertical", command=self._ttree.yview)
-        tsb.pack(side="right", fill="y")
-        self._ttree.configure(yscrollcommand=tsb.set)
-        self._ttree.bind("<<TreeviewSelect>>", lambda e: self._on_pick_table())
+        right.add(self._editor, weight=2)
 
-        detail = ttk.Frame(mid)
-        mid.add(detail, weight=3)
-        self._nb = ttk.Notebook(detail)
+        bottom = ttk.Frame(right)
+        right.add(bottom, weight=3)
+
+        self._nb = ttk.Notebook(bottom)
         self._nb.pack(fill="both", expand=True)
         self._nb.bind("<<NotebookTabChanged>>", self._on_detail_tab)
 
+        # ---- 结果页签 1：结果 / 表数据 ----
         data_tab = ttk.Frame(self._nb, padding=4)
-        self._nb.add(data_tab, text=t("数据"))
+        self._nb.add(data_tab, text=t("结果 / 数据"))
+
         frow = ttk.Frame(data_tab)
         frow.pack(fill="x")
         ttk.Label(frow, text=t("筛选"), style="PageSub.TLabel").pack(side="left")
@@ -173,33 +219,82 @@ class DbPanel(ttk.Frame):
             frow, textvariable=self._filter_val, width=16)
         self._filter_val_entry.pack(
             side="left", padx=(0, theme.PAD_SM), fill="x", expand=True)
+        self._filter_val_entry.bind("<Return>", lambda _e: self._load_rows())
         ttk.Button(frow, text=t("查询"), command=self._load_rows,
                    style="Accent.TButton").pack(side="left")
         ttk.Button(frow, text=t("清除"), command=self._clear_filter,
                    style="Toolbar.TButton").pack(
                        side="left", padx=(theme.PAD_XS, 0))
+        ttk.Label(frow, text=t("每页"), style="PageSub.TLabel").pack(
+            side="left", padx=(theme.PAD_SM, theme.PAD_XS))
+        self._page_cb = ttk.Combobox(
+            frow, textvariable=self._page_size_var, values=_PAGE_SIZES,
+            width=5, state="readonly",
+        )
+        self._page_cb.pack(side="left")
+        ttk.Button(frow, text=t("导出 CSV"), command=self._export_csv,
+                   style="Toolbar.TButton").pack(
+                       side="left", padx=(theme.PAD_SM, 0))
+
         dwrap = ttk.Frame(data_tab)
         dwrap.pack(fill="both", expand=True, pady=(theme.PAD_XS, 0))
-        self._dtree = ttk.Treeview(dwrap, show="headings", height=12)
+        self._dtree = ttk.Treeview(dwrap, show="headings", height=10)
+        dsb_y = ttk.Scrollbar(dwrap, orient="vertical", command=self._dtree.yview)
+        dsb_x = ttk.Scrollbar(dwrap, orient="horizontal", command=self._dtree.xview)
+        self._dtree.configure(yscrollcommand=dsb_y.set, xscrollcommand=dsb_x.set)
+        dsb_y.pack(side="right", fill="y")
+        dsb_x.pack(side="bottom", fill="x")
         self._dtree.pack(side="left", fill="both", expand=True)
-        dsb = ttk.Scrollbar(dwrap, orient="vertical", command=self._dtree.yview)
-        dsb.pack(side="right", fill="y")
-        self._dtree.configure(yscrollcommand=dsb.set)
+        self._dtree.bind("<Double-1>", self._on_grid_double_click)
+        self._dtree.bind("<Button-3>", self._on_grid_right_click)
+        self._dtree.bind("<Button-2>", self._on_grid_right_click)
+
+        self._grid_menu = tk.Menu(self._dtree, tearoff=0)
+        self._grid_menu.add_command(
+            label=t("复制单元格"), command=self._copy_ctx_cell)
+        self._grid_menu.add_command(
+            label=t("复制整行 (TSV)"), command=self._copy_ctx_row_tsv)
+        self._grid_menu.add_command(
+            label=t("复制整行 (JSON)"), command=self._copy_ctx_row_json)
+        self._grid_menu.add_command(
+            label=t("复制为 INSERT 语句"), command=self._copy_ctx_row_insert)
+        self._grid_menu.add_command(
+            label=t("查看完整内容"), command=self._view_ctx_cell)
+        self._grid_menu.add_separator()
+        self._grid_menu.add_command(
+            label=t("导出全部为 CSV…"), command=self._export_csv)
+
         pager = ttk.Frame(data_tab)
         pager.pack(fill="x", pady=(theme.PAD_XS, 0))
-        self.btn_prev = ttk.Button(pager, text=t("◀ 上一页"), state="disabled",
-                                   command=lambda: self._page(-1))
-        self.btn_prev.pack(side="right", padx=(0, theme.PAD_XS))
+        ttk.Label(pager, textvariable=self._grid_info,
+                  style="PageSub.TLabel").pack(side="left")
         self.btn_next = ttk.Button(pager, text=t("下一页 ▶"), state="disabled",
                                    command=lambda: self._page(1))
         self.btn_next.pack(side="right")
+        self.btn_prev = ttk.Button(pager, text=t("◀ 上一页"), state="disabled",
+                                   command=lambda: self._page(-1))
+        self.btn_prev.pack(side="right", padx=(0, theme.PAD_XS))
 
+        # ---- 结果页签 2：结构 / 索引 / DDL ----
         struct_tab = ttk.Frame(self._nb, padding=4)
-        self._nb.add(struct_tab, text=t("结构"))
+        self._nb.add(struct_tab, text=t("结构 / DDL"))
+        spane = ttk.PanedWindow(struct_tab, orient="vertical")
+        spane.pack(fill="both", expand=True)
+
+        # 上：列 + 索引（水平分栏）
+        scols_pane = ttk.PanedWindow(spane, orient="horizontal")
+        spane.add(scols_pane, weight=3)
+
+        col_frame = ttk.Frame(scols_pane)
+        scols_pane.add(col_frame, weight=3)
+        ttk.Label(col_frame, text=t("列定义"),
+                  style="Section.TLabel").pack(anchor="w")
+        cwrap = ttk.Frame(col_frame)
+        cwrap.pack(fill="both", expand=True)
         self._coltree = ttk.Treeview(
-            struct_tab,
+            cwrap,
             columns=("type", "null", "pk", "default", "extra"),
-            show="tree headings", height=14,
+            show="tree headings", height=8,
         )
         self._coltree.heading("#0", text=t("列名"))
         self._coltree.heading("type", text=t("类型"))
@@ -207,14 +302,107 @@ class DbPanel(ttk.Frame):
         self._coltree.heading("pk", text="PK")
         self._coltree.heading("default", text=t("默认"))
         self._coltree.heading("extra", text=t("额外"))
-        self._coltree.column("#0", width=120)
-        self._coltree.column("type", width=120)
-        self._coltree.column("null", width=50, stretch=False)
-        self._coltree.column("pk", width=40, stretch=False)
-        self._coltree.column("default", width=100)
+        self._coltree.column("#0", width=115)
+        self._coltree.column("type", width=115)
+        self._coltree.column("null", width=45, stretch=False)
+        self._coltree.column("pk", width=36, stretch=False)
+        self._coltree.column("default", width=90)
         self._coltree.column("extra", width=80)
-        self._coltree.pack(fill="both", expand=True)
+        csb = ttk.Scrollbar(cwrap, orient="vertical", command=self._coltree.yview)
+        csb.pack(side="right", fill="y")
+        self._coltree.configure(yscrollcommand=csb.set)
+        self._coltree.pack(side="left", fill="both", expand=True)
 
+        idx_frame = ttk.Frame(scols_pane)
+        scols_pane.add(idx_frame, weight=2)
+        ttk.Label(idx_frame, text=t("索引"),
+                  style="Section.TLabel").pack(anchor="w")
+        iwrap = ttk.Frame(idx_frame)
+        iwrap.pack(fill="both", expand=True)
+        self._idxtree = ttk.Treeview(
+            iwrap,
+            columns=("column", "unique", "type"),
+            show="tree headings", height=8,
+        )
+        self._idxtree.heading("#0", text=t("索引名"))
+        self._idxtree.heading("column", text=t("列名"))
+        self._idxtree.heading("unique", text=t("唯一"))
+        self._idxtree.heading("type", text=t("类型"))
+        self._idxtree.column("#0", width=115)
+        self._idxtree.column("column", width=95)
+        self._idxtree.column("unique", width=45, stretch=False)
+        self._idxtree.column("type", width=65, stretch=False)
+        isb = ttk.Scrollbar(iwrap, orient="vertical", command=self._idxtree.yview)
+        isb.pack(side="right", fill="y")
+        self._idxtree.configure(yscrollcommand=isb.set)
+        self._idxtree.pack(side="left", fill="both", expand=True)
+
+        # 下：DDL 预览
+        ddl_frame = ttk.Frame(spane)
+        spane.add(ddl_frame, weight=2)
+        dhead = ttk.Frame(ddl_frame)
+        dhead.pack(fill="x")
+        ttk.Label(dhead, text=t("建表 DDL"),
+                  style="Section.TLabel").pack(side="left")
+        ttk.Button(dhead, text=t("复制 DDL"), style="Toolbar.TButton",
+                   command=self._copy_ddl).pack(side="right")
+        ddl_wrap = ttk.Frame(ddl_frame)
+        ddl_wrap.pack(fill="both", expand=True, pady=(theme.PAD_XS, 0))
+        self._ddl_text = tk.Text(
+            ddl_wrap, wrap="none", font=theme.mono(9), height=6,
+            relief="flat", borderwidth=1, highlightthickness=1,
+            padx=6, pady=4, state="disabled",
+        )
+        ddlsb_y = ttk.Scrollbar(ddl_wrap, orient="vertical",
+                                command=self._ddl_text.yview)
+        ddlsb_x = ttk.Scrollbar(ddl_wrap, orient="horizontal",
+                                command=self._ddl_text.xview)
+        self._ddl_text.configure(yscrollcommand=ddlsb_y.set,
+                                 xscrollcommand=ddlsb_x.set)
+        ddlsb_y.pack(side="right", fill="y")
+        ddlsb_x.pack(side="bottom", fill="x")
+        self._ddl_text.pack(side="left", fill="both", expand=True)
+
+        # ---- 结果页签 3：消息 / 执行历史 ----
+        msg_tab = ttk.Frame(self._nb, padding=4)
+        self._nb.add(msg_tab, text=t("消息 / 历史"))
+        mwrap = ttk.Frame(msg_tab)
+        mwrap.pack(fill="both", expand=True)
+        self._msgtree = ttk.Treeview(
+            mwrap,
+            columns=("ctx", "status", "rows", "ms", "detail"),
+            show="tree headings", height=10,
+        )
+        self._msgtree.heading("#0", text=t("时间"))
+        self._msgtree.heading("ctx", text=t("连接 / 库"))
+        self._msgtree.heading("status", text=t("状态"))
+        self._msgtree.heading("rows", text=t("行数"))
+        self._msgtree.heading("ms", text=t("耗时"))
+        self._msgtree.heading("detail", text=t("SQL / 消息"))
+        self._msgtree.column("#0", width=78, stretch=False)
+        self._msgtree.column("ctx", width=130)
+        self._msgtree.column("status", width=58, stretch=False)
+        self._msgtree.column("rows", width=58, stretch=False, anchor="e")
+        self._msgtree.column("ms", width=70, stretch=False, anchor="e")
+        self._msgtree.column("detail", width=360)
+        msb = ttk.Scrollbar(mwrap, orient="vertical", command=self._msgtree.yview)
+        msb.pack(side="right", fill="y")
+        self._msgtree.configure(yscrollcommand=msb.set)
+        self._msgtree.pack(side="left", fill="both", expand=True)
+        self._msgtree.bind("<Double-1>", self._on_msg_double_click)
+        self._msgtree.bind("<Button-3>", self._on_msg_right_click)
+        self._msgtree.bind("<Button-2>", self._on_msg_right_click)
+
+        self._msg_menu = tk.Menu(self._msgtree, tearoff=0)
+        self._msg_menu.add_command(
+            label=t("载入到编辑器"), command=self._load_msg_to_editor)
+        self._msg_menu.add_command(
+            label=t("复制 SQL"), command=self._copy_msg_sql)
+        self._msg_menu.add_separator()
+        self._msg_menu.add_command(
+            label=t("清空消息"), command=self._clear_messages)
+
+        # ---- 结果页签 4：审计 ----
         audit_tab = ttk.Frame(self._nb, padding=4)
         self._nb.add(audit_tab, text=t("审计"))
         self._audit_tab_index = self._nb.index("end") - 1
@@ -223,7 +411,7 @@ class DbPanel(ttk.Frame):
         self._atree = ttk.Treeview(
             self._audit_body,
             columns=("kind", "conn", "result", "preview"),
-            show="tree headings", height=14,
+            show="tree headings", height=10,
         )
         self._atree.heading("#0", text=t("时间"))
         self._atree.heading("kind", text=t("类型"))
@@ -247,21 +435,33 @@ class DbPanel(ttk.Frame):
         self.refresh_theme()
 
     # ------------------------------------------------------------------ #
+    # 生命周期与主题钩子
+    # ------------------------------------------------------------------ #
     def auto_refresh(self) -> None:
-        self.reload()
+        """定时刷新空操作：避免周期性重建对象树导致已展开节点缩回，由用户手动刷新。"""
+        return
 
     def refresh_theme(self) -> None:
-        for tree in (getattr(self, "_ctree", None),
-                     getattr(self, "_ttree", None),
+        for tree in (getattr(self, "_otree", None),
                      getattr(self, "_dtree", None),
                      getattr(self, "_coltree", None),
+                     getattr(self, "_idxtree", None),
+                     getattr(self, "_msgtree", None),
                      getattr(self, "_atree", None)):
             if tree is None:
                 continue
             tree.tag_configure("odd", background=theme.ROW_ALT)
+        if getattr(self, "_msgtree", None) is not None:
+            self._msgtree.tag_configure("ok", foreground=theme.OK)
+            self._msgtree.tag_configure("err", foreground=theme.ERR)
+        if getattr(self, "_ddl_text", None) is not None:
+            configure_sql_text_theme(self._ddl_text)
+            apply_sql_highlight(self._ddl_text)
+        if getattr(self, "_editor", None) is not None:
+            self._editor.refresh_theme()
 
     def reload(self) -> None:
-        """重载本地连接清单（不探测）。"""
+        """重载本地连接清单（不探测远端库）。"""
         try:
             out = facade.list_connections()
         except Exception as e:  # noqa: BLE001
@@ -272,67 +472,296 @@ class DbPanel(ttk.Frame):
         self._status.set(t("已加载 {n} 个连接", n=len(self._connections)))
 
     # ------------------------------------------------------------------ #
-    def _render_connections(self) -> None:
-        sel = self._ctree.selection()
-        keep = sel[0] if sel else ""
-        self._ctree.delete(*self._ctree.get_children())
-        for i, c in enumerate(self._connections):
-            if c.get("engine") == "sqlite":
-                target = c.get("path") or "—"
-            else:
-                target = f"{c.get('user') or '?'}@{c.get('host')}:{c.get('port')}"
-                if c.get("database"):
-                    target += f"/{c['database']}"
-            tag = ("odd",) if i % 2 else ()
-            self._ctree.insert(
-                "", "end", iid=str(c["id"]), text=c.get("name") or c["id"],
-                values=(c.get("engine") or "", target), tags=tag,
-            )
-        self._ccount.configure(text=str(len(self._connections)))
-        if keep and self._ctree.exists(keep):
-            self._ctree.selection_set(keep)
-        elif self._connections:
-            first = str(self._connections[0]["id"])
-            self._ctree.selection_set(first)
-            self._on_pick_conn()
+    # 对象浏览器：连接 → 数据库 → 表/视图 → 列 / 索引
+    # ------------------------------------------------------------------ #
+    def _conn_iid(self, cid: str) -> str:
+        return f"conn:{cid}"
 
+    def _db_iid(self, cid: str, db: str) -> str:
+        return f"db:{cid}:{db}"
+
+    def _tbl_iid(self, cid: str, db: str, table: str) -> str:
+        return f"tbl:{cid}:{db}:{table}"
+
+    def _render_connections(self) -> None:
+        keep_cid = str(self._selected["id"]) if self._selected else ""
+        self._otree.delete(*self._otree.get_children())
+        self._node_meta.clear()
+        self._tables_cache.clear()
+        self._table_info_cache.clear()
+
+        for c in self._connections:
+            cid = str(c["id"])
+            iid = self._conn_iid(cid)
+            engine = (c.get("engine") or "").lower()
+            label = c.get("name") or cid
+            self._node_meta[iid] = {"kind": "conn", "cid": cid, "conn": c}
+            self._otree.insert("", "end", iid=iid, text=label,
+                               values=(engine,))
+            # 放一个占位子节点，使节点显示可展开箭头
+            ph = f"ph:{iid}"
+            self._node_meta[ph] = {"kind": "placeholder", "parent": iid}
+            self._otree.insert(iid, "end", iid=ph, text=t("展开以加载…"))
+
+        self._ccount.configure(text=str(len(self._connections)))
+        if keep_cid and self._otree.exists(self._conn_iid(keep_cid)):
+            self._otree.selection_set(self._conn_iid(keep_cid))
+            self._sync_context_from_node(self._conn_iid(keep_cid))
+        elif self._connections:
+            first_iid = self._conn_iid(str(self._connections[0]["id"]))
+            self._otree.selection_set(first_iid)
+            self._sync_context_from_node(first_iid)
+        else:
+            self._selected = None
+            self._database.set("")
+            self._current_table = ""
+            self._update_context_label()
+
+    def _find_conn(self, cid: str) -> dict | None:
+        return next((c for c in self._connections if str(c["id"]) == cid), None)
+
+    def _sync_context_from_node(self, iid: str) -> None:
+        meta = self._node_meta.get(iid) or {}
+        kind = meta.get("kind")
+        cid = meta.get("cid")
+        if cid:
+            self._selected = self._find_conn(cid)
+        if kind == "conn":
+            conn = self._selected or {}
+            if conn.get("engine") == "sqlite":
+                self._database.set("main")
+            else:
+                self._database.set(conn.get("database") or "")
+            self._current_table = ""
+        elif kind == "db":
+            self._database.set(meta.get("db") or "")
+            self._current_table = ""
+        elif kind in ("table", "col_grp", "idx_grp", "col", "idx"):
+            self._database.set(meta.get("db") or "")
+            self._current_table = meta.get("table") or ""
+        self._update_context_label()
+
+    def _update_context_label(self) -> None:
+        if self._selected is None:
+            self._editor.set_context(t("未选择连接"))
+            return
+        name = self._selected.get("name") or self._selected.get("id")
+        eng = self._selected.get("engine") or ""
+        db = self._database.get().strip()
+        ctx = f"{name} ({eng})"
+        if db:
+            ctx += f" / {db}"
+        self._editor.set_context(ctx)
+
+    def _on_tree_select(self, _event=None) -> None:
+        sel = self._otree.selection()
+        if not sel:
+            return
+        self._sync_context_from_node(sel[0])
+
+    def _on_tree_open(self, _event=None) -> None:
+        focus = self._otree.focus()
+        if not focus:
+            return
+        meta = self._node_meta.get(focus) or {}
+        children = self._otree.get_children(focus)
+        has_placeholder = (
+            len(children) == 1
+            and (self._node_meta.get(children[0]) or {}).get("kind") == "placeholder"
+        )
+        if not has_placeholder:
+            return
+        kind = meta.get("kind")
+        self._sync_context_from_node(focus)
+        if kind == "conn":
+            self._load_databases_for_conn(meta["cid"])
+        elif kind == "db":
+            self._load_tables_for_db(meta["cid"], meta["db"])
+        elif kind in ("col_grp", "idx_grp"):
+            self._load_table_info_for_tree(meta["cid"], meta["db"], meta["table"])
+
+    def _on_tree_double_click(self, event) -> None:
+        iid = self._otree.identify_row(event.y)
+        if not iid:
+            return
+        meta = self._node_meta.get(iid) or {}
+        kind = meta.get("kind")
+        self._sync_context_from_node(iid)
+        if kind == "table":
+            self._open_table(meta["cid"], meta["db"], meta["table"], switch_to=0)
+
+    def _on_tree_right_click(self, event) -> None:
+        iid = self._otree.identify_row(event.y)
+        if not iid:
+            return
+        self._otree.selection_set(iid)
+        self._sync_context_from_node(iid)
+        meta = self._node_meta.get(iid) or {}
+        kind = meta.get("kind")
+
+        self._tree_menu.delete(0, "end")
+        if kind == "conn":
+            cid = meta["cid"]
+            self._tree_menu.add_command(
+                label=t("测试连接"), command=self._on_test)
+            self._tree_menu.add_command(
+                label=t("刷新数据库"),
+                command=lambda: self._load_databases_for_conn(cid))
+            self._tree_menu.add_separator()
+            self._tree_menu.add_command(
+                label=t("编辑"), command=self._on_edit)
+            self._tree_menu.add_command(
+                label=t("删除"), command=self._on_remove)
+        elif kind == "db":
+            cid, db = meta["cid"], meta["db"]
+            self._tree_menu.add_command(
+                label=t("刷新表"),
+                command=lambda: self._load_tables_for_db(cid, db))
+            self._tree_menu.add_command(
+                label=t("新建查询标签"),
+                command=lambda: self._editor.new_tab(title=db))
+        elif kind == "table":
+            cid, db, tbl = meta["cid"], meta["db"], meta["table"]
+            self._tree_menu.add_command(
+                label=t("打开表数据"),
+                command=lambda: self._open_table(cid, db, tbl, switch_to=0))
+            self._tree_menu.add_command(
+                label=t("查看结构 / DDL"),
+                command=lambda: self._open_table(cid, db, tbl, switch_to=1))
+            self._tree_menu.add_separator()
+            self._tree_menu.add_command(
+                label=t("生成 SELECT 语句"),
+                command=lambda: self._insert_table_sql("select", cid, db, tbl))
+            self._tree_menu.add_command(
+                label=t("生成 COUNT(*) 语句"),
+                command=lambda: self._insert_table_sql("count", cid, db, tbl))
+            self._tree_menu.add_command(
+                label=t("生成 INSERT 模板"),
+                command=lambda: self._insert_table_sql("insert", cid, db, tbl))
+            self._tree_menu.add_command(
+                label=t("生成 EXPLAIN 语句"),
+                command=lambda: self._insert_table_sql("explain", cid, db, tbl))
+            self._tree_menu.add_separator()
+            self._tree_menu.add_command(
+                label=t("复制表名"),
+                command=lambda: self._copy_text(tbl, t("已复制表名：{name}", name=tbl)))
+            self._tree_menu.add_command(
+                label=t("刷新表"),
+                command=lambda: self._load_tables_for_db(cid, db))
+        else:
+            return
+
+        try:
+            self._tree_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self._tree_menu.grab_release()
+
+    def _apply_tree_filter(self) -> None:
+        """按过滤关键字实时重新渲染所有已加载数据库的表节点。"""
+        for (cid, db), tables in list(self._tables_cache.items()):
+            self._populate_db_tables(cid, db, tables)
+
+    def _populate_conn_databases(self, cid: str, names: list[str]) -> None:
+        conn_iid = self._conn_iid(cid)
+        if not self._otree.exists(conn_iid):
+            return
+        for ch in self._otree.get_children(conn_iid):
+            self._otree.delete(ch)
+        for db in names:
+            db_iid = self._db_iid(cid, db)
+            self._node_meta[db_iid] = {"kind": "db", "cid": cid, "db": db}
+            self._otree.insert(conn_iid, "end", iid=db_iid, text=db,
+                               values=(t("库"),))
+            ph = f"ph:{db_iid}"
+            self._node_meta[ph] = {"kind": "placeholder", "parent": db_iid}
+            self._otree.insert(db_iid, "end", iid=ph, text=t("展开以加载…"))
+        self._otree.item(conn_iid, open=True)
+
+    def _populate_db_tables(self, cid: str, db: str, tables: list[dict]) -> None:
+        db_iid = self._db_iid(cid, db)
+        if not self._otree.exists(db_iid):
+            return
+        kw = self._tree_filter.get().strip().lower()
+        for ch in self._otree.get_children(db_iid):
+            self._otree.delete(ch)
+        shown = 0
+        for tbl in tables:
+            name = tbl.get("name") or ""
+            if kw and kw not in name.lower():
+                continue
+            shown += 1
+            kind = tbl.get("kind") or "table"
+            rows = tbl.get("rows_approx")
+            meta_txt = (t("视图") if kind == "view" else "")
+            if rows is not None:
+                meta_txt = f"{meta_txt} {rows}".strip() if meta_txt else str(rows)
+            tbl_iid = self._tbl_iid(cid, db, name)
+            self._node_meta[tbl_iid] = {
+                "kind": "table", "cid": cid, "db": db, "table": name,
+                "table_kind": kind,
+            }
+            self._otree.insert(db_iid, "end", iid=tbl_iid, text=name,
+                               values=(meta_txt,))
+            # 列 / 索引 懒加载分组节点
+            col_grp = f"col_grp:{cid}:{db}:{name}"
+            idx_grp = f"idx_grp:{cid}:{db}:{name}"
+            self._node_meta[col_grp] = {
+                "kind": "col_grp", "cid": cid, "db": db, "table": name,
+            }
+            self._node_meta[idx_grp] = {
+                "kind": "idx_grp", "cid": cid, "db": db, "table": name,
+            }
+            self._otree.insert(tbl_iid, "end", iid=col_grp, text=t("列"))
+            self._otree.insert(tbl_iid, "end", iid=idx_grp, text=t("索引"))
+            for grp in (col_grp, idx_grp):
+                ph = f"ph:{grp}"
+                self._node_meta[ph] = {"kind": "placeholder", "parent": grp}
+                self._otree.insert(grp, "end", iid=ph, text=t("展开以加载…"))
+        self._otree.item(db_iid, open=True)
+        # 顺手在库节点右侧标出表数
+        self._otree.item(db_iid, values=(t("{n} 表", n=shown),))
+
+    def _populate_table_children(self, cid: str, db: str, table: str,
+                                 info: dict) -> None:
+        col_grp = f"col_grp:{cid}:{db}:{table}"
+        idx_grp = f"idx_grp:{cid}:{db}:{table}"
+        if self._otree.exists(col_grp):
+            for ch in self._otree.get_children(col_grp):
+                self._otree.delete(ch)
+            for col in info.get("columns") or []:
+                cname = col.get("name") or ""
+                ctype = col.get("type") or ""
+                pk = " PK" if col.get("primary_key") else ""
+                ciid = f"col:{cid}:{db}:{table}:{cname}"
+                self._node_meta[ciid] = {
+                    "kind": "col", "cid": cid, "db": db, "table": table,
+                    "column": cname,
+                }
+                self._otree.insert(col_grp, "end", iid=ciid,
+                                   text=f"{cname}{pk}", values=(ctype,))
+        if self._otree.exists(idx_grp):
+            for ch in self._otree.get_children(idx_grp):
+                self._otree.delete(ch)
+            for i, idx in enumerate(info.get("indexes") or []):
+                iname = idx.get("name") or ""
+                icol = idx.get("column") or ""
+                uniq = " U" if idx.get("unique") else ""
+                iiid = f"idx:{cid}:{db}:{table}:{i}:{iname}"
+                self._node_meta[iiid] = {
+                    "kind": "idx", "cid": cid, "db": db, "table": table,
+                }
+                self._otree.insert(idx_grp, "end", iid=iiid,
+                                   text=f"{iname}{uniq}", values=(icol,))
+
+    # ------------------------------------------------------------------ #
+    # 连接 CRUD
+    # ------------------------------------------------------------------ #
     def _require_conn(self) -> dict | None:
         if self._selected is None:
             self.notify(t("请先选择一个连接"), "error")
             return None
         return self._selected
 
-    def _on_pick_conn(self) -> None:
-        sel = self._ctree.selection()
-        if not sel:
-            self._selected = None
-            return
-        cid = sel[0]
-        self._selected = next(
-            (c for c in self._connections if str(c["id"]) == cid), None)
-        self._database.set("")
-        self._db_cb["values"] = []
-        self._clear_tables()
-        self._clear_grid()
-        self._clear_columns()
-        if self._selected is None:
-            return
-        if self._selected.get("engine") == "sqlite":
-            self._database.set("main")
-            self._db_cb["values"] = ["main"]
-            self._load_tables()
-        else:
-            # MySQL：若连接已带默认库，直接用；否则拉库列表
-            if self._selected.get("database"):
-                self._database.set(self._selected["database"])
-                self._db_cb["values"] = [self._selected["database"]]
-                self._load_tables()
-            else:
-                self._start_bg("databases")
-
-    # ------------------------------------------------------------------ #
-    # 连接 CRUD
-    # ------------------------------------------------------------------ #
     def _on_add(self) -> None:
         data = connection_dialog(self, None)
         if data is None:
@@ -345,21 +774,20 @@ class DbPanel(ttk.Frame):
             return
         self.reload()
         cid = str(out["connection"]["id"])
-        if self._ctree.exists(cid):
-            self._ctree.selection_set(cid)
-            self._on_pick_conn()
+        ciid = self._conn_iid(cid)
+        if self._otree.exists(ciid):
+            self._otree.selection_set(ciid)
+            self._sync_context_from_node(ciid)
         self._status.set(t("已新增连接：{name}", name=out["connection"]["name"]))
 
     def _on_edit(self) -> None:
         conn = self._require_conn()
         if conn is None:
             return
-        # 编辑需要完整字段（含 path 等）；public 视图已够用
         data = connection_dialog(self, conn)
         if data is None:
             return
         password = data.pop("password", None)
-        # 对话框：空密码表示不改 → 传 None；显式填了才更新
         try:
             out = facade.update_connection(
                 conn["id"], data,
@@ -387,42 +815,114 @@ class DbPanel(ttk.Frame):
             return
         self._selected = None
         self.reload()
-        self._clear_tables()
         self._clear_grid()
+        self._clear_structure()
         self._status.set(t("已删除连接"))
 
     def _on_test(self) -> None:
-        if self._require_conn() is None:
+        conn = self._require_conn()
+        if conn is None:
             return
         self._status.set(t("正在测试连接…"))
-        self._start_bg("test")
+        self._start_bg("test", {"cid": str(conn["id"])})
 
     # ------------------------------------------------------------------ #
-    # 对象 / 数据
+    # 对象与数据加载动作
     # ------------------------------------------------------------------ #
-    def _load_tables(self) -> None:
-        if self._require_conn() is None:
+    def _load_databases_for_conn(self, cid: str) -> None:
+        conn = self._find_conn(cid)
+        if conn is None:
             return
-        self._start_bg("tables")
+        if conn.get("engine") == "sqlite":
+            self._populate_conn_databases(cid, ["main"])
+            self._load_tables_for_db(cid, "main")
+            return
+        self._start_bg("databases", {"cid": cid})
 
-    def _on_pick_table(self) -> None:
-        sel = self._ttree.selection()
-        if not sel:
-            self._current_table = ""
+    def _load_tables_for_db(self, cid: str, db: str) -> None:
+        self._start_bg("tables", {"cid": cid, "database": db})
+
+    def _load_table_info_for_tree(self, cid: str, db: str, table: str) -> None:
+        cached = self._table_info_cache.get((cid, db, table))
+        if cached is not None:
+            self._populate_table_children(cid, db, table, cached)
             return
-        self._current_table = sel[0]
+        self._start_bg("table_info", {
+            "cid": cid, "database": db, "table": table, "render_tab": False,
+        })
+
+    def _open_table(self, cid: str, db: str, table: str, *,
+                    switch_to: int = 0) -> None:
+        self._selected = self._find_conn(cid)
+        self._database.set(db)
+        self._current_table = table
         self._offset = 0
+        self._grid_mode = "table"
         self._clear_filter()
-        self._start_bg("columns")
-        self._load_rows()
+        self._update_context_label()
+        self._nb.select(switch_to)
+        self._start_bg("open_table", {
+            "cid": cid,
+            "database": db,
+            "table": table,
+            "filters": "",
+            "limit": self._page_limit(),
+            "offset": 0,
+        })
 
     def _load_rows(self) -> None:
-        if self._require_conn() is None or not self._current_table:
+        conn = self._require_conn()
+        if conn is None or not self._current_table:
             return
-        self._start_bg("rows")
+        self._grid_mode = "table"
+        self._start_bg("rows", {
+            "cid": str(conn["id"]),
+            "database": self._database.get().strip(),
+            "table": self._current_table,
+            "filters": self._compose_filter(),
+            "limit": self._page_limit(),
+            "offset": self._offset,
+        })
+
+    def _run_sql_statements(self, statements: list[str]) -> None:
+        conn = self._require_conn()
+        if conn is None:
+            return
+        db = self._database.get().strip()
+        if conn.get("engine") == "mysql" and not db:
+            # 某些语句如 SHOW DATABASES 不需要 database，允许继续
+            pass
+        self._grid_mode = "sql"
+        self._start_bg("sql_batch", {
+            "cid": str(conn["id"]),
+            "conn_name": conn.get("name") or conn["id"],
+            "database": db,
+            "statements": list(statements),
+            "limit": self._page_limit(),
+        })
+
+    def _insert_table_sql(self, kind: str, cid: str, db: str, table: str) -> None:
+        conn = self._find_conn(cid) or {}
+        info = self._table_info_cache.get((cid, db, table)) or {}
+        cols = [c.get("name", "") for c in info.get("columns") or [] if c.get("name")]
+        sql = generate_sql(
+            kind, table, database=db, columns=cols,
+            engine=conn.get("engine") or "mysql",
+        )
+        self._editor.set_sql(sql, replace=True)
+
+    def _page_limit(self) -> int:
+        try:
+            n = int(self._page_size_var.get())
+            return max(10, min(n, 1000))
+        except ValueError:
+            return _DEFAULT_PAGE
 
     def _page(self, delta: int) -> None:
-        nxt = self._offset + delta * _PAGE
+        if self._grid_mode != "table":
+            return
+        step = self._page_limit()
+        nxt = self._offset + delta * step
         if nxt < 0:
             nxt = 0
         if delta > 0 and not self._has_more:
@@ -431,7 +931,7 @@ class DbPanel(ttk.Frame):
         self._load_rows()
 
     def _load_audit(self) -> None:
-        self._start_bg("audit")
+        self._start_bg("audit", {})
 
     def _on_detail_tab(self, _event=None) -> None:
         """切到审计页时再拉记录（无写能力时多数为空，避免启动时抢 worker）。"""
@@ -447,6 +947,9 @@ class DbPanel(ttk.Frame):
             self._audit_loaded = True
             self._load_audit()
 
+    # ------------------------------------------------------------------ #
+    # 筛选条件构造（保留原有契约）
+    # ------------------------------------------------------------------ #
     def _clear_filter(self) -> None:
         self._filter_col.set("")
         self._filter_op.set(t("等于"))
@@ -483,70 +986,106 @@ class DbPanel(ttk.Frame):
             self._filter_col.set("")
 
     # ------------------------------------------------------------------ #
-    # worker
+    # 后台 worker + QueueDrainer 回调
     # ------------------------------------------------------------------ #
-    def _start_bg(self, action: str) -> None:
+    def _set_busy(self, busy: bool) -> None:
+        self._busy = busy
+        if busy:
+            self._busy_since = time.monotonic()
+        self._editor.set_busy(busy)
+
+    def _start_bg(self, action: str, params: dict) -> None:
         if self._busy:
-            self.notify(t("请等待当前操作完成"), "warn")
-            return
-        conn = self._selected
-        if conn is None and action != "audit":
-            return
-        self._busy = True
-        self._busy_since = time.monotonic()
-        cid = conn["id"] if conn else ""
-        database = self._database.get().strip()
-        table = self._current_table
-        filt = self._compose_filter()
-        offset = self._offset
+            if time.monotonic() - self._busy_since > _BUSY_TIMEOUT:
+                self._set_busy(False)
+            else:
+                self.notify(t("请等待当前操作完成"), "warn")
+                return
+        self._set_busy(True)
 
         def worker() -> None:
             try:
                 if action == "test":
-                    payload = facade.test_connection(cid)
+                    payload = facade.test_connection(params["cid"])
                 elif action == "databases":
-                    payload = facade.list_databases(cid)
+                    payload = facade.list_databases(params["cid"])
                 elif action == "tables":
-                    payload = facade.list_tables(cid, database=database)
-                elif action == "columns":
-                    payload = facade.list_columns(
-                        cid, table, database=database)
+                    payload = facade.list_tables(
+                        params["cid"], database=params.get("database", ""),
+                    )
+                elif action == "table_info":
+                    payload = facade.table_info(
+                        params["cid"], params["table"],
+                        database=params.get("database", ""),
+                    )
+                elif action == "open_table":
+                    info = facade.table_info(
+                        params["cid"], params["table"],
+                        database=params.get("database", ""),
+                    )
+                    rows = facade.select_rows(
+                        params["cid"], params["table"],
+                        database=params.get("database", ""),
+                        filters=params.get("filters") or "",
+                        limit=params.get("limit", _DEFAULT_PAGE),
+                        offset=params.get("offset", 0),
+                    )
+                    payload = {"info": info, "rows": rows}
                 elif action == "rows":
                     payload = facade.select_rows(
-                        cid, table, database=database,
-                        filters=filt, limit=_PAGE, offset=offset,
+                        params["cid"], params["table"],
+                        database=params.get("database", ""),
+                        filters=params.get("filters") or "",
+                        limit=params.get("limit", _DEFAULT_PAGE),
+                        offset=params.get("offset", 0),
                     )
+                elif action == "sql_batch":
+                    results = []
+                    for stmt in params.get("statements") or []:
+                        t0 = time.perf_counter()
+                        try:
+                            res = facade.query_sql(
+                                params["cid"], stmt,
+                                database=params.get("database", ""),
+                                limit=params.get("limit", _DEFAULT_PAGE),
+                            )
+                            results.append({"ok": True, "sql": stmt, "data": res})
+                        except (DriverError, KeyError, ValueError, OSError) as e:
+                            ms = round((time.perf_counter() - t0) * 1000, 1)
+                            results.append({
+                                "ok": False, "sql": stmt,
+                                "error": str(e), "elapsed_ms": ms,
+                            })
+                            break
+                    payload = {"results": results}
                 elif action == "audit":
                     payload = facade.list_audit(limit=100)
                 else:
                     payload = {"error": f"unknown action {action}"}
-                self._queue.put((action, payload, None))
+                self._queue.put((action, params, payload))
             except (DriverError, KeyError, ValueError, OSError) as e:
                 kind = getattr(e, "kind", "failed")
-                self._queue.put((action, {"error": str(e), "error_kind": kind}, e))
+                self._queue.put((action, params, {"error": str(e), "error_kind": kind}))
             except Exception as e:  # noqa: BLE001
-                self._queue.put((action, {"error": str(e)}, e))
+                self._queue.put((action, params, {"error": str(e)}))
 
         threading.Thread(target=worker, daemon=True, name=f"db-{action}").start()
 
-    def _poll(self) -> None:
-        try:
-            while True:
-                action, payload, _err = self._queue.get_nowait()
-                self._busy = False
-                self._apply(action, payload)
-        except queue.Empty:
-            pass
-        if self._busy and time.monotonic() - self._busy_since > _BUSY_TIMEOUT:
-            self._busy = False
-            self._status.set(t("操作超时"))
-        rearm_poll(self, self._poll, _POLL_MS)
+    def _on_bg_item(self, item: tuple) -> None:
+        action, params, payload = item
+        self._set_busy(False)
+        self._apply(action, params, payload)
 
-    def _apply(self, action: str, payload: dict) -> None:
+    def _apply(self, action: str, params: dict, payload: dict) -> None:
         if payload.get("error") and action != "test":
             self._status.set(payload["error"])
             self.notify(payload["error"], "error")
+            self._append_message(
+                ctx=self._ctx_short(), ok=False, rows=0, ms=0,
+                detail=payload["error"], sql="",
+            )
             return
+
         if action == "test":
             if not payload.get("ok"):
                 msg = payload.get("error") or t("连接测试失败")
@@ -559,76 +1098,101 @@ class DbPanel(ttk.Frame):
                                ms=ms, extra=extra))
             self.notify(t("连接成功"), "ok")
             return
+
         if action == "databases":
+            cid = params["cid"]
             names = payload.get("databases") or []
-            self._db_cb["values"] = names
-            if names and not self._database.get():
-                self._database.set(names[0])
+            self._populate_conn_databases(cid, names)
             self._status.set(t("已加载 {n} 个数据库", n=len(names)))
-            if self._database.get():
-                self._load_tables()
             return
+
         if action == "tables":
-            self._tables = payload.get("tables") or []
-            self._ttree.delete(*self._ttree.get_children())
-            for i, tbl in enumerate(self._tables):
-                tag = ("odd",) if i % 2 else ()
-                rows = tbl.get("rows_approx")
-                self._ttree.insert(
-                    "", "end", iid=tbl["name"], text=tbl["name"],
-                    values=(tbl.get("kind") or "table",
-                            "" if rows is None else rows),
-                    tags=tag,
-                )
-            self._status.set(t("已加载 {n} 张表", n=len(self._tables)))
+            cid = params["cid"]
+            db = params.get("database", "")
+            tables = payload.get("tables") or []
+            self._tables_cache[(cid, db)] = tables
+            self._populate_db_tables(cid, db, tables)
+            self._status.set(t("已加载 {n} 张表", n=len(tables)))
             return
-        if action == "columns":
-            cols = payload.get("columns") or []
-            self._coltree.delete(*self._coltree.get_children())
-            names: list[str] = []
-            for i, col in enumerate(cols):
-                tag = ("odd",) if i % 2 else ()
-                name = col.get("name") or ""
-                if name:
-                    names.append(name)
-                self._coltree.insert(
-                    "", "end", text=name,
-                    values=(
-                        col.get("type") or "",
-                        t("是") if col.get("nullable", True) else t("否"),
-                        "✓" if col.get("primary_key") else "",
-                        "" if col.get("default") is None else str(col["default"]),
-                        col.get("extra") or "",
-                    ),
-                    tags=tag,
-                )
-            self._set_filter_columns(names)
+
+        if action == "table_info":
+            cid = params["cid"]
+            db = params.get("database", "")
+            tbl = params["table"]
+            self._table_info_cache[(cid, db, tbl)] = payload
+            self._populate_table_children(cid, db, tbl, payload)
+            if params.get("render_tab", True):
+                self._render_structure(payload)
             return
-        if action == "rows":
-            cols = payload.get("columns") or []
-            rows = payload.get("rows") or []
-            self._dtree.delete(*self._dtree.get_children())
-            self._dtree["columns"] = cols
-            for c in cols:
-                self._dtree.heading(c, text=c)
-                self._dtree.column(c, width=110, anchor="w")
-            if cols and not self._filter_col_cb["values"]:
-                self._set_filter_columns(list(cols))
-            for i, row in enumerate(rows):
-                tag = ("odd",) if i % 2 else ()
-                vals = ["" if v is None else str(v) for v in row]
-                self._dtree.insert("", "end", values=vals, tags=tag)
-            self._has_more = bool(payload.get("truncated"))
-            self.btn_prev.configure(
-                state="normal" if self._offset > 0 else "disabled")
-            self.btn_next.configure(
-                state="normal" if self._has_more else "disabled")
-            self._status.set(
-                t("{n} 行 · {ms} ms",
-                  n=len(rows), ms=payload.get("elapsed_ms") or 0)
-                + (t("（已截断）") if self._has_more else "")
+
+        if action == "open_table":
+            cid = params["cid"]
+            db = params.get("database", "")
+            tbl = params["table"]
+            info = payload.get("info") or {}
+            rows_payload = payload.get("rows") or {}
+            self._table_info_cache[(cid, db, tbl)] = info
+            self._populate_table_children(cid, db, tbl, info)
+            self._render_structure(info)
+            self._render_grid(rows_payload, mode="table")
+            self._append_message(
+                ctx=f"{self._ctx_short()}",
+                ok=True,
+                rows=len(rows_payload.get("rows") or []),
+                ms=rows_payload.get("elapsed_ms") or 0,
+                detail=rows_payload.get("sql") or f"SELECT * FROM {tbl}",
+                sql=rows_payload.get("sql") or "",
             )
             return
+
+        if action == "rows":
+            self._render_grid(payload, mode="table")
+            self._append_message(
+                ctx=self._ctx_short(),
+                ok=True,
+                rows=len(payload.get("rows") or []),
+                ms=payload.get("elapsed_ms") or 0,
+                detail=payload.get("sql") or "",
+                sql=payload.get("sql") or "",
+            )
+            return
+
+        if action == "sql_batch":
+            results = payload.get("results") or []
+            ctx = params.get("conn_name") or ""
+            if params.get("database"):
+                ctx += f" / {params['database']}"
+            last_ok = None
+            had_error = False
+            for item in results:
+                stmt = item.get("sql") or ""
+                if item.get("ok"):
+                    data = item.get("data") or {}
+                    last_ok = data
+                    self._editor.push_history(stmt)
+                    self._append_message(
+                        ctx=ctx, ok=True,
+                        rows=len(data.get("rows") or []),
+                        ms=data.get("elapsed_ms") or 0,
+                        detail=stmt, sql=stmt,
+                    )
+                else:
+                    had_error = True
+                    err = item.get("error") or t("执行失败")
+                    self._append_message(
+                        ctx=ctx, ok=False, rows=0,
+                        ms=item.get("elapsed_ms") or 0,
+                        detail=f"{err}  |  {stmt}", sql=stmt,
+                    )
+                    self._status.set(err)
+                    self.notify(err, "error")
+                    self._nb.select(2)  # 切到「消息 / 历史」看错误
+            if last_ok is not None:
+                self._render_grid(last_ok, mode="sql")
+                if not had_error:
+                    self._nb.select(0)  # 切到「结果 / 数据」
+            return
+
         if action == "audit":
             entries = payload.get("entries") or []
             self._atree.delete(*self._atree.get_children())
@@ -647,6 +1211,305 @@ class DbPanel(ttk.Frame):
             self._show_audit_entries(bool(entries))
             self._status.set(t("审计 {n} 条", n=len(entries)))
 
+    # ------------------------------------------------------------------ #
+    # 结果网格 / 排序 / 右键菜单 / 单元格弹窗 / CSV 导出
+    # ------------------------------------------------------------------ #
+    def _render_grid(self, payload: dict, *, mode: str) -> None:
+        cols = list(payload.get("columns") or [])
+        rows = [list(r) for r in (payload.get("rows") or [])]
+        self._grid_mode = mode
+        self._grid_columns = cols
+        self._grid_rows = rows
+        self._sort_col = None
+        self._sort_desc = False
+
+        self._dtree.delete(*self._dtree.get_children())
+        self._dtree["columns"] = cols
+        for c in cols:
+            self._dtree.heading(
+                c, text=c,
+                command=lambda col=c: self._sort_grid_by(col),
+            )
+            self._dtree.column(c, width=120, minwidth=60, anchor="w")
+        if mode == "table" and cols and not self._filter_col_cb["values"]:
+            self._set_filter_columns(list(cols))
+
+        self._fill_grid_rows(rows)
+
+        self._has_more = bool(payload.get("truncated"))
+        is_table = mode == "table"
+        self.btn_prev.configure(
+            state="normal" if (is_table and self._offset > 0) else "disabled")
+        self.btn_next.configure(
+            state="normal" if (is_table and self._has_more) else "disabled")
+
+        summary = (
+            t("{n} 行 · {ms} ms",
+              n=len(rows), ms=payload.get("elapsed_ms") or 0)
+            + (t("（已截断）") if self._has_more else "")
+        )
+        self._status.set(summary)
+        self._grid_info.set(summary)
+
+    def _fill_grid_rows(self, rows: list[list]) -> None:
+        self._dtree.delete(*self._dtree.get_children())
+        for i, row in enumerate(rows):
+            tag = ("odd",) if i % 2 else ()
+            vals = ["" if v is None else str(v) for v in row]
+            self._dtree.insert("", "end", iid=str(i), values=vals, tags=tag)
+
+    def _sort_grid_by(self, col: str) -> None:
+        if col not in self._grid_columns or not self._grid_rows:
+            return
+        idx = self._grid_columns.index(col)
+        if self._sort_col == col:
+            self._sort_desc = not self._sort_desc
+        else:
+            self._sort_col = col
+            self._sort_desc = False
+        self._grid_rows = sort_rows(self._grid_rows, idx, reverse=self._sort_desc)
+        for c in self._grid_columns:
+            arrow = (" ▼" if self._sort_desc else " ▲") if c == col else ""
+            self._dtree.heading(
+                c, text=f"{c}{arrow}",
+                command=lambda cname=c: self._sort_grid_by(cname),
+            )
+        self._fill_grid_rows(self._grid_rows)
+
+    def _identify_grid_cell(self, event) -> tuple[str, int]:
+        row_iid = self._dtree.identify_row(event.y)
+        col_id = self._dtree.identify_column(event.x)
+        col_idx = 0
+        if col_id and col_id.startswith("#"):
+            try:
+                col_idx = max(0, int(col_id[1:]) - 1)
+            except ValueError:
+                col_idx = 0
+        return row_iid, col_idx
+
+    def _on_grid_double_click(self, event) -> None:
+        row_iid, col_idx = self._identify_grid_cell(event)
+        if not row_iid:
+            return
+        self._ctx_row_iid = row_iid
+        self._ctx_col_idx = col_idx
+        self._view_ctx_cell()
+
+    def _on_grid_right_click(self, event) -> None:
+        row_iid, col_idx = self._identify_grid_cell(event)
+        if not row_iid:
+            return
+        self._dtree.selection_set(row_iid)
+        self._ctx_row_iid = row_iid
+        self._ctx_col_idx = col_idx
+        try:
+            self._grid_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self._grid_menu.grab_release()
+
+    def _ctx_row_data(self) -> list | None:
+        if not self._ctx_row_iid:
+            return None
+        try:
+            idx = int(self._ctx_row_iid)
+            if 0 <= idx < len(self._grid_rows):
+                return self._grid_rows[idx]
+        except ValueError:
+            pass
+        return None
+
+    def _copy_ctx_cell(self) -> None:
+        row = self._ctx_row_data()
+        if row is None or self._ctx_col_idx >= len(row):
+            return
+        val = "" if row[self._ctx_col_idx] is None else str(row[self._ctx_col_idx])
+        self._copy_text(val, t("已复制单元格"))
+
+    def _copy_ctx_row_tsv(self) -> None:
+        row = self._ctx_row_data()
+        if row is None:
+            return
+        self._copy_text(format_row_tsv(row), t("已复制整行 (TSV)"))
+
+    def _copy_ctx_row_json(self) -> None:
+        row = self._ctx_row_data()
+        if row is None:
+            return
+        self._copy_text(
+            format_row_json(self._grid_columns, row),
+            t("已复制整行 (JSON)"),
+        )
+
+    def _copy_ctx_row_insert(self) -> None:
+        row = self._ctx_row_data()
+        if row is None:
+            return
+        eng = (self._selected or {}).get("engine") or "mysql"
+        sql = format_row_insert(
+            self._current_table or "table_name",
+            self._grid_columns, row, engine=eng,
+        )
+        self._copy_text(sql, t("已复制 INSERT 语句"))
+
+    def _view_ctx_cell(self) -> None:
+        row = self._ctx_row_data()
+        if row is None or self._ctx_col_idx >= len(row):
+            return
+        col_name = (
+            self._grid_columns[self._ctx_col_idx]
+            if self._ctx_col_idx < len(self._grid_columns) else ""
+        )
+        val = "" if row[self._ctx_col_idx] is None else str(row[self._ctx_col_idx])
+        _show_cell_dialog(self, col_name, val)
+
+    def _export_csv(self) -> None:
+        if not self._grid_columns:
+            self.notify(t("当前没有可导出的结果"), "warn")
+            return
+        default_name = f"{self._current_table or 'query_result'}.csv"
+        path = filedialog.asksaveasfilename(
+            parent=self.winfo_toplevel(),
+            title=t("导出 CSV"),
+            initialfile=default_name,
+            defaultextension=".csv",
+            filetypes=[(t("CSV 文件"), "*.csv"), (t("所有文件"), "*.*")],
+        )
+        if not path:
+            return
+        try:
+            n = export_rows_csv(path, self._grid_columns, self._grid_rows)
+        except OSError as e:
+            self.notify(str(e), "error")
+            return
+        self._status.set(t("已导出 {n} 行到 {path}", n=n, path=path))
+        self.notify(t("已导出 {n} 行", n=n), "ok")
+
+    # ------------------------------------------------------------------ #
+    # 结构 / 索引 / DDL 渲染
+    # ------------------------------------------------------------------ #
+    def _render_structure(self, payload: dict) -> None:
+        cols = payload.get("columns") or []
+        self._coltree.delete(*self._coltree.get_children())
+        names: list[str] = []
+        for i, col in enumerate(cols):
+            tag = ("odd",) if i % 2 else ()
+            name = col.get("name") or ""
+            if name:
+                names.append(name)
+            self._coltree.insert(
+                "", "end", text=name,
+                values=(
+                    col.get("type") or "",
+                    t("是") if col.get("nullable", True) else t("否"),
+                    "✓" if col.get("primary_key") else "",
+                    "" if col.get("default") is None else str(col["default"]),
+                    col.get("extra") or "",
+                ),
+                tags=tag,
+            )
+        self._set_filter_columns(names)
+
+        indexes = payload.get("indexes") or []
+        self._idxtree.delete(*self._idxtree.get_children())
+        for i, idx in enumerate(indexes):
+            tag = ("odd",) if i % 2 else ()
+            self._idxtree.insert(
+                "", "end", text=idx.get("name") or "",
+                values=(
+                    idx.get("column") or "",
+                    "✓" if idx.get("unique") else "",
+                    idx.get("type") or "",
+                ),
+                tags=tag,
+            )
+
+        ddl = payload.get("ddl") or ""
+        self._ddl_text.configure(state="normal")
+        self._ddl_text.delete("1.0", "end")
+        if ddl:
+            self._ddl_text.insert("1.0", ddl)
+            apply_sql_highlight(self._ddl_text)
+        self._ddl_text.configure(state="disabled")
+
+    def _copy_ddl(self) -> None:
+        text = self._ddl_text.get("1.0", "end-1c").strip()
+        if not text:
+            self.notify(t("暂无 DDL 可复制"), "warn")
+            return
+        self._copy_text(text, t("已复制 DDL"))
+
+    # ------------------------------------------------------------------ #
+    # 消息 / 执行历史
+    # ------------------------------------------------------------------ #
+    def _ctx_short(self) -> str:
+        if self._selected is None:
+            return ""
+        name = self._selected.get("name") or self._selected.get("id")
+        db = self._database.get().strip()
+        return f"{name}/{db}" if db else str(name)
+
+    def _append_message(self, *, ctx: str, ok: bool, rows: int,
+                        ms: float, detail: str, sql: str) -> None:
+        ts = datetime.datetime.now().strftime("%H:%M:%S")
+        one_line = " ".join((detail or "").split())
+        tag = ("ok",) if ok else ("err",)
+        iid = self._msgtree.insert(
+            "", 0, text=ts,
+            values=(
+                ctx,
+                t("成功") if ok else t("错误"),
+                str(rows) if ok else "—",
+                f"{ms:.1f} ms" if ms else "—",
+                one_line[:240],
+            ),
+            tags=tag,
+        )
+        if sql:
+            self._msg_sql_by_iid[iid] = sql
+
+    def _on_msg_double_click(self, _event=None) -> None:
+        self._load_msg_to_editor()
+
+    def _on_msg_right_click(self, event) -> None:
+        iid = self._msgtree.identify_row(event.y)
+        if iid:
+            self._msgtree.selection_set(iid)
+        try:
+            self._msg_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self._msg_menu.grab_release()
+
+    def _load_msg_to_editor(self) -> None:
+        sel = self._msgtree.selection()
+        if not sel:
+            return
+        sql = self._msg_sql_by_iid.get(sel[0], "")
+        if sql:
+            self._editor.set_sql(sql, replace=True)
+
+    def _copy_msg_sql(self) -> None:
+        sel = self._msgtree.selection()
+        if not sel:
+            return
+        sql = self._msg_sql_by_iid.get(sel[0], "")
+        if sql:
+            self._copy_text(sql, t("已复制 SQL"))
+
+    def _clear_messages(self) -> None:
+        self._msgtree.delete(*self._msgtree.get_children())
+        self._msg_sql_by_iid.clear()
+
+    # ------------------------------------------------------------------ #
+    # 杂项工具
+    # ------------------------------------------------------------------ #
+    def _copy_text(self, text: str, notice: str) -> None:
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(text)
+            self._status.set(notice)
+        except tk.TclError:
+            pass
+
     def _show_audit_entries(self, has_rows: bool) -> None:
         """无记录时显示 EmptyState，有记录时显示表格。"""
         empty = getattr(self, "_audit_empty", None)
@@ -661,26 +1524,69 @@ class DbPanel(ttk.Frame):
             tree.pack_forget()
             empty.show()
 
-    def _clear_tables(self) -> None:
-        self._tables = []
-        self._ttree.delete(*self._ttree.get_children())
-        self._current_table = ""
-
     def _clear_grid(self) -> None:
         self._dtree.delete(*self._dtree.get_children())
         self._dtree["columns"] = ()
+        self._grid_columns = []
+        self._grid_rows = []
         self._offset = 0
         self._has_more = False
+        self._grid_info.set("")
         self.btn_prev.configure(state="disabled")
         self.btn_next.configure(state="disabled")
 
-    def _clear_columns(self) -> None:
+    def _clear_structure(self) -> None:
         self._coltree.delete(*self._coltree.get_children())
+        self._idxtree.delete(*self._idxtree.get_children())
+        self._ddl_text.configure(state="normal")
+        self._ddl_text.delete("1.0", "end")
+        self._ddl_text.configure(state="disabled")
         self._set_filter_columns([])
         self._clear_filter()
 
 
 # ---------------------------------------------------------------------- #
+def _show_cell_dialog(parent, col_name: str, value: str) -> None:
+    """单元格完整内容查看弹窗（双击长文本 / JSON 时弹出）。"""
+    win = tk.Toplevel(parent)
+    win.title(t("单元格内容：{col}", col=col_name) if col_name else t("单元格内容"))
+    win.transient(parent.winfo_toplevel())
+
+    btns = ttk.Frame(win, padding=(8, 6))
+    btns.pack(side="bottom", fill="x")
+    ttk.Button(btns, text=t("关闭"), command=win.destroy).pack(side="right")
+
+    def _copy() -> None:
+        try:
+            win.clipboard_clear()
+            win.clipboard_append(value)
+        except tk.TclError:
+            pass
+
+    ttk.Button(btns, text=t("复制"), style="Accent.TButton",
+               command=_copy).pack(side="right", padx=(0, theme.PAD_SM))
+
+    wrap = ttk.Frame(win, padding=(8, 8, 8, 0))
+    wrap.pack(fill="both", expand=True)
+    txt = tk.Text(
+        wrap, wrap="word", font=theme.mono(10),
+        background=theme.CARD_BG, foreground=theme.TEXT,
+        insertbackground=theme.TEXT, selectbackground=theme.SELECT_BG,
+        relief="flat", borderwidth=1, highlightthickness=1,
+        highlightbackground=theme.BORDER,
+        padx=8, pady=6,
+    )
+    ysb = ttk.Scrollbar(wrap, orient="vertical", command=txt.yview)
+    txt.configure(yscrollcommand=ysb.set)
+    ysb.pack(side="right", fill="y")
+    txt.pack(side="left", fill="both", expand=True)
+    txt.insert("1.0", value)
+    txt.configure(state="disabled")
+
+    fit_window(win, parent.winfo_toplevel(), width=560, height=360,
+               min_width=360, min_height=220)
+
+
 def _form_row(win, row: int, label: str, var, show=None, width: int = 36):
     ttk.Label(win, text=label).grid(row=row, column=0, sticky="w",
                                     padx=(0, theme.PAD_SM), pady=theme.PAD_XS)

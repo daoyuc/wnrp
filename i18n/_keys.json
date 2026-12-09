@@ -120,6 +120,12 @@
    "core/redis_manager.py"
   ]
  },
+ "+ 新建标签": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
+  ]
+ },
  "1 = 单进程（旧行为）；2–8 = 同一端口同时处理的请求数。修改后需重启对应 PHP 版本。": {
   "count": 1,
   "files": [
@@ -211,8 +217,9 @@
   ]
  },
  "CSV 文件": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/db_panel.py",
    "ui/plugins/keymouse_panel.py"
   ]
  },
@@ -558,7 +565,7 @@
   ]
  },
  "PHP": {
-  "count": 4,
+  "count": 5,
   "files": [
    "ui/overview_panel.py",
    "ui/plugins/project_launcher_panel.py",
@@ -804,6 +811,12 @@
   "count": 1,
   "files": [
    "ui/mail_panel.py"
+  ]
+ },
+ "SQL / 消息": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "SQL 查询": {
@@ -1913,6 +1926,12 @@
    "ui/db_panel.py"
   ]
  },
+ "{n} 表": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "{path} · {type} · {mode} · {size} · mtime={mtime}": {
   "count": 1,
   "files": [
@@ -2073,6 +2092,18 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "▶ 执行 (F9)": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
+  ]
+ },
+ "▶▶ 全部 (Shift+F9)": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "◀ 上一页": {
@@ -2709,6 +2740,12 @@
    "ui/ssh_panel.py"
   ]
  },
+ "信息": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "修复": {
   "count": 2,
   "files": [
@@ -3093,8 +3130,9 @@
   ]
  },
  "关闭": {
-  "count": 10,
+  "count": 11,
   "files": [
+   "ui/db_panel.py",
    "ui/diag_dialog.py",
    "ui/dialogs.py",
    "ui/download_dialog.py",
@@ -3129,10 +3167,22 @@
    "ui/site_wizard.py"
   ]
  },
+ "关闭当前标签": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
+  ]
+ },
  "关闭捕获": {
   "count": 1,
   "files": [
    "ui/mail_panel.py"
+  ]
+ },
+ "关闭标签": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "关闭调试": {
@@ -3427,11 +3477,23 @@
    "ui/dialogs.py"
   ]
  },
+ "列": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "列名": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/db_panel.py",
    "ui/sqlite_panel.py"
+  ]
+ },
+ "列定义": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "列表已截断": {
@@ -3484,7 +3546,7 @@
   ]
  },
  "删除": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/db_panel.py",
    "ui/ssh_files_pane.py",
@@ -3594,7 +3656,7 @@
   ]
  },
  "刷新": {
-  "count": 19,
+  "count": 20,
   "files": [
    "ui/db_panel.py",
    "ui/mail_panel.py",
@@ -3634,6 +3696,12 @@
    "ui/overview_panel.py"
   ]
  },
+ "刷新数据库": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "刷新状态": {
   "count": 5,
   "files": [
@@ -3642,6 +3710,12 @@
    "ui/redis_panel.py",
    "ui/site_wizard.py",
    "ui/ssh_panel.py"
+  ]
+ },
+ "刷新表": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "前往发布页": {
@@ -3741,6 +3815,18 @@
    "core/tuning.py"
   ]
  },
+ "单元格内容": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "单元格内容：{col}": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "占比": {
   "count": 3,
   "files": [
@@ -3757,6 +3843,12 @@
   "count": 1,
   "files": [
    "ui/plugins/project_launcher_panel.py"
+  ]
+ },
+ "历史": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "压缩包内未找到 php_{ext}.dll": {
@@ -4089,7 +4181,7 @@
   ]
  },
  "名称": {
-  "count": 9,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
    "ui/extension_dialog.py",
@@ -4431,10 +4523,22 @@
    "core/tuning.py"
   ]
  },
+ "唯一": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "在新窗口测试 php -v": {
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "在此输入只读 SQL，按 F9 / Ctrl+Enter 执行当前语句，Shift+F9 执行全部": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "在浏览器打开": {
@@ -4586,15 +4690,40 @@
   ]
  },
  "复制": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py",
+   "ui/run_log_panel.py"
+  ]
+ },
+ "复制 DDL": {
   "count": 1,
   "files": [
-   "ui/run_log_panel.py"
+   "ui/db_panel.py"
+  ]
+ },
+ "复制 SQL": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "复制 URL": {
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
+  ]
+ },
+ "复制为 INSERT 语句": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "复制单元格": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "复制命令": {
@@ -4609,10 +4738,28 @@
    "ui/vhost_panel.py"
   ]
  },
+ "复制整行 (JSON)": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "复制整行 (TSV)": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "复制站点 URL": {
   "count": 1,
   "files": [
    "ui/plugins/project_launcher_panel.py"
+  ]
+ },
+ "复制表名": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "复制路径": {
@@ -4897,9 +5044,22 @@
    "cli_app/cmd_ssh.py"
   ]
  },
- "导出 CSV": {
-  "count": 3,
+ "对象": {
+  "count": 1,
   "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "对象浏览器": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "导出 CSV": {
+  "count": 5,
+  "files": [
+   "ui/db_panel.py",
    "ui/sqlite_panel.py"
   ]
  },
@@ -4913,6 +5073,12 @@
   "count": 1,
   "files": [
    "ui/run_log_panel.py"
+  ]
+ },
+ "导出全部为 CSV…": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "导出失败": {
@@ -5272,6 +5438,12 @@
    "ui/plugins/port_scan_panel.py",
    "ui/plugins/project_launcher_panel.py",
    "ui/plugins/site_health_panel.py"
+  ]
+ },
+ "展开以加载…": {
+  "count": 3,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "峰值 {peak} · 均值 {avg}": {
@@ -5797,10 +5969,34 @@
    "ui/ssh_files_pane.py"
   ]
  },
+ "已复制 DDL": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "已复制 INSERT 语句": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "已复制 SQL": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "已复制到剪贴板": {
   "count": 1,
   "files": [
    "ui/run_log_panel.py"
+  ]
+ },
+ "已复制单元格": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "已复制命令到剪贴板": {
@@ -5809,10 +6005,28 @@
    "ui/ssh_panel.py"
   ]
  },
+ "已复制整行 (JSON)": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "已复制整行 (TSV)": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "已复制端口号：{port}": {
   "count": 1,
   "files": [
    "ui/plugins/port_scan_panel.py"
+  ]
+ },
+ "已复制表名：{name}": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "已复制：{text}": {
@@ -5860,9 +6074,16 @@
    "core/backup_bundle.py"
   ]
  },
- "已导出 {n} 行到 {path}": {
+ "已导出 {n} 行": {
   "count": 1,
   "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "已导出 {n} 行到 {path}": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py",
    "ui/sqlite_panel.py"
   ]
  },
@@ -6471,6 +6692,12 @@
    "core/php_extension.py"
   ]
  },
+ "库": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "应用启停、服务操作与异常的本机轨迹": {
   "count": 1,
   "files": [
@@ -6517,6 +6744,12 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "建表 DDL": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "建议值": {
@@ -6738,7 +6971,7 @@
   ]
  },
  "引擎": {
-  "count": 2,
+  "count": 1,
   "files": [
    "ui/db_panel.py"
   ]
@@ -6807,6 +7040,12 @@
   "count": 1,
   "files": [
    "core/updater.py"
+  ]
+ },
+ "当前没有可导出的结果": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "当前没有可导出的结果。": {
@@ -6926,8 +7165,9 @@
   ]
  },
  "成功": {
-  "count": 2,
+  "count": 3,
   "files": [
+   "ui/db_panel.py",
    "ui/nginx_panel.py",
    "ui/redis_panel.py"
   ]
@@ -6939,7 +7179,7 @@
   ]
  },
  "所有文件": {
-  "count": 4,
+  "count": 5,
   "files": [
    "ui/db_panel.py",
    "ui/run_log_panel.py",
@@ -7104,6 +7344,12 @@
    "ui/plugins/project_launcher_panel.py"
   ]
  },
+ "打开表数据": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "打开证书目录失败：{err}": {
   "count": 1,
   "files": [
@@ -7150,8 +7396,9 @@
   ]
  },
  "执行失败": {
-  "count": 2,
+  "count": 3,
   "files": [
+   "ui/db_panel.py",
    "ui/ssh_panel.py"
   ]
  },
@@ -7503,12 +7750,6 @@
    "ui/overview_panel.py"
   ]
  },
- "操作超时": {
-  "count": 1,
-  "files": [
-   "ui/db_panel.py"
-  ]
- },
  "操作超时，已解锁": {
   "count": 1,
   "files": [
@@ -7539,14 +7780,8 @@
    "ui/dialogs.py"
   ]
  },
- "数据": {
-  "count": 1,
-  "files": [
-   "ui/db_panel.py"
-  ]
- },
  "数据库": {
-  "count": 4,
+  "count": 3,
   "files": [
    "ui/db_panel.py",
    "ui/main_window_layout.py"
@@ -7655,6 +7890,13 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "新建查询标签": {
+  "count": 2,
+  "files": [
+   "ui/db_editor.py",
+   "ui/db_panel.py"
   ]
  },
  "新建目录": {
@@ -7991,7 +8233,7 @@
   ]
  },
  "时间": {
-  "count": 5,
+  "count": 6,
   "files": [
    "ui/db_panel.py",
    "ui/dialogs.py",
@@ -8080,6 +8322,12 @@
    "ui/plugins/keymouse_panel.py"
   ]
  },
+ "暂无 DDL 可复制": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "暂无可安装的版本": {
   "count": 1,
   "files": [
@@ -8126,6 +8374,12 @@
   "count": 1,
   "files": [
    "ui/overview_panel.py"
+  ]
+ },
+ "暂无查询历史": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "暂无记录": {
@@ -8999,6 +9253,13 @@
    "core/sqlite_manager.py"
   ]
  },
+ "未选择连接": {
+  "count": 3,
+  "files": [
+   "ui/db_editor.py",
+   "ui/db_panel.py"
+  ]
+ },
  "未配置 root（站点无文档根）": {
   "count": 1,
   "files": [
@@ -9085,6 +9346,18 @@
    "ui/mail_panel.py"
   ]
  },
+ "查看完整内容": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "查看结构 / DDL": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "查看配置": {
   "count": 1,
   "files": [
@@ -9101,6 +9374,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "查询 {n}": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "查询失败": {
@@ -9149,6 +9428,12 @@
   "count": 1,
   "files": [
    "core/diag.py"
+  ]
+ },
+ "格式化": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "检查更新": {
@@ -9220,6 +9505,12 @@
   "count": 1,
   "files": [
    "ui/settings_panel.py"
+  ]
+ },
+ "模板": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "模板 [{tpl}] 需要 PHP 解析，但未选择任何 PHP 版本。\n请返回第 1 步选择一个已安装的 PHP 版本。": {
@@ -9665,6 +9956,12 @@
    "core/tuning.py"
   ]
  },
+ "每页": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "汇总失败": {
   "count": 1,
   "files": [
@@ -9762,7 +10059,7 @@
   ]
  },
  "测试连接": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/db_panel.py",
    "ui/ssh_panel.py"
@@ -9792,6 +10089,12 @@
   "count": 1,
   "files": [
    "ui/plugins/php_errors_panel.py"
+  ]
+ },
+ "消息 / 历史": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "深色/浅色切换立即生效；「跟随系统」会随系统外观自动切换。": {
@@ -9825,8 +10128,9 @@
   ]
  },
  "清空": {
-  "count": 5,
+  "count": 6,
   "files": [
+   "ui/db_editor.py",
    "ui/mail_panel.py",
    "ui/run_log_panel.py",
    "ui/sqlite_panel.py"
@@ -9842,6 +10146,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_data.py"
+  ]
+ },
+ "清空消息": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "清空记录": {
@@ -9925,8 +10235,9 @@
   ]
  },
  "状态": {
-  "count": 5,
+  "count": 6,
   "files": [
+   "ui/db_panel.py",
    "ui/dialogs.py",
    "ui/download_dialog.py",
    "ui/extension_dialog.py",
@@ -10086,6 +10397,30 @@
    "ui/tuning_dialog.py"
   ]
  },
+ "生成 COUNT(*) 语句": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "生成 EXPLAIN 语句": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "生成 INSERT 模板": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "生成 SELECT 语句": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "生效 nginx.conf 已 include 站点目录，无需修改": {
   "count": 1,
   "files": [
@@ -10235,12 +10570,6 @@
   "count": 1,
   "files": [
    "ui/mail_panel.py"
-  ]
- },
- "目标": {
-  "count": 1,
-  "files": [
-   "ui/db_panel.py"
   ]
  },
  "目标 DB：": {
@@ -10776,16 +11105,22 @@
    "core/ssh_store.py"
   ]
  },
+ "索引": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "索引名": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "约束": {
   "count": 1,
   "files": [
    "ui/sqlite_panel.py"
-  ]
- },
- "约行数": {
-  "count": 1,
-  "files": [
-   "ui/db_panel.py"
   ]
  },
  "级别": {
@@ -10838,10 +11173,15 @@
   ]
  },
  "结构": {
-  "count": 2,
+  "count": 1,
   "files": [
-   "ui/db_panel.py",
    "ui/sqlite_panel.py"
+  ]
+ },
+ "结构 / DDL": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "结果": {
@@ -10851,6 +11191,12 @@
    "ui/dialogs.py",
    "ui/sqlite_panel.py",
    "ui/plugins/site_health_panel.py"
+  ]
+ },
+ "结果 / 数据": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "统计失败": {
@@ -10896,7 +11242,7 @@
   ]
  },
  "编辑": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/db_panel.py",
    "ui/ssh_panel.py"
@@ -11048,8 +11394,9 @@
   ]
  },
  "耗时": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/db_panel.py",
    "ui/plugins/site_health_panel.py"
   ]
  },
@@ -11193,6 +11540,12 @@
    "ui/plugins/git_status_panel.py"
   ]
  },
+ "行数": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "行数：{n}": {
   "count": 1,
   "files": [
@@ -11203,12 +11556,6 @@
   "count": 1,
   "files": [
    "ui/sqlite_panel.py"
-  ]
- },
- "表 / 视图": {
-  "count": 1,
-  "files": [
-   "ui/db_panel.py"
   ]
  },
  "表 / 视图（{n}）": {
@@ -11236,8 +11583,9 @@
   ]
  },
  "视图": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/db_panel.py",
    "ui/sqlite_panel.py"
   ]
  },
@@ -11654,7 +12002,7 @@
   ]
  },
  "请先选择一条日志": {
-  "count": 1,
+  "count": 3,
   "files": [
    "ui/run_log_panel.py"
   ]
@@ -11708,7 +12056,7 @@
   ]
  },
  "请指定数据库（--database）": {
-  "count": 3,
+  "count": 5,
   "files": [
    "core/db/mysql_cli.py"
   ]
@@ -11720,7 +12068,7 @@
   ]
  },
  "请指定表名": {
-  "count": 3,
+  "count": 7,
   "files": [
    "core/db/mysql_cli.py",
    "core/db/sqlite_file.py"
@@ -11778,6 +12126,12 @@
   "count": 1,
   "files": [
    "ui/sqlite_panel.py"
+  ]
+ },
+ "请输入要执行的 SQL": {
+  "count": 2,
+  "files": [
+   "ui/db_editor.py"
   ]
  },
  "请选择一个版本": {
@@ -12004,6 +12358,12 @@
    "ui/settings_panel.py"
   ]
  },
+ "载入到编辑器": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "输入 Redis 命令后回车执行，输出显示在此区。": {
   "count": 1,
   "files": [
@@ -12073,9 +12433,10 @@
   ]
  },
  "运行日志": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/main_window_layout.py",
+   "ui/overview_panel.py",
    "ui/run_log_panel.py"
   ]
  },
@@ -12225,7 +12586,13 @@
   ]
  },
  "连接": {
-  "count": 2,
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "连接 / 库": {
+  "count": 1,
   "files": [
    "ui/db_panel.py"
   ]
@@ -12318,7 +12685,7 @@
   ]
  },
  "选中一个版本查看常用指标": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/php_panel_metrics.py"
   ]
@@ -12736,8 +13103,9 @@
   ]
  },
  "错误": {
-  "count": 6,
+  "count": 7,
   "files": [
+   "ui/db_panel.py",
    "ui/download_dialog.py",
    "ui/nginx_panel.py",
    "ui/php_panel.py",
