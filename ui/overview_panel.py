@@ -59,7 +59,9 @@ class OverviewPanel(ttk.Frame):
             primary=[
                 {"text": t("全部启动"), "kind": "accent",
                  "command": self._start_all},
-                {"text": t("全部停止"), "kind": "danger",
+                # 批量停止影响面大、误点成本高：描边红字，不与「全部启动」同为实心
+                # （同权重并排会让最危险的操作看起来最显眼、最容易误触）。
+                {"text": t("全部停止"), "style": "DangerOutline.TButton",
                  "command": self._stop_all},
             ],
             secondary=[
@@ -83,8 +85,8 @@ class OverviewPanel(ttk.Frame):
         svc_box.pack(fill="both", expand=True, pady=(0, theme.PAD_SM))
         self._svc_host = ttk.Frame(svc_box)
         self._svc_host.pack(fill="both", expand=True)
-        for c in range(3):
-            self._svc_host.columnconfigure(c, weight=1)
+        for c in range(4):  # 预置 4 列，实际每行几列由服务个数决定（见 _fill_services）
+            self._svc_host.columnconfigure(c, weight=0)
         self._svc_foot = ttk.Label(self._svc_host, textvariable=self._svc_foot_var,
                                    style="PageSub.TLabel")
         self._svc_empty = w.EmptyState(
@@ -102,8 +104,11 @@ class OverviewPanel(ttk.Frame):
         crash_box = ttk.LabelFrame(right, text=t("最近崩溃"), padding=theme.PAD_SM)
         crash_box.pack(fill="both", expand=True, pady=(0, theme.PAD_SM))
         self._crash_list = self._make_list(crash_box)
+        # 空态给一个出口：崩溃明细在运行日志页，比只写一行「无崩溃记录」有用
         self._crash_empty = w.EmptyState(
             crash_box, title=t("无崩溃记录"), hint=t("近期没有 php-cgi 崩溃事件"),
+            action_text=t("运行日志"), command=self._goto_run_log,
+            action_style="Toolbar.TButton",
         )
 
         log_box = ttk.LabelFrame(right, text=t("最近运行日志"), padding=theme.PAD_SM)
@@ -112,6 +117,8 @@ class OverviewPanel(ttk.Frame):
         self._log_list.bind("<Double-1>", self._goto_run_log)
         self._log_empty = w.EmptyState(
             log_box, title=t("暂无日志"), hint=t("操作服务后会在此显示最近记录"),
+            action_text=t("刷新"), command=self.auto_refresh,
+            action_style="Toolbar.TButton",
         )
 
     def _make_list(self, parent) -> ttk.Treeview:
@@ -200,7 +207,7 @@ class OverviewPanel(ttk.Frame):
 
         self._fill_services(ov, metrics)
         self._fill_list(self._alert_list, self._alert_empty,
-                        ov.alerts, empty_ok=True)
+                        self._group_lines(ov.alerts), empty_ok=True)
         self._fill_list(self._crash_list, self._crash_empty,
                         ov.crashes, empty_ok=True)
         self._fill_list(self._log_list, self._log_empty,
@@ -228,15 +235,15 @@ class OverviewPanel(ttk.Frame):
                      "nginx", "Nginx", "nginx"))
         if ov.php:
             for s in ov.php:
-                rows.append((f"PHP {s.name}", s.running, s.detail,
+                rows.append((self._svc_title(t("PHP"), s.name), s.running, s.detail,
                              "php", s.name, "php"))
         else:
             rows.append((t("PHP"), False, t("未检测到版本"), "php", "", "php"))
         for s in ov.redis:
-            rows.append((t("Redis") + " " + s.name, s.running, s.detail,
+            rows.append((self._svc_title(t("Redis"), s.name), s.running, s.detail,
                          "redis", s.name, "redis"))
         for s in ov.mysql:
-            rows.append((t("MySQL") + " " + s.name, s.running, s.detail,
+            rows.append((self._svc_title(t("MySQL"), s.name), s.running, s.detail,
                          "mysql", s.name, "mysql"))
 
         if not rows:
@@ -248,7 +255,11 @@ class OverviewPanel(ttk.Frame):
         if not self._svc_host.winfo_ismapped():
             self._svc_host.pack(fill="both", expand=True)
 
-        cols = 3
+        # 4 个服务以内用 2 列：每张卡约 290px，hint（PID · 内存 · CPU）能在一行内放下；
+        # 固定 3 列会把 4 个服务排成 3+1，右下角留一块空洞。更多服务才升到 3 列。
+        cols = 2 if len(rows) <= 4 else 3
+        for c in range(4):
+            self._svc_host.columnconfigure(c, weight=1 if c < cols else 0)
         wanted: set[tuple[str, str]] = set()
         for i, (label, running, detail, kind, rname, nav_key) in enumerate(rows):
             key = (kind, rname)
@@ -292,33 +303,62 @@ class OverviewPanel(ttk.Frame):
             else:
                 self._svc_foot.grid_forget()
 
+    @staticmethod
+    def _svc_title(prefix: str, name: str) -> str:
+        """服务卡标题：实例名与服务名相同时不重复。
+
+        总览的服务名来自目录名（PHP → ``php``，Redis 默认实例 → ``Redis``），
+        直接拼成「PHP php」「Redis Redis」既重复又呆板。
+        """
+        n = str(name or "").strip()
+        if not n or n.lower() == str(prefix).lower():
+            return str(prefix)
+        return f"{prefix} · {n}"
+
+    @staticmethod
+    def _group_lines(items: list) -> list:
+        """把重复的告警合并成「文案 ×N」。
+
+        告警是按站点逐条生成的：同一个端口被 6 个站点引用就会连出 6 行完全
+        相同的「端口未映射：9000（php82）」，把真正不同的告警淹掉。
+        """
+        counts: dict[str, int] = {}
+        order: list[str] = []
+        for line in items or ():
+            text = str(line)
+            if text not in counts:
+                counts[text] = 0
+                order.append(text)
+            counts[text] += 1
+        return [f"{k} ×{counts[k]}" if counts[k] > 1 else k for k in order]
+
     def _fill_list(self, tree: ttk.Treeview, empty: w.EmptyState,
                    items: list, *, empty_ok: bool) -> None:
         cache_key = id(tree)
         snapshot = tuple(items or ())
-        if self._list_cache.get(cache_key) == snapshot:
-            return
-        self._list_cache[cache_key] = snapshot
-
-        was_empty = not tree.get_children()
+        changed = self._list_cache.get(cache_key) != snapshot
         now_empty = not snapshot
 
+        # 显隐校正必须每次都做，且不能以 winfo_ismapped() 作为前提：首帧页面
+        # 尚未映射时它是 False，会跳过 pack_forget，之后快照相同就再没人纠正 ——
+        # 空 Treeview 一直占着 184px，把空态文字挤到下半部分（总览右列曾如此）。
+        # pack_forget()/pack() 本身对已隐藏/已显示的控件都是幂等的。
         if now_empty:
-            if tree.get_children():
-                tree.delete(*tree.get_children())
-            if tree.winfo_ismapped():
-                tree.pack_forget()
+            if changed:
+                self._list_cache[cache_key] = snapshot
+                if tree.get_children():
+                    tree.delete(*tree.get_children())
+            tree.pack_forget()
             empty.show()
             return
 
-        if was_empty or not tree.winfo_ismapped():
-            empty.hide()
-            if not tree.winfo_ismapped():
-                tree.pack(fill="both", expand=True)
-
-        tree.delete(*tree.get_children())
-        for line in snapshot:
-            tree.insert("", "end", values=(line,))
+        if changed:
+            self._list_cache[cache_key] = snapshot
+            tree.delete(*tree.get_children())
+            for line in snapshot:
+                tree.insert("", "end", values=(line,))
+        empty.hide()
+        tree.pack(fill="both", expand=True)
 
     def _set_action_busy(self, busy: bool) -> None:
         self._action_busy = busy

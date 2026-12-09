@@ -171,6 +171,15 @@ def setup_style(root: tk.Misc) -> ttk.Style:
                     foreground=p["text"])
     style.configure("Display.TLabel", font=font(FS_DISPLAY, True),
                     background=p["card_bg"], foreground=p["text"])
+    # 应用栏（主窗口顶部）：刻意比「页面标题」弱一级 —— 产品名与根目录只做定位，
+    # 每屏的焦点应是页面标题（PageTitle）。原先这里是白卡片 + 强调竖条 + 15px 粗标题，
+    # 与页面标题同级抢焦点，看起来像一屏有两个标题。
+    style.configure("AppTitle.TLabel", font=font(12, True),
+                    background=p["bg"], foreground=p["text_dim"])
+    style.configure("BarDot.TLabel", font=font(12), background=p["bg"],
+                    foreground=p["gray"])
+    style.configure("BarText.TLabel", font=font(FS_SMALL, True), background=p["bg"],
+                    foreground=p["text_dim"])
     style.configure("PageTitle.TLabel", font=font(FS_TITLE, True),
                     background=p["bg"], foreground=p["text"])
     style.configure("PageSub.TLabel", font=font(FS_BODY),
@@ -221,25 +230,45 @@ def setup_style(root: tk.Misc) -> ttk.Style:
                     borderwidth=1, bordercolor=p["border_strong"],
                     focuscolor=p["primary_light"])
     style.map("TButton",
-              background=[("active", p["btn_active"]), ("pressed", p["btn_pressed"])],
+              background=[("active", p["btn_active"]), ("pressed", p["btn_pressed"]),
+                          ("disabled", p["btn_pressed"])],
+              foreground=[("disabled", p["text_dim"])],
               bordercolor=[("focus", p["primary"])])
     # 密集工具栏（按钮超过 8 个的操作条）用更紧凑的内边距
     style.configure("Toolbar.TButton", padding=(8, 4))
 
+    # 实心按钮的禁用态：必须同时指定背景与前景色。此前只把背景映射成 gray，
+    # 前景落到 clam 默认 #999999 —— 灰底灰字（对比度 1.1:1），PHP 页未选中版本时
+    # 「启动/停止/重启」看起来就是三个没有文字的空灰块。
     style.configure("Accent.TButton", font=font(FS_BODY, True), padding=(16, 7),
                     background=p["primary"], foreground="#FFFFFF", borderwidth=0,
                     focuscolor=p["primary_light"])
     style.map("Accent.TButton",
               background=[("active", p["primary_dark"]),
                           ("pressed", p["primary_dark"]),
-                          ("disabled", p["gray"])])
+                          ("disabled", p["btn_pressed"])],
+              foreground=[("disabled", p["text_dim"])])
 
     style.configure("Danger.TButton", font=font(FS_BODY, True), padding=(16, 7),
                     background=p["err"], foreground="#FFFFFF", borderwidth=0,
                     focuscolor=p["primary_light"])
     style.map("Danger.TButton",
               background=[("active", p["err"]), ("pressed", p["err"]),
-                          ("disabled", p["gray"])])
+                          ("disabled", p["btn_pressed"])],
+              foreground=[("disabled", p["text_dim"])])
+
+    # 影响面大但不必常驻抢眼的危险操作（总览「全部停止」）：描边红字，
+    # 不给它和主操作（「全部启动」实心）同等的视觉权重，hover 才出淡红底。
+    style.configure("DangerOutline.TButton", font=font(FS_BODY, True), padding=(16, 7),
+                    background=p["btn_bg"], foreground=p["err"],
+                    borderwidth=1, bordercolor=p["err"], focuscolor=p["err_bg"])
+    style.map("DangerOutline.TButton",
+              background=[("active", p["err_bg"]), ("pressed", p["err_bg"]),
+                          ("disabled", p["btn_pressed"])],
+              foreground=[("active", p["err"]), ("pressed", p["err"]),
+                          ("disabled", p["text_dim"])],
+              bordercolor=[("disabled", p["border_strong"]),
+                           ("active", p["err"])])
 
     # 页签：选中项用强调色描边 + 卡片底色（未选中压暗，减少噪声）
     style.configure("TNotebook", background=p["bg"], borderwidth=1,

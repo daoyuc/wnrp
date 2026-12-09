@@ -87,11 +87,13 @@ PALETTES: dict[str, dict[str, str]] = {
         "bg": "#1B1D21",
         "card_bg": "#24272C",
         "text": "#E6E9EF",
-        "text_dim": "#A0A7B4",
+        # 次要文字与「禁用/未激活」在深底上需保持可读：原 #A0A7B4（5.6:1）与
+        # #6E747D（3.4:1）用于 8~9px 小字时偏暗，整体上调一档。
+        "text_dim": "#B4BBC7",
         "ok": "#57C777",
         "err": "#FF7B72",
         "warn": "#E3B341",
-        "gray": "#6E747D",
+        "gray": "#8A929E",
         "log_bg": "#14161A",
         "log_fg": "#C8C8C8",
         "log_accent": "#79C0FF",

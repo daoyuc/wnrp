@@ -94,6 +94,8 @@ class RunLogPanel(ttk.Frame):
 
         wrap = ttk.Frame(self)
         wrap.pack(fill="both", expand=True)
+        # 用 grid 是为了在表格底部再挂一条横向滚动条：日志的「内容」列经常
+        # 比窗口宽（如「已启用模块：…」），没有横滚时行尾直接被裁掉看不见。
         self.tree = ttk.Treeview(wrap, columns=("time", "level", "scope", "message"),
                                  show="headings", selectmode="browse")
         for key, text, width, stretch in (
@@ -105,9 +107,13 @@ class RunLogPanel(ttk.Frame):
             self.tree.heading(key, text=text)
             self.tree.column(key, width=width, stretch=stretch, anchor="w")
         vsb = ttk.Scrollbar(wrap, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=vsb.set)
-        self.tree.pack(side="left", fill="both", expand=True)
-        vsb.pack(side="right", fill="y")
+        hsb = ttk.Scrollbar(wrap, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        vsb.grid(row=0, column=1, sticky="ns")
+        hsb.grid(row=1, column=0, sticky="ew")
+        wrap.rowconfigure(0, weight=1)
+        wrap.columnconfigure(0, weight=1)
         self.tree.bind("<<TreeviewSelect>>", lambda e: self._show_detail())
         self.tree.bind("<Double-1>", lambda e: self._copy_selected())
 
@@ -121,6 +127,7 @@ class RunLogPanel(ttk.Frame):
         self.detail.pack(side="left", fill="both", expand=True)
         dsb.pack(side="right", fill="y")
         self._apply_tags()
+        self._show_detail()   # 初始就给出「请先选择一条日志」的提示
 
     def _apply_tags(self) -> None:
         """Treeview 行的级别配色（tag 无法随主题自动刷新，切换时由本方法重设）。"""
@@ -229,7 +236,7 @@ class RunLogPanel(ttk.Frame):
         parts.append(t("日志文件：{path}", path=run_log.log_path()))
         self.info_var.set(" · ".join(parts))
         if not shown:
-            self._set_detail("")
+            self._set_detail(t("请先选择一条日志"))
 
     def _render(self) -> None:
         """按级别 + 关键字过滤全量重绘列表与统计信息。"""
@@ -268,7 +275,8 @@ class RunLogPanel(ttk.Frame):
 
     def _show_detail(self) -> None:
         entry = self._selected_entry()
-        self._set_detail(entry.line if entry is not None else "")
+        # 未选中时给一句提示，避免详情区是一整块空的深色面板
+        self._set_detail(entry.line if entry is not None else t("请先选择一条日志"))
 
     # ------------------------------------------------------------------ #
     # 操作

@@ -49,7 +49,12 @@ class PhpMetricsMixin:
     def _build_metrics_bar(self) -> ttk.LabelFrame:
         """底部「常用指标」栏：选中版本的常用 ini 值 + 扩展 / 调试 + 关键路径。"""
         box = ttk.LabelFrame(self, text=t("常用指标"), padding=(10, 6))
+        # 未选中版本时只留一行提示：否则十几个格子全显示「—」，整块看起来像
+        # 没加载完（占 178px 却没有任何信息）。
+        self._metrics_hint = ttk.Label(box, text=t("选中一个版本查看常用指标"),
+                                       style="SubTitle.TLabel")
         grid = ttk.Frame(box, style="Card.TFrame")
+        self._metrics_grid = grid
         grid.pack(fill="x")
         self._metric_vars: dict[str, tk.StringVar] = {}
         cols = 4
@@ -168,9 +173,21 @@ class PhpMetricsMixin:
             xdebug_on = False
         return {"ok": True, "keys": keys, "exts": exts, "xdebug": xdebug_on}
 
+    def _show_metrics_body(self, show: bool) -> None:
+        """指标网格显隐：未选中版本时收起网格，只显示一行提示。"""
+        if show:
+            self._metrics_hint.pack_forget()
+            if not self._metrics_grid.winfo_ismapped():
+                self._metrics_grid.pack(fill="x")
+        else:
+            self._metrics_grid.pack_forget()
+            if not self._metrics_hint.winfo_ismapped():
+                self._metrics_hint.pack(anchor="w")
+
     def _update_metrics_bar(self) -> None:
         """把选中版本的常用指标刷到详情栏；未选中 / 无配置时给出提示。"""
         v = self._selected()
+        self._show_metrics_body(v is not None)
         if v is None:
             for var in self._metric_vars.values():
                 var.set("—")

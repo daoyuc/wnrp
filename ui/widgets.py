@@ -56,7 +56,14 @@ _BANNER_LABEL = {
 
 
 class PageHeader:
-    """页顶：左侧标题/副标题，右侧动作按钮容器。"""
+    """页顶：左侧标题/副标题，右侧动作按钮容器。
+
+    注意：面板里普遍写成 ``w.PageHeader(self, ...)`` 而不保存返回值。变量只由
+    本对象持有时，实例一被 GC，``tk.StringVar`` 析构就删掉 Tcl 变量，标题在
+    那个页面上变成空白——所以两个变量同时挂到 ``frame`` 上，让它活到控件销毁，
+    且**不能用** ``frame.header = self`` 那种反向引用（循环引用会推迟到 gc 线程
+    回收，反而刷出 ``main thread is not in main loop``）。
+    """
 
     def __init__(self, master, *, title: str, subtitle: str = ""):
         self.frame = ttk.Frame(master)
@@ -65,6 +72,8 @@ class PageHeader:
         left.pack(side="left", fill="x", expand=True)
         self.title_var = tk.StringVar(value=title)
         self.subtitle_var = tk.StringVar(value=subtitle)
+        self.frame.title_var = self.title_var
+        self.frame.subtitle_var = self.subtitle_var
         ttk.Label(left, textvariable=self.title_var,
                   style="PageTitle.TLabel").pack(anchor="w")
         self.subtitle_lbl = ttk.Label(left, textvariable=self.subtitle_var,
@@ -140,13 +149,21 @@ class Toolbar:
 class EmptyState:
     """居中空态：短标题 + 说明 + 可选动作。"""
 
+    # 内容用 place 居中，不参与几何请求（req 只有 1px）。给它一个最小高度，
+    # 否则在没有兄弟控件撑高的容器里（总览的空列表）会塌成一条线、文字被裁掉。
+    MIN_HEIGHT = 110
+
     def __init__(self, master, *, title: str, hint: str = "",
-                 action_text: str = "", command: Callable | None = None):
-        self.frame = ttk.Frame(master)
+                 action_text: str = "", command: Callable | None = None,
+                 action_style: str = "Accent.TButton"):
+        self.frame = ttk.Frame(master, height=self.MIN_HEIGHT)
         inner = ttk.Frame(self.frame)
         inner.place(relx=0.5, rely=0.45, anchor="center")
         self.title_var = tk.StringVar(value=title)
         self.hint_var = tk.StringVar(value=hint)
+        # 变量挂到 frame 上（理由同 PageHeader）：调用方丢弃本对象时标签不会变空
+        self.frame.title_var = self.title_var
+        self.frame.hint_var = self.hint_var
         ttk.Label(inner, textvariable=self.title_var,
                   style="EmptyTitle.TLabel").pack()
         self.hint_lbl = ttk.Label(inner, textvariable=self.hint_var,
@@ -157,7 +174,7 @@ class EmptyState:
         self._btn: ttk.Button | None = None
         if action_text and command:
             self._btn = ttk.Button(inner, text=action_text, command=command,
-                                   style="Accent.TButton")
+                                   style=action_style)
             self._btn.pack(pady=(theme.PAD_MD, 0))
 
     def show(self) -> None:
@@ -199,6 +216,7 @@ class HealthBanner:
                                padding=(theme.PAD_MD, theme.PAD_SM))
         self.frame.pack(fill="x", pady=(0, theme.PAD_MD))
         self._var = tk.StringVar(value="")
+        self.frame.health_var = self._var  # 同 PageHeader：让变量活到控件销毁
         self._pill = StatusPill(self.frame, state=PILL_OK, text="")
         self._pill.pack(side="left", padx=(0, theme.PAD_SM))
         self._label = ttk.Label(self.frame, textvariable=self._var,
