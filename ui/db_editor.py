@@ -218,18 +218,25 @@ class SqlEditorPane(ttk.Frame):
             txt.insert("1.0", initial_sql)
             apply_sql_highlight(txt)
 
-        # 快捷键绑定
+        # 快捷键绑定（Control 与 macOS Command 均支持）
         txt.bind("<F9>", lambda _e: (self.run_current(), "break")[1])
         txt.bind("<Shift-F9>", lambda _e: (self.run_all(), "break")[1])
         txt.bind("<Control-Return>", lambda _e: (self.run_current(), "break")[1])
         txt.bind("<Command-Return>", lambda _e: (self.run_current(), "break")[1])
         txt.bind("<Control-Shift-Return>", lambda _e: (self.run_all(), "break")[1])
+        txt.bind("<Command-Shift-Return>", lambda _e: (self.run_all(), "break")[1])
         txt.bind("<Control-l>", lambda _e: (self.format_current(), "break")[1])
         txt.bind("<Control-L>", lambda _e: (self.format_current(), "break")[1])
+        txt.bind("<Command-l>", lambda _e: (self.format_current(), "break")[1])
+        txt.bind("<Command-L>", lambda _e: (self.format_current(), "break")[1])
         txt.bind("<Control-t>", lambda _e: (self.new_tab(), "break")[1])
         txt.bind("<Control-T>", lambda _e: (self.new_tab(), "break")[1])
+        txt.bind("<Command-t>", lambda _e: (self.new_tab(), "break")[1])
+        txt.bind("<Command-T>", lambda _e: (self.new_tab(), "break")[1])
         txt.bind("<Control-w>", lambda _e: (self.close_current_tab(), "break")[1])
         txt.bind("<Control-W>", lambda _e: (self.close_current_tab(), "break")[1])
+        txt.bind("<Command-w>", lambda _e: (self.close_current_tab(), "break")[1])
+        txt.bind("<Command-W>", lambda _e: (self.close_current_tab(), "break")[1])
         txt.bind("<KeyRelease>", lambda _e, tid=tab_id: self._schedule_highlight(tid))
         txt.bind("<<Paste>>", lambda _e, tid=tab_id: self._schedule_highlight(tid))
         return txt
