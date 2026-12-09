@@ -49,19 +49,30 @@ def suggest_local_mysql() -> dict:
 
 
 def add_connection(fields: dict, *, password: str = "",
+                   ssh_password: str = "", ssh_passphrase: str = "",
                    dry_run: bool = False) -> dict:
     data = dict(fields)
     if password:
         data["password"] = password
+    if ssh_password:
+        data["ssh_password"] = ssh_password
+    if ssh_passphrase:
+        data["ssh_passphrase"] = ssh_passphrase
     return store.add(data, dry_run=dry_run)
 
 
 def update_connection(conn_id: str, fields: dict, *,
                       password: Optional[str] = None,
+                      ssh_password: Optional[str] = None,
+                      ssh_passphrase: Optional[str] = None,
                       dry_run: bool = False) -> dict:
     data = dict(fields)
     if password is not None:
         data["password"] = password
+    if ssh_password is not None:
+        data["ssh_password"] = ssh_password
+    if ssh_passphrase is not None:
+        data["ssh_passphrase"] = ssh_passphrase
     return store.update(conn_id, data, dry_run=dry_run)
 
 
@@ -70,9 +81,10 @@ def remove_connection(conn_id: str, *, yes: bool = False,
     return store.remove(conn_id, yes=yes, dry_run=dry_run)
 
 
-def test_connection(conn_id: str, *, password: str = "") -> dict:
+def test_connection(conn_id: str, *, password: str = "",
+                    trust_ssh: bool = False) -> dict:
     conn = _load_secret(conn_id, password_override=password)
-    driver = _driver(conn)
+    driver = _driver(conn, trust_ssh=trust_ssh)
     try:
         result = driver.test()
     except DriverError as e:
@@ -264,10 +276,10 @@ def _load_secret(conn_id: str, *, password_override: str = "") -> dict:
     return conn
 
 
-def _driver(conn: dict):
+def _driver(conn: dict, *, trust_ssh: bool = False):
     engine = (conn.get("engine") or "").lower()
     if engine == "mysql":
-        return MysqlCliDriver(conn)
+        return MysqlCliDriver(conn, trust_ssh=trust_ssh)
     if engine == "sqlite":
         return SqliteFileDriver(conn)
     raise DriverError(t("不支持的引擎：{engine}", engine=engine))

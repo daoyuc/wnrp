@@ -293,5 +293,114 @@ class DbPanelSmokeTest(unittest.TestCase):
             tk_support.destroy_root(root)
 
 
+class DbSshTunnelTest(unittest.TestCase):
+    """数据库连接可选 SSH 隧道：存储校验、脱敏与隧道转发调用。"""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old_env = os.environ.get("PHPVM_DB_CONNECTIONS")
+        os.environ["PHPVM_DB_CONNECTIONS"] = os.path.join(self._tmp.name, "db_connections.json")
+
+    def tearDown(self) -> None:
+        if self._old_env is None:
+            os.environ.pop("PHPVM_DB_CONNECTIONS", None)
+        else:
+            os.environ["PHPVM_DB_CONNECTIONS"] = self._old_env
+        self._tmp.cleanup()
+
+    def test_store_ssh_fields_validation_and_redaction(self) -> None:
+        # 启用 SSH 但缺少 ssh_host/ssh_user 应校验失败
+        with self.assertRaises(ValueError):
+            store.add({
+                "name": "bad-ssh",
+                "engine": "mysql",
+                "host": "127.0.0.1",
+                "user": "root",
+                "ssh_enabled": True,
+            })
+
+        out = store.add({
+            "name": "prod-tunnel",
+            "engine": "mysql",
+            "host": "10.0.0.5",
+            "port": 3306,
+            "user": "app",
+            "password": "db-secret",
+            "ssh_enabled": True,
+            "ssh_host": "bastion.example.com",
+            "ssh_user": "deploy",
+            "ssh_auth": "key",
+            "ssh_key_path": "~/.ssh/id_ed25519",
+            "ssh_passphrase": "key-secret",
+        })
+        pub = out["connection"]
+        self.assertTrue(pub["ssh_enabled"])
+        self.assertEqual(pub["ssh_port"], 22)
+        self.assertNotIn("password", pub)
+        self.assertNotIn("ssh_password", pub)
+        self.assertNotIn("ssh_passphrase", pub)
+        self.assertTrue(pub["has_password"])
+        self.assertTrue(pub["has_ssh_passphrase"])
+        self.assertTrue(pub["credential_ready"])
+
+        # 编辑时不传 ssh_passphrase（None）应保留原值
+        store.update(pub["id"], {"ssh_port": 2222, "ssh_passphrase": None})
+        raw = store.get(pub["id"], include_secret=True)
+        self.assertEqual(raw["ssh_port"], 2222)
+        self.assertEqual(raw["ssh_passphrase"], "key-secret")
+
+    def test_mysql_cli_uses_ssh_tunnel_and_local_port(self) -> None:
+        import contextlib
+        from unittest import mock
+
+        captured = {}
+
+        @contextlib.contextmanager
+        def _fake_tunnel(ssh_host, remote_host, remote_port, timeout=15.0, trust=False):
+            captured["ssh_host"] = ssh_host
+            captured["remote"] = (remote_host, remote_port)
+            captured["trust"] = trust
+            yield ("127.0.0.1", 43210)
+
+        def _fake_run(argv, **kw):
+            for arg in argv:
+                if arg.startswith("--defaults-extra-file="):
+                    cnf_path = arg.split("=", 1)[1]
+                    with open(cnf_path, "r", encoding="utf-8") as f:
+                        captured["cnf"] = f.read()
+            return mock.Mock(returncode=0, stdout="ok\n1\n", stderr="")
+
+        conn = {
+            "name": "intranet-db",
+            "engine": "mysql",
+            "host": "10.0.1.8",
+            "port": 3307,
+            "user": "readonly",
+            "password": "pw",
+            "socket": "/tmp/should-ignore.sock",
+            "ssh_enabled": True,
+            "ssh_host": "jump.example.com",
+            "ssh_port": 2222,
+            "ssh_user": "ops",
+            "ssh_auth": "key",
+            "ssh_key_path": "/Users/test/.ssh/id_rsa",
+        }
+        with mock.patch.object(mysql_cli, "find_mysql_cli", return_value="/usr/bin/mysql"), \
+             mock.patch("core.ssh_manager.open_tunnel", side_effect=_fake_tunnel), \
+             mock.patch.object(mysql_cli.subprocess, "run", side_effect=_fake_run):
+            drv = mysql_cli.MysqlCliDriver(conn, trust_ssh=True)
+            res = drv.test()
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(captured["remote"], ("10.0.1.8", 3307))
+        self.assertEqual(captured["ssh_host"]["host"], "jump.example.com")
+        self.assertEqual(captured["ssh_host"]["port"], 2222)
+        self.assertTrue(captured["trust"])
+        self.assertIn("host=127.0.0.1", captured["cnf"])
+        self.assertIn("port=43210", captured["cnf"])
+        self.assertIn("protocol=tcp", captured["cnf"])
+        self.assertNotIn("socket=", captured["cnf"])
+
+
 if __name__ == "__main__":
     unittest.main()

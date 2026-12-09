@@ -242,13 +242,17 @@ class ConfigAndInfraSsotTest(unittest.TestCase):
 
     def test_infrastructure_single_source_of_truth(self):
         """基础设施单一权威源守卫（ADR 34 / ADR 31）。"""
-        # 1. core/db/* 绝不跨领域依赖 ssh_store / ssh_manager
+        # 1. core/db/* 禁止依赖 ssh_store（凭据存储严格隔离）；
+        #    仅允许 mysql_cli.py 复用 ssh_manager.open_tunnel 建可选 SSH 隧道
         db_violations: list[str] = []
         for path in _iter_py("core/db"):
+            rel = path.relative_to(ROOT).as_posix()
             text = path.read_text("utf-8")
-            if "ssh_store" in text or "ssh_manager" in text:
-                db_violations.append(path.relative_to(ROOT).as_posix())
-        self.assertEqual(db_violations, [], f"core/db 禁止依赖 SSH 模块：{db_violations}")
+            if "ssh_store" in text:
+                db_violations.append(rel)
+            elif "ssh_manager" in text and rel != "core/db/mysql_cli.py":
+                db_violations.append(rel)
+        self.assertEqual(db_violations, [], f"core/db 禁止跨领域依赖 SSH 模块：{db_violations}")
 
         # 2. icacls 命令调用只允许在 core/file_backup.py 出现（忽略纯文档字符串）
         icacls_files: list[str] = []

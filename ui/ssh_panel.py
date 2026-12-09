@@ -100,12 +100,19 @@ class SshPanel(ttk.Frame):
         self._search.trace_add("write", lambda *_: self._render_hosts())
 
         if not ssh_manager.available():
+            dep_bar = ttk.Frame(self)
+            dep_bar.pack(fill="x", pady=(theme.PAD_SM, 0))
             ttk.Label(
-                self,
-                text=t("未安装依赖 paramiko，连接与执行不可用；可先用 CLI 管理配置：{cmd}",
+                dep_bar,
+                text=t("未安装依赖 paramiko，连接与执行不可用：{cmd}",
                        cmd=ssh_manager.install_hint()),
                 style="CardDim.TLabel",
-            ).pack(anchor="w", pady=(theme.PAD_SM, 0))
+            ).pack(side="left")
+            ttk.Button(
+                dep_bar,
+                text=t("打开终端安装"),
+                command=ssh_manager.open_install_terminal,
+            ).pack(side="left", padx=(theme.PAD_SM, 0))
 
         body = ttk.PanedWindow(self, orient="horizontal")
         body.pack(fill="both", expand=True, pady=(theme.PAD_MD, 0))

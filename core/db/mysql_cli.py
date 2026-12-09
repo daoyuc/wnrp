@@ -38,6 +38,19 @@ def find_mysql_cli(explicit: str = "") -> str:
     which = shutil.which("mysql") or shutil.which("mysql.exe")
     if which:
         return which
+    # macOS Homebrew keg-only（如 mysql-client 默认不软链到 PATH）
+    for candidate in (
+        "/opt/homebrew/opt/mysql-client/bin/mysql",
+        "/opt/homebrew/opt/mysql-client@8.4/bin/mysql",
+        "/opt/homebrew/opt/mysql-client@8.0/bin/mysql",
+        "/opt/homebrew/bin/mysql",
+        "/usr/local/opt/mysql-client/bin/mysql",
+        "/usr/local/opt/mysql-client@8.4/bin/mysql",
+        "/usr/local/opt/mysql-client@8.0/bin/mysql",
+        "/usr/local/bin/mysql",
+    ):
+        if os.path.isfile(candidate):
+            return candidate
     # 尝试本机 MysqlManager 已发现的实例
     try:
         from core.config import Config
@@ -52,8 +65,9 @@ def find_mysql_cli(explicit: str = "") -> str:
 
 
 class MysqlCliDriver:
-    def __init__(self, conn: dict):
+    def __init__(self, conn: dict, *, trust_ssh: bool = False):
         self.conn = dict(conn)
+        self.trust_ssh = bool(trust_ssh)
         self.cli = find_mysql_cli(self.conn.get("mysql_cli") or "")
         if not self.cli:
             raise DriverError(
@@ -248,9 +262,78 @@ class MysqlCliDriver:
             pass
         return ""
 
+    def _ssh_host_dict(self) -> dict:
+        return {
+            "name": self.conn.get("name") or "",
+            "host": (self.conn.get("ssh_host") or "").strip(),
+            "port": int(self.conn.get("ssh_port") or 22),
+            "user": (self.conn.get("ssh_user") or "").strip(),
+            "auth": (self.conn.get("ssh_auth") or "key").strip().lower(),
+            "key_path": (self.conn.get("ssh_key_path") or "").strip(),
+            "password": self.conn.get("ssh_password") or "",
+            "passphrase": self.conn.get("ssh_passphrase") or "",
+        }
+
     def _exec(self, sql: str, *, expect_table: bool = False,
               timeout: float = 30.0, database: str = "") -> QueryResult:
-        cnf = self._write_cnf()
+        if self.conn.get("ssh_enabled"):
+            return self._exec_via_ssh(
+                sql, expect_table=expect_table, timeout=timeout, database=database,
+            )
+        return self._exec_direct(
+            sql, expect_table=expect_table, timeout=timeout, database=database,
+        )
+
+    def _exec_via_ssh(self, sql: str, *, expect_table: bool = False,
+                      timeout: float = 30.0, database: str = "") -> QueryResult:
+        from core import ssh_manager
+        ssh_host = self._ssh_host_dict()
+        remote_host = (self.conn.get("host") or "127.0.0.1").strip()
+        remote_port = int(self.conn.get("port") or 3306)
+        try:
+            with ssh_manager.open_tunnel(
+                ssh_host, remote_host, remote_port,
+                timeout=min(timeout, 15.0), trust=self.trust_ssh,
+            ) as (local_host, local_port):
+                return self._exec_direct(
+                    sql,
+                    expect_table=expect_table,
+                    timeout=timeout,
+                    database=database,
+                    host_override=local_host,
+                    port_override=local_port,
+                    ignore_socket=True,
+                )
+        except DriverError:
+            raise
+        except ssh_manager.ParamikoMissing as e:
+            raise DriverError(str(e), kind="no_tool") from e
+        except ssh_manager.HostKeyNotTrusted as e:
+            raise DriverError(
+                t("SSH 主机指纹未信任：{host}（{fp}）。请确认后重试（CLI 可加 --trust-ssh-host）",
+                  host=e.hostname, fp=e.fingerprint),
+                kind="ssh_host_key",
+            ) from e
+        except ssh_manager.MissingCredential as e:
+            raise DriverError(str(e), kind="ssh_credential") from e
+        except Exception as e:  # noqa: BLE001
+            kind = ssh_manager._classify(e)
+            target = ssh_manager.target_label(ssh_host)
+            msg = ssh_manager._error_text(e, kind, target, min(timeout, 15.0))
+            raise DriverError(
+                t("SSH 隧道连接失败：{err}", err=msg),
+                kind=f"ssh_{kind}",
+            ) from e
+
+    def _exec_direct(self, sql: str, *, expect_table: bool = False,
+                     timeout: float = 30.0, database: str = "",
+                     host_override: str = "", port_override: int = 0,
+                     ignore_socket: bool = False) -> QueryResult:
+        cnf = self._write_cnf(
+            host_override=host_override,
+            port_override=port_override,
+            ignore_socket=ignore_socket,
+        )
         t0 = time.perf_counter()
         try:
             argv = [
@@ -303,13 +386,16 @@ class MysqlCliDriver:
         return QueryResult(columns=columns, rows=rows, elapsed_ms=round(ms, 1),
                            sql=sql, row_count=len(rows))
 
-    def _write_cnf(self) -> str:
-        host = (self.conn.get("host") or "127.0.0.1").strip()
-        port = int(self.conn.get("port") or 3306)
+    def _write_cnf(self, *, host_override: str = "", port_override: int = 0,
+                   ignore_socket: bool = False) -> str:
+        host = (host_override or self.conn.get("host") or "127.0.0.1").strip()
+        port = int(port_override or self.conn.get("port") or 3306)
         user = (self.conn.get("user") or "").strip()
         password = self.conn.get("password") or ""
-        socket = (self.conn.get("socket") or "").strip()
+        socket = "" if ignore_socket else (self.conn.get("socket") or "").strip()
         lines = ["[client]", f"user={user}", f"host={host}", f"port={port}"]
+        if ignore_socket:
+            lines.append("protocol=tcp")
         if password:
             # 值可能含特殊字符：用引号包一层并转义
             safe = password.replace("\\", "\\\\").replace('"', '\\"')

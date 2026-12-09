@@ -19,12 +19,16 @@
 密码由终端自己提示输入，**绝不出现在命令行**（否则会进进程列表与回显）。
 """
 import base64
+import contextlib
 import hashlib
 import os
+import select
 import shlex
 import socket
+import socketserver
 import subprocess
 import sys
+import threading
 import time
 
 from . import app_paths, file_backup, process_utils, ssh_store
@@ -94,6 +98,41 @@ def available() -> bool:
 
 def install_hint() -> str:
     return INSTALL_HINT
+
+
+def _is_externally_managed() -> bool:
+    """检测当前非 venv Python 是否启用了 PEP 668（Homebrew / Debian 12+）。"""
+    if sys.prefix != sys.base_prefix:
+        return False
+    try:
+        import sysconfig
+        stdlib = sysconfig.get_path("stdlib") or ""
+        return bool(stdlib and os.path.isfile(os.path.join(stdlib, "EXTERNALLY-MANAGED")))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def install_command() -> str:
+    """返回当前 Python 解释器安装 paramiko 依赖的终端命令。"""
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    req = os.path.join(repo_root, "requirements.txt")
+    argv = [sys.executable, "-m", "pip", "install"]
+    if _is_externally_managed():
+        argv.extend(["--user", "--break-system-packages"])
+    if os.path.isfile(req):
+        argv.extend(["-r", req])
+    else:
+        argv.append("paramiko")
+    if IS_WIN:
+        return subprocess.list2cmdline(argv)
+    return " ".join(shlex.quote(a) for a in argv)
+
+
+def open_install_terminal() -> bool:
+    """打开系统终端并开始执行 paramiko 依赖安装命令。"""
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cwd = repo_root if os.path.isdir(repo_root) else None
+    return process_utils.open_terminal(cwd=cwd, command=install_command())
 
 
 def fingerprint(key) -> str:
@@ -403,3 +442,80 @@ def open_sftp(host: dict, timeout: float = DEFAULT_TIMEOUT, trust: bool = False)
         client.close()
         raise
     return client, sftp
+
+
+@contextlib.contextmanager
+def open_tunnel(host: dict, remote_host: str, remote_port: int,
+                timeout: float = DEFAULT_TIMEOUT, trust: bool = False):
+    """建立临时 SSH 本地端口转发隧道：``127.0.0.1:<port> -> remote_host:remote_port``。
+
+    上下文退出时立即关闭本地监听与 SSH 连接（零驻留、无后台常驻进程）。
+    异常类型与 :func:`_connect` 一致（``HostKeyNotTrusted`` / ``ParamikoMissing`` /
+    ``MissingCredential`` 等）。
+    """
+    client = _connect(host, timeout, trust)
+    transport = client.get_transport()
+    if transport is None:
+        client.close()
+        raise OSError("SSH transport unavailable")
+
+    r_host = (remote_host or "127.0.0.1").strip()
+    r_port = int(remote_port)
+
+    class _ForwardHandler(socketserver.BaseRequestHandler):
+        def handle(self) -> None:
+            try:
+                chan = transport.open_channel(
+                    "direct-tcpip", (r_host, r_port), self.request.getpeername(),
+                )
+            except Exception:  # noqa: BLE001
+                return
+            if chan is None:
+                return
+            try:
+                while True:
+                    rlist, _, _ = select.select([self.request, chan], [], [], 1.0)
+                    if self.request in rlist:
+                        data = self.request.recv(4096)
+                        if not data:
+                            break
+                        chan.sendall(data)
+                    if chan in rlist:
+                        data = chan.recv(4096)
+                        if not data:
+                            break
+                        self.request.sendall(data)
+            except OSError:
+                pass
+            finally:
+                try:
+                    chan.close()
+                except Exception:  # noqa: BLE001
+                    pass
+
+    class _TunnelServer(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    server = _TunnelServer(("127.0.0.1", 0), _ForwardHandler)
+    local_port = server.server_address[1]
+    thread = threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.1},
+        daemon=True, name=f"phpvm-ssh-tunnel-{local_port}",
+    )
+    thread.start()
+    try:
+        yield ("127.0.0.1", local_port)
+    finally:
+        try:
+            server.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            server.server_close()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001
+            pass

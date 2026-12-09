@@ -87,16 +87,31 @@ def get(conn_id: str, *, include_secret: bool = False) -> dict | None:
     return None
 
 
+_SECRET_KEYS = ("password", "ssh_password", "ssh_passphrase")
+_SSH_AUTHS = ("key", "password")
+
+
 def public(conn: dict) -> dict:
-    """对外视图：不含 password；标 credential_ready。"""
-    out = {k: v for k, v in conn.items() if k != "password"}
+    """对外视图：不含 password / ssh_password / ssh_passphrase；标 credential_ready。"""
+    out = {k: v for k, v in conn.items() if k not in _SECRET_KEYS}
     engine = (conn.get("engine") or "").lower()
     if engine == "sqlite":
         ready = bool((conn.get("path") or "").strip())
     else:
         ready = bool((conn.get("user") or "").strip() and (conn.get("host") or "").strip())
+        if conn.get("ssh_enabled"):
+            ssh_host = (conn.get("ssh_host") or "").strip()
+            ssh_user = (conn.get("ssh_user") or "").strip()
+            ssh_auth = (conn.get("ssh_auth") or "key").strip().lower()
+            if ssh_auth == "password":
+                ssh_secret_ok = bool(conn.get("ssh_password"))
+            else:
+                ssh_secret_ok = bool((conn.get("ssh_key_path") or "").strip())
+            ready = ready and bool(ssh_host and ssh_user and ssh_secret_ok)
     out["credential_ready"] = ready
     out["has_password"] = bool(conn.get("password"))
+    out["has_ssh_password"] = bool(conn.get("ssh_password"))
+    out["has_ssh_passphrase"] = bool(conn.get("ssh_passphrase"))
     return out
 
 
@@ -132,6 +147,22 @@ def validate(fields: dict, *, partial: bool = False) -> list[str]:
                 port = -1
             if not (1 <= port <= 65535):
                 errs.append(t("端口必须在 1–65535"))
+        if bool(fields.get("ssh_enabled")):
+            ssh_host = (fields.get("ssh_host") or "").strip()
+            if not ssh_host or len(ssh_host) > MAX_HOST or not _RE_HOST.match(ssh_host):
+                errs.append(t("SSH 主机名不合法"))
+            ssh_user = (fields.get("ssh_user") or "").strip()
+            if not ssh_user or len(ssh_user) > MAX_USER or not _RE_USER.match(ssh_user):
+                errs.append(t("SSH 用户名不合法"))
+            try:
+                ssh_port = int(fields.get("ssh_port") or 22)
+            except (TypeError, ValueError):
+                ssh_port = -1
+            if not (1 <= ssh_port <= 65535):
+                errs.append(t("SSH 端口必须在 1–65535"))
+            ssh_auth = (fields.get("ssh_auth") or "key").strip().lower()
+            if ssh_auth not in _SSH_AUTHS:
+                errs.append(t("SSH 认证方式必须是 key 或 password"))
     return errs
 
 
@@ -161,7 +192,7 @@ def update(conn_id: str, fields: dict, *, dry_run: bool = False) -> dict:
     for k, v in fields.items():
         if k in ("id", "created_at"):
             continue
-        if k == "password" and v is None:
+        if k in _SECRET_KEYS and v is None:
             continue
         merged[k] = v
     errs = validate(merged)
@@ -203,6 +234,33 @@ def _index(conns: list, conn_id: str) -> int:
     return -1
 
 
+def _normalize_ssh(fields: dict, engine: str) -> dict:
+    if engine == "sqlite" or not bool(fields.get("ssh_enabled")):
+        return {
+            "ssh_enabled": False,
+            "ssh_host": "",
+            "ssh_port": 22,
+            "ssh_user": "",
+            "ssh_auth": "key",
+            "ssh_key_path": "",
+            "ssh_password": "",
+            "ssh_passphrase": "",
+        }
+    auth = (fields.get("ssh_auth") or "key").strip().lower()
+    if auth not in _SSH_AUTHS:
+        auth = "key"
+    return {
+        "ssh_enabled": True,
+        "ssh_host": (fields.get("ssh_host") or "").strip(),
+        "ssh_port": int(fields.get("ssh_port") or 22),
+        "ssh_user": (fields.get("ssh_user") or "").strip(),
+        "ssh_auth": auth,
+        "ssh_key_path": (fields.get("ssh_key_path") or "").strip(),
+        "ssh_password": fields.get("ssh_password") or "",
+        "ssh_passphrase": fields.get("ssh_passphrase") or "",
+    }
+
+
 def _normalize_new(fields: dict) -> dict:
     engine = fields["engine"].strip().lower()
     now = _now()
@@ -218,6 +276,7 @@ def _normalize_new(fields: dict) -> dict:
         "socket": (fields.get("socket") or "").strip(),
         "path": (fields.get("path") or "").strip(),
         "mysql_cli": (fields.get("mysql_cli") or "").strip(),
+        **_normalize_ssh(fields, engine),
         "created_at": now,
         "updated_at": now,
     }
@@ -243,6 +302,7 @@ def _normalize_existing(row: dict) -> dict:
         "socket": (row.get("socket") or "").strip(),
         "path": (row.get("path") or "").strip(),
         "mysql_cli": (row.get("mysql_cli") or "").strip(),
+        **_normalize_ssh(row, engine),
         "created_at": row.get("created_at") or _now(),
         "updated_at": _now(),
     }

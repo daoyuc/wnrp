@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import datetime
+import os
 import queue
 import threading
 import time
@@ -494,10 +495,11 @@ class DbPanel(ttk.Frame):
             cid = str(c["id"])
             iid = self._conn_iid(cid)
             engine = (c.get("engine") or "").lower()
+            eng_tag = f"{engine}+ssh" if (engine == "mysql" and c.get("ssh_enabled")) else engine
             label = c.get("name") or cid
             self._node_meta[iid] = {"kind": "conn", "cid": cid, "conn": c}
             self._otree.insert("", "end", iid=iid, text=label,
-                               values=(engine,))
+                               values=(eng_tag,))
             # 放一个占位子节点，使节点显示可展开箭头
             ph = f"ph:{iid}"
             self._node_meta[ph] = {"kind": "placeholder", "parent": iid}
@@ -767,8 +769,15 @@ class DbPanel(ttk.Frame):
         if data is None:
             return
         password = data.pop("password", "")
+        ssh_password = data.pop("ssh_password", "")
+        ssh_passphrase = data.pop("ssh_passphrase", "")
         try:
-            out = facade.add_connection(data, password=password)
+            out = facade.add_connection(
+                data,
+                password=password,
+                ssh_password=ssh_password,
+                ssh_passphrase=ssh_passphrase,
+            )
         except (ValueError, KeyError) as e:
             self.notify(str(e), "error")
             return
@@ -788,10 +797,14 @@ class DbPanel(ttk.Frame):
         if data is None:
             return
         password = data.pop("password", None)
+        ssh_password = data.pop("ssh_password", None)
+        ssh_passphrase = data.pop("ssh_passphrase", None)
         try:
             out = facade.update_connection(
                 conn["id"], data,
                 password=password if password is not None else None,
+                ssh_password=ssh_password if ssh_password is not None else None,
+                ssh_passphrase=ssh_passphrase if ssh_passphrase is not None else None,
             )
         except (ValueError, KeyError) as e:
             self.notify(str(e), "error")
@@ -1006,7 +1019,10 @@ class DbPanel(ttk.Frame):
         def worker() -> None:
             try:
                 if action == "test":
-                    payload = facade.test_connection(params["cid"])
+                    payload = facade.test_connection(
+                        params["cid"],
+                        trust_ssh=bool(params.get("trust_ssh", False)),
+                    )
                 elif action == "databases":
                     payload = facade.list_databases(params["cid"])
                 elif action == "tables":
@@ -1089,6 +1105,24 @@ class DbPanel(ttk.Frame):
         if action == "test":
             if not payload.get("ok"):
                 msg = payload.get("error") or t("连接测试失败")
+                if (payload.get("error_kind") == "no_tool"
+                        and "paramiko" in msg.lower()):
+                    if messagebox.askyesno(
+                        t("缺少依赖 paramiko"),
+                        msg + "\n\n" + t("是否立即打开终端执行安装命令？"),
+                        parent=self.winfo_toplevel(),
+                    ):
+                        from core import ssh_manager
+                        ssh_manager.open_install_terminal()
+                if (payload.get("error_kind") == "ssh_host_key"
+                        and not params.get("trust_ssh")):
+                    if messagebox.askyesno(
+                        t("信任 SSH 主机指纹"),
+                        msg + "\n\n" + t("是否信任该 SSH 主机指纹并重试连接？"),
+                        parent=self.winfo_toplevel(),
+                    ):
+                        self._start_bg("test", {**params, "trust_ssh": True})
+                        return
                 self._status.set(msg)
                 self.notify(msg, "error")
                 return
@@ -1596,19 +1630,23 @@ def _form_row(win, row: int, label: str, var, show=None, width: int = 36):
 
 
 def connection_dialog(parent, conn: dict | None):
-    """连接新增 / 编辑对话框；取消返回 None。
+    """连接新增 / 编辑对话框（支持可选 SSH 隧道）；取消返回 None。
 
-    编辑时密码留空表示不修改；返回的 ``password`` 键：
+    编辑时密码 / SSH 密码 / 私钥口令留空表示不修改；返回的敏感键：
     - 新增：始终有（可为空串）；
     - 编辑：仅用户填写时带上，否则不出现（调用方传 ``None`` 给 facade）。
     """
+    from core import ssh_store
+
     conn = conn or {}
     editing = bool(conn)
     win = tk.Toplevel(parent)
     win.title(t("编辑连接") if editing else t("新增连接"))
     win.transient(parent.winfo_toplevel())
-    win.resizable(False, False)
-    win.columnconfigure(1, weight=1)
+    win.resizable(True, False)
+
+    default_key = ssh_store.default_key_path()
+    saved_ssh_hosts = [ssh_store.public(h) for h in ssh_store.load_hosts()]
 
     v = {
         "name": tk.StringVar(value=str(conn.get("name", ""))),
@@ -1619,36 +1657,214 @@ def connection_dialog(parent, conn: dict | None):
         "password": tk.StringVar(),
         "database": tk.StringVar(value=str(conn.get("database", ""))),
         "socket": tk.StringVar(value=str(conn.get("socket", ""))),
-        "path": tk.StringVar(value=str(conn.get("path", ""))),
         "mysql_cli": tk.StringVar(value=str(conn.get("mysql_cli", ""))),
+        "path": tk.StringVar(value=str(conn.get("path", ""))),
+        "ssh_enabled": tk.BooleanVar(value=bool(conn.get("ssh_enabled", False))),
+        "ssh_host": tk.StringVar(value=str(conn.get("ssh_host", ""))),
+        "ssh_port": tk.StringVar(value=str(conn.get("ssh_port") or "")),
+        "ssh_user": tk.StringVar(value=str(conn.get("ssh_user", "root"))),
+        "ssh_auth": tk.StringVar(value=str(conn.get("ssh_auth", "key") or "key")),
+        "ssh_key_path": tk.StringVar(
+            value=str(conn.get("ssh_key_path") or ("" if editing else default_key))
+        ),
+        "ssh_password": tk.StringVar(),
+        "ssh_passphrase": tk.StringVar(),
     }
 
-    _form_row(win, 0, t("名称"), v["name"])
-    ttk.Label(win, text=t("引擎")).grid(row=1, column=0, sticky="w",
-                                        pady=theme.PAD_XS)
-    eng = ttk.Combobox(win, textvariable=v["engine"],
-                       values=["mysql", "sqlite"], state="readonly", width=12)
-    eng.grid(row=1, column=1, sticky="w", pady=theme.PAD_XS)
+    body = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_MD))
+    body.pack(fill="both", expand=True)
 
-    host_e = _form_row(win, 2, t("主机"), v["host"])
-    port_e = _form_row(win, 3, t("端口"), v["port"], width=10)
-    user_e = _form_row(win, 4, t("用户名"), v["user"])
-    pw_e = _form_row(win, 5, t("密码"), v["password"], show="*")
-    hint = t("编辑时留空表示不修改") if editing else t("可留空，连接前再补")
-    ttk.Label(win, text=hint, style="CardDim.TLabel").grid(
-        row=5, column=2, sticky="w", padx=(theme.PAD_XS, 0))
-    db_e = _form_row(win, 6, t("数据库"), v["database"])
-    sock_e = _form_row(win, 7, t("Socket"), v["socket"])
-    cli_e = _form_row(win, 8, t("mysql 客户端"), v["mysql_cli"])
+    # ---- 1. 基本信息 ---- #
+    basic = ttk.LabelFrame(body, text=t("基本信息"), padding=(theme.PAD_MD, theme.PAD_SM))
+    basic.pack(fill="x", pady=(0, theme.PAD_SM))
+    basic.columnconfigure(1, weight=1)
 
-    path_row = ttk.Frame(win)
-    path_row.grid(row=9, column=1, sticky="we", pady=theme.PAD_XS)
-    ttk.Label(win, text=t("SQLite 文件")).grid(row=9, column=0, sticky="w",
-                                               pady=theme.PAD_XS)
-    path_e = ttk.Entry(path_row, textvariable=v["path"], width=28)
-    path_e.pack(side="left", fill="x", expand=True)
+    ttk.Label(basic, text=t("名称"), width=10, anchor="e").grid(
+        row=0, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    ttk.Entry(basic, textvariable=v["name"]).grid(
+        row=0, column=1, sticky="we", pady=theme.PAD_XS)
 
-    def browse() -> None:
+    ttk.Label(basic, text=t("引擎"), width=10, anchor="e").grid(
+        row=1, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    eng_bar = ttk.Frame(basic)
+    eng_bar.grid(row=1, column=1, sticky="w", pady=theme.PAD_XS)
+    ttk.Radiobutton(eng_bar, text="MySQL / MariaDB", variable=v["engine"],
+                    value="mysql").pack(side="left", padx=(0, theme.PAD_MD))
+    ttk.Radiobutton(eng_bar, text="SQLite", variable=v["engine"],
+                    value="sqlite").pack(side="left")
+
+    # 动态内容容器（保持底部按钮固定在最下方）
+    dynamic_box = ttk.Frame(body)
+    dynamic_box.pack(fill="x")
+
+    # ---- 2a. MySQL 连接 ---- #
+    mysql_grp = ttk.LabelFrame(dynamic_box, text=t("MySQL 连接"),
+                               padding=(theme.PAD_MD, theme.PAD_SM))
+    mysql_grp.columnconfigure(1, weight=1)
+
+    ttk.Label(mysql_grp, text=t("主机"), width=10, anchor="e").grid(
+        row=0, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    hp_row = ttk.Frame(mysql_grp)
+    hp_row.grid(row=0, column=1, sticky="we", pady=theme.PAD_XS)
+    ttk.Entry(hp_row, textvariable=v["host"]).pack(side="left", fill="x", expand=True)
+    ttk.Label(hp_row, text=t("端口")).pack(side="left", padx=(theme.PAD_SM, theme.PAD_XS))
+    ttk.Entry(hp_row, textvariable=v["port"], width=8).pack(side="left")
+
+    ttk.Label(mysql_grp, text=t("用户名"), width=10, anchor="e").grid(
+        row=1, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    ttk.Entry(mysql_grp, textvariable=v["user"]).grid(
+        row=1, column=1, sticky="we", pady=theme.PAD_XS)
+
+    ttk.Label(mysql_grp, text=t("密码"), width=10, anchor="e").grid(
+        row=2, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    pw_row = ttk.Frame(mysql_grp)
+    pw_row.grid(row=2, column=1, sticky="we", pady=theme.PAD_XS)
+    ttk.Entry(pw_row, textvariable=v["password"], show="*").pack(
+        side="left", fill="x", expand=True)
+    pw_hint = t("留空不修改") if editing else t("可留空")
+    ttk.Label(pw_row, text=pw_hint, style="CardDim.TLabel").pack(
+        side="left", padx=(theme.PAD_XS, 0))
+
+    ttk.Label(mysql_grp, text=t("默认数据库"), width=10, anchor="e").grid(
+        row=3, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    ttk.Entry(mysql_grp, textvariable=v["database"]).grid(
+        row=3, column=1, sticky="we", pady=theme.PAD_XS)
+
+    # 高级选项（Socket / mysql 客户端）
+    adv_row = ttk.Frame(mysql_grp)
+    adv_row.grid(row=4, column=0, columnspan=2, sticky="we", pady=(theme.PAD_XS, 0))
+    adv_row.columnconfigure(1, weight=1)
+    adv_row.columnconfigure(3, weight=1)
+    ttk.Label(adv_row, text="Socket", width=10, anchor="e").grid(
+        row=0, column=0, sticky="e", padx=(0, theme.PAD_SM))
+    ttk.Entry(adv_row, textvariable=v["socket"]).grid(row=0, column=1, sticky="we")
+    ttk.Label(adv_row, text=t("mysql 客户端")).grid(
+        row=0, column=2, sticky="e", padx=(theme.PAD_SM, theme.PAD_XS))
+    ttk.Entry(adv_row, textvariable=v["mysql_cli"]).grid(row=0, column=3, sticky="we")
+
+    # ---- 2b. SSH 隧道（仅 MySQL 显示，参考 Sequel Ace / TablePlus）---- #
+    ssh_grp = ttk.LabelFrame(dynamic_box, text=t("SSH 隧道（可选）"),
+                             padding=(theme.PAD_MD, theme.PAD_SM))
+
+    ssh_head = ttk.Frame(ssh_grp)
+    ssh_head.pack(fill="x", pady=(0, theme.PAD_XS))
+    ttk.Checkbutton(
+        ssh_head, text=t("通过 SSH 隧道连接（访问服务器内网数据库）"),
+        variable=v["ssh_enabled"],
+    ).pack(side="left")
+
+    if saved_ssh_hosts:
+        import_var = tk.StringVar(value="")
+        host_map = {
+            f"{h.get('name')} ({h.get('user')}@{h.get('host')})": h
+            for h in saved_ssh_hosts
+        }
+        import_cb = ttk.Combobox(
+            ssh_head, textvariable=import_var,
+            values=list(host_map.keys()), state="readonly", width=22,
+        )
+        import_cb.pack(side="right")
+        ttk.Label(ssh_head, text=t("从 SSH 导入"), style="CardDim.TLabel").pack(
+            side="right", padx=(theme.PAD_SM, theme.PAD_XS))
+
+        def _on_import_ssh(_e=None) -> None:
+            picked = host_map.get(import_var.get())
+            if not picked:
+                return
+            v["ssh_enabled"].set(True)
+            v["ssh_host"].set(str(picked.get("host") or ""))
+            v["ssh_port"].set(str(picked.get("port") or 22))
+            v["ssh_user"].set(str(picked.get("user") or "root"))
+            v["ssh_auth"].set(str(picked.get("auth") or "key"))
+            if picked.get("key_path"):
+                v["ssh_key_path"].set(str(picked.get("key_path")))
+
+        import_cb.bind("<<ComboboxSelected>>", _on_import_ssh)
+
+    ssh_form = ttk.Frame(ssh_grp)
+    ssh_form.columnconfigure(1, weight=1)
+
+    from core import ssh_manager
+    if not ssh_manager.available():
+        dep_row = ttk.Frame(ssh_grp)
+        dep_row.pack(fill="x", pady=(0, theme.PAD_XS))
+        ttk.Label(
+            dep_row,
+            text=t("未检测到 paramiko，SSH 隧道需先安装依赖"),
+            style="CardDim.TLabel",
+        ).pack(side="left")
+        ttk.Button(
+            dep_row,
+            text=t("打开终端安装"),
+            command=ssh_manager.open_install_terminal,
+        ).pack(side="right")
+
+    ttk.Label(ssh_form, text="SSH Host", width=10, anchor="e").grid(
+        row=0, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    sh_row = ttk.Frame(ssh_form)
+    sh_row.grid(row=0, column=1, sticky="we", pady=theme.PAD_XS)
+    ttk.Entry(sh_row, textvariable=v["ssh_host"]).pack(side="left", fill="x", expand=True)
+    ttk.Label(sh_row, text="SSH Port").pack(side="left", padx=(theme.PAD_SM, theme.PAD_XS))
+    ttk.Entry(sh_row, textvariable=v["ssh_port"], width=8).pack(side="left")
+
+    ttk.Label(ssh_form, text="SSH User", width=10, anchor="e").grid(
+        row=1, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    ttk.Entry(ssh_form, textvariable=v["ssh_user"]).grid(
+        row=1, column=1, sticky="we", pady=theme.PAD_XS)
+
+    ttk.Label(ssh_form, text=t("认证方式"), width=10, anchor="e").grid(
+        row=2, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    auth_bar = ttk.Frame(ssh_form)
+    auth_bar.grid(row=2, column=1, sticky="w", pady=theme.PAD_XS)
+    ttk.Radiobutton(auth_bar, text=t("SSH 私钥"), variable=v["ssh_auth"],
+                    value="key").pack(side="left", padx=(0, theme.PAD_MD))
+    ttk.Radiobutton(auth_bar, text=t("SSH 密码"), variable=v["ssh_auth"],
+                    value="password").pack(side="left")
+
+    # 私钥行
+    key_lbl = ttk.Label(ssh_form, text="SSH Key", width=10, anchor="e")
+    key_row = ttk.Frame(ssh_form)
+    ttk.Entry(key_row, textvariable=v["ssh_key_path"]).pack(
+        side="left", fill="x", expand=True)
+
+    def browse_key() -> None:
+        init_dir = os.path.expanduser("~/.ssh")
+        if not os.path.isdir(init_dir):
+            init_dir = os.path.expanduser("~")
+        path = filedialog.askopenfilename(
+            parent=win, title=t("选择 SSH 私钥"), initialdir=init_dir)
+        if path:
+            v["ssh_key_path"].set(path)
+
+    ttk.Button(key_row, text=t("浏览"), command=browse_key, width=7).pack(
+        side="left", padx=(theme.PAD_XS, 0))
+
+    pp_lbl = ttk.Label(ssh_form, text=t("私钥口令"), width=10, anchor="e")
+    pp_row = ttk.Frame(ssh_form)
+    ttk.Entry(pp_row, textvariable=v["ssh_passphrase"], show="*").pack(
+        side="left", fill="x", expand=True)
+    ttk.Label(pp_row, text=t("留空不修改") if editing else t("无口令可留空"),
+              style="CardDim.TLabel").pack(side="left", padx=(theme.PAD_XS, 0))
+
+    # 密码行
+    spw_lbl = ttk.Label(ssh_form, text=t("SSH 密码"), width=10, anchor="e")
+    spw_row = ttk.Frame(ssh_form)
+    ttk.Entry(spw_row, textvariable=v["ssh_password"], show="*").pack(
+        side="left", fill="x", expand=True)
+    ttk.Label(spw_row, text=pw_hint, style="CardDim.TLabel").pack(
+        side="left", padx=(theme.PAD_XS, 0))
+
+    # ---- 2c. SQLite 文件 ---- #
+    sqlite_grp = ttk.LabelFrame(dynamic_box, text=t("SQLite 文件"),
+                                padding=(theme.PAD_MD, theme.PAD_SM))
+    sqlite_grp.columnconfigure(1, weight=1)
+    ttk.Label(sqlite_grp, text=t("数据库文件"), width=10, anchor="e").grid(
+        row=0, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    path_row = ttk.Frame(sqlite_grp)
+    path_row.grid(row=0, column=1, sticky="we", pady=theme.PAD_XS)
+    ttk.Entry(path_row, textvariable=v["path"]).pack(side="left", fill="x", expand=True)
+
+    def browse_sqlite() -> None:
         path = filedialog.askopenfilename(
             parent=win, title=t("选择数据库文件"),
             filetypes=[
@@ -1658,27 +1874,55 @@ def connection_dialog(parent, conn: dict | None):
         if path:
             v["path"].set(path)
 
-    browse_btn = ttk.Button(path_row, text=t("浏览"), command=browse, width=8)
-    browse_btn.pack(side="left", padx=(theme.PAD_XS, 0))
+    ttk.Button(path_row, text=t("浏览"), command=browse_sqlite, width=7).pack(
+        side="left", padx=(theme.PAD_XS, 0))
 
-    mysql_widgets = (host_e, port_e, user_e, pw_e, db_e, sock_e, cli_e)
-    sqlite_widgets = (path_e, browse_btn)
-
-    def sync_engine(*_a) -> None:
+    def _sync_layout(*_a) -> None:
         is_sqlite = v["engine"].get() == "sqlite"
-        for wdg in mysql_widgets:
-            wdg.configure(state="disabled" if is_sqlite else "normal")
-        for wdg in sqlite_widgets:
-            wdg.configure(state="normal" if is_sqlite else "disabled")
+        if is_sqlite:
+            mysql_grp.pack_forget()
+            ssh_grp.pack_forget()
+            sqlite_grp.pack(fill="x", pady=(0, theme.PAD_SM))
+        else:
+            sqlite_grp.pack_forget()
+            mysql_grp.pack(fill="x", pady=(0, theme.PAD_SM))
+            ssh_grp.pack(fill="x", pady=(0, theme.PAD_SM))
+            if v["ssh_enabled"].get():
+                ssh_form.pack(fill="x", pady=(theme.PAD_XS, 0))
+                use_pw = v["ssh_auth"].get() == "password"
+                if use_pw:
+                    key_lbl.grid_forget()
+                    key_row.grid_forget()
+                    pp_lbl.grid_forget()
+                    pp_row.grid_forget()
+                    spw_lbl.grid(row=3, column=0, sticky="e",
+                                 padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+                    spw_row.grid(row=3, column=1, sticky="we", pady=theme.PAD_XS)
+                else:
+                    spw_lbl.grid_forget()
+                    spw_row.grid_forget()
+                    key_lbl.grid(row=3, column=0, sticky="e",
+                                 padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+                    key_row.grid(row=3, column=1, sticky="we", pady=theme.PAD_XS)
+                    pp_lbl.grid(row=4, column=0, sticky="e",
+                                padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+                    pp_row.grid(row=4, column=1, sticky="we", pady=theme.PAD_XS)
+            else:
+                ssh_form.pack_forget()
+        win.update_idletasks()
+        req_h = max(win.winfo_reqheight(), 240)
+        cur_w = max(win.winfo_width(), 540)
+        win.geometry(f"{cur_w}x{req_h}")
 
-    v["engine"].trace_add("write", sync_engine)
-    sync_engine()
+    v["engine"].trace_add("write", _sync_layout)
+    v["ssh_enabled"].trace_add("write", _sync_layout)
+    v["ssh_auth"].trace_add("write", _sync_layout)
 
     result: dict = {}
 
     def on_ok() -> None:
         engine = v["engine"].get().strip()
-        data = {
+        data: dict = {
             "name": v["name"].get().strip(),
             "engine": engine,
         }
@@ -1694,6 +1938,27 @@ def connection_dialog(parent, conn: dict | None):
             data["database"] = v["database"].get().strip()
             data["socket"] = v["socket"].get().strip()
             data["mysql_cli"] = v["mysql_cli"].get().strip()
+            ssh_on = bool(v["ssh_enabled"].get())
+            data["ssh_enabled"] = ssh_on
+            if ssh_on:
+                data["ssh_host"] = v["ssh_host"].get().strip()
+                try:
+                    data["ssh_port"] = int(v["ssh_port"].get().strip() or "22")
+                except ValueError:
+                    data["ssh_port"] = 22
+                data["ssh_user"] = v["ssh_user"].get().strip() or "root"
+                data["ssh_auth"] = v["ssh_auth"].get().strip() or "key"
+                data["ssh_key_path"] = v["ssh_key_path"].get().strip()
+                spw = v["ssh_password"].get()
+                spp = v["ssh_passphrase"].get()
+                if editing:
+                    if spw:
+                        data["ssh_password"] = spw
+                    if spp:
+                        data["ssh_passphrase"] = spp
+                else:
+                    data["ssh_password"] = spw
+                    data["ssh_passphrase"] = spp
         password = v["password"].get()
         if editing:
             if password:
@@ -1707,12 +1972,16 @@ def connection_dialog(parent, conn: dict | None):
         result["data"] = None
         win.destroy()
 
-    btns = ttk.Frame(win)
-    btns.grid(row=10, column=0, columnspan=3, sticky="e", pady=(theme.PAD_MD, 0))
+    btns = ttk.Frame(body)
+    btns.pack(fill="x", pady=(theme.PAD_SM, 0))
     ttk.Button(btns, text=t("取消"), command=on_cancel).pack(side="right")
     ttk.Button(btns, text=t("确定"), command=on_ok,
                style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
 
+    _sync_layout()
+    fit_window(win, parent.winfo_toplevel(), width=540,
+               height=max(win.winfo_reqheight(), 320),
+               min_width=480, min_height=240)
     win.grab_set()
     win.wait_window()
     return result.get("data")

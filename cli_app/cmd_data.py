@@ -425,6 +425,10 @@ def _db_conn_fields(a, *, require_engine: bool = False) -> dict:
         ("socket", "socket"),
         ("path", "path"),
         ("mysql_cli", "mysql_cli"),
+        ("ssh_host", "ssh_host"),
+        ("ssh_user", "ssh_user"),
+        ("ssh_auth", "ssh_auth"),
+        ("ssh_key_path", "ssh_key_path"),
     ):
         val = getattr(a, attr, None)
         if val is None:
@@ -433,6 +437,11 @@ def _db_conn_fields(a, *, require_engine: bool = False) -> dict:
     port = getattr(a, "port", None)
     if port is not None:
         data["port"] = port
+    ssh_port = getattr(a, "ssh_port", None)
+    if ssh_port is not None:
+        data["ssh_port"] = ssh_port
+    if getattr(a, "ssh", None) is not None:
+        data["ssh_enabled"] = bool(a.ssh)
     if require_engine and "engine" not in data:
         data["engine"] = "mysql"
     return data
@@ -461,9 +470,14 @@ def cmd_db_conn_list(a, r: Result) -> Result:
         if eng == "sqlite":
             r.say(f"{c.get('name')} · sqlite · {c.get('path') or '—'}")
         else:
+            ssh_tag = (
+                f" · via {c.get('ssh_user') or '?'}@{c.get('ssh_host')}"
+                if c.get("ssh_enabled") and c.get("ssh_host") else ""
+            )
             r.say(f"{c.get('name')} · mysql · "
                   f"{c.get('user') or '?'}@{c.get('host')}:{c.get('port')}"
-                  + (f"/{c.get('database')}" if c.get("database") else ""))
+                  + (f"/{c.get('database')}" if c.get("database") else "")
+                  + ssh_tag)
     if not out.get("connections"):
         r.say("（无连接）")
     if out.get("mysql_cli"):
@@ -496,8 +510,13 @@ def cmd_db_conn_add(a, r: Result) -> Result:
     if fields.get("engine") != "sqlite" and not fields.get("user"):
         # add 必填 user；缺省 root 对本地开发更友好
         fields.setdefault("user", "root")
-    res = _db_call(r, facade.add_connection, fields,
-                   password=_db_password(a), dry_run=bool(a.dry_run))
+    res = _db_call(
+        r, facade.add_connection, fields,
+        password=_db_password(a),
+        ssh_password=read_stdin_secret() if getattr(a, "ssh_password_stdin", False) else "",
+        ssh_passphrase=read_stdin_secret() if getattr(a, "ssh_passphrase_stdin", False) else "",
+        dry_run=bool(a.dry_run),
+    )
     if not res.ok:
         return res
     conn = (r.data or {}).get("connection") or {}
@@ -511,13 +530,16 @@ def cmd_db_conn_add(a, r: Result) -> Result:
 def cmd_db_conn_update(a, r: Result) -> Result:
     from core.db import facade
     fields = _db_conn_fields(a)
-    pwd = None
-    if getattr(a, "password_stdin", False):
-        pwd = _db_password(a)
-    if not fields and pwd is None:
+    pwd = _db_password(a) if getattr(a, "password_stdin", False) else None
+    ssh_pwd = read_stdin_secret() if getattr(a, "ssh_password_stdin", False) else None
+    ssh_pp = read_stdin_secret() if getattr(a, "ssh_passphrase_stdin", False) else None
+    if not fields and pwd is None and ssh_pwd is None and ssh_pp is None:
         return r.fail(t("请至少指定一个要更新的字段"))
-    res = _db_call(r, facade.update_connection, a.target, fields,
-                   password=pwd, dry_run=bool(a.dry_run))
+    res = _db_call(
+        r, facade.update_connection, a.target, fields,
+        password=pwd, ssh_password=ssh_pwd, ssh_passphrase=ssh_pp,
+        dry_run=bool(a.dry_run),
+    )
     if not res.ok:
         return res
     conn = (r.data or {}).get("connection") or {}
@@ -546,7 +568,10 @@ def cmd_db_conn_test(a, r: Result) -> Result:
     from core.db import facade
     from core.db.base import DriverError
     try:
-        out = facade.test_connection(a.target, password=_db_password(a))
+        out = facade.test_connection(
+            a.target, password=_db_password(a),
+            trust_ssh=bool(getattr(a, "trust_ssh_host", False)),
+        )
     except KeyError as e:
         return r.fail(str(e))
     except DriverError as e:
@@ -788,6 +813,22 @@ def register_databases(sub) -> None:
                    help="mysql 客户端路径（可选）")
     p.add_argument("--password-stdin", action="store_true",
                    help="从 stdin 读取一行作为密码（避免进命令行历史）")
+    p.add_argument("--ssh", dest="ssh", action="store_true", default=None,
+                   help="启用 SSH 隧道连接（仅 mysql）")
+    p.add_argument("--ssh-host", dest="ssh_host", default=None,
+                   help="SSH 跳板主机地址")
+    p.add_argument("--ssh-port", dest="ssh_port", type=int, default=None,
+                   help="SSH 端口（默认 22）")
+    p.add_argument("--ssh-user", dest="ssh_user", default=None,
+                   help="SSH 用户名")
+    p.add_argument("--ssh-auth", dest="ssh_auth", choices=["key", "password"],
+                   default=None, help="SSH 认证方式（key 或 password，默认 key）")
+    p.add_argument("--ssh-key-path", dest="ssh_key_path", default=None,
+                   help="SSH 私钥路径")
+    p.add_argument("--ssh-password-stdin", dest="ssh_password_stdin",
+                   action="store_true", help="从 stdin 读取 SSH 密码")
+    p.add_argument("--ssh-passphrase-stdin", dest="ssh_passphrase_stdin",
+                   action="store_true", help="从 stdin 读取 SSH 私钥口令")
     p.add_argument("--dry-run", action="store_true", help="只校验不写入")
     p = _leaf(cs, "update", cmd_db_conn_update, "db.conn.update", "更新连接字段")
     p.add_argument("target", help="连接名或 id")
@@ -804,6 +845,24 @@ def register_databases(sub) -> None:
                    help="mysql 客户端路径")
     p.add_argument("--password-stdin", action="store_true",
                    help="从 stdin 读取一行作为新密码")
+    p.add_argument("--ssh", dest="ssh", action="store_true", default=None,
+                   help="启用 SSH 隧道连接")
+    p.add_argument("--no-ssh", dest="ssh", action="store_false",
+                   help="关闭 SSH 隧道连接")
+    p.add_argument("--ssh-host", dest="ssh_host", default=None,
+                   help="SSH 跳板主机地址")
+    p.add_argument("--ssh-port", dest="ssh_port", type=int, default=None,
+                   help="SSH 端口")
+    p.add_argument("--ssh-user", dest="ssh_user", default=None,
+                   help="SSH 用户名")
+    p.add_argument("--ssh-auth", dest="ssh_auth", choices=["key", "password"],
+                   default=None, help="SSH 认证方式（key 或 password）")
+    p.add_argument("--ssh-key-path", dest="ssh_key_path", default=None,
+                   help="SSH 私钥路径")
+    p.add_argument("--ssh-password-stdin", dest="ssh_password_stdin",
+                   action="store_true", help="从 stdin 读取新 SSH 密码")
+    p.add_argument("--ssh-passphrase-stdin", dest="ssh_passphrase_stdin",
+                   action="store_true", help="从 stdin 读取新 SSH 私钥口令")
     p.add_argument("--dry-run", action="store_true", help="只报告将改什么")
     p = _leaf(cs, "remove", cmd_db_conn_remove, "db.conn.remove",
               "删除连接（需 --yes）")
@@ -814,6 +873,8 @@ def register_databases(sub) -> None:
     p.add_argument("target", help="连接名或 id")
     p.add_argument("--password-stdin", action="store_true",
                    help="临时覆盖密码（从 stdin 读，不落盘）")
+    p.add_argument("--trust-ssh-host", dest="trust_ssh_host", action="store_true",
+                   help="首次通过 SSH 隧道连接时确认并保存主机指纹")
 
     p = _leaf(objs, "databases", cmd_db_databases, "db.databases",
               "列出数据库（mysql；sqlite 固定为 main）")

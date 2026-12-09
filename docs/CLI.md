@@ -169,12 +169,12 @@
 
 | 子动作 | 说明 | 参数 |
 |---|---|---|
-| `add` | 新增连接（密码从 stdin 读，不进命令行历史） | `--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--dry-run` |
+| `add` | 新增连接（密码从 stdin 读，不进命令行历史） | `--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--ssh`、`--ssh-host`、`--ssh-port`、`--ssh-user`、`--ssh-auth`、`--ssh-key-path`、`--ssh-password-stdin`、`--ssh-passphrase-stdin`、`--dry-run` |
 | `list` | 列出已保存连接 | — |
 | `remove` | 删除连接（需 --yes） | `<target>`、`--yes`、`--dry-run` |
 | `suggest` | 根据本机 MySQL 实例给出可添加的连接草稿 | — |
-| `test` | 测试连接 | `<target>`、`--password-stdin` |
-| `update` | 更新连接字段 | `<target>`、`--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--dry-run` |
+| `test` | 测试连接 | `<target>`、`--password-stdin`、`--trust-ssh-host` |
+| `update` | 更新连接字段 | `<target>`、`--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--ssh`、`--no-ssh`、`--ssh-host`、`--ssh-port`、`--ssh-user`、`--ssh-auth`、`--ssh-key-path`、`--ssh-password-stdin`、`--ssh-passphrase-stdin`、`--dry-run` |
 
 ### `db databases` — 列出数据库（mysql；sqlite 固定为 main）
 
