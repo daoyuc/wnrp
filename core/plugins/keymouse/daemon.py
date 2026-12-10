@@ -203,7 +203,15 @@ def spawn() -> tuple[bool, str]:
         pass
     script = os.path.abspath(__file__)
     args = autostart.hidden_python_args(script)
-    kwargs = {"cwd": _APP_DIR, "close_fds": True}
+    kwargs = {
+        "cwd": _APP_DIR,
+        "close_fds": True,
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    if os.name != "nt":
+        kwargs["start_new_session"] = True
     flags = pu.no_window_flags()
     if flags:
         kwargs["creationflags"] = flags

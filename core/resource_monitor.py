@@ -542,6 +542,8 @@ def collect_service_metrics(config, php_mgr, nginx_mgr, redis_mgr=None,
     ng_status = safe(lambda: nginx_mgr.get_status(), (False, [])) or (False, [])
     versions = []
     if php_mgr is not None:
+        if not getattr(php_mgr, "versions", None) and hasattr(php_mgr, "scan_versions"):
+            safe(php_mgr.scan_versions)
         versions = safe(lambda: php_mgr.resolve(refresh_status=True, fast=True),
                         []) or []
     redis_insts = None

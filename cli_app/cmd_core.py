@@ -79,9 +79,10 @@ def cmd_env(a, r: Result) -> Result:
         "php": [_php_dict(v) for v in pm.versions],
     }
     if modules.is_enabled("redis", cfg):
-        data["redis"] = [_redis_dict(i) for i in RedisManager().refresh_instances()]
+        redis_mgr = RedisManager(config=cfg)
+        data["redis"] = [_redis_dict(i, redis_mgr) for i in redis_mgr.refresh_instances()]
     if modules.is_enabled("mysql", cfg):
-        mysql_mgr = MysqlManager()
+        mysql_mgr = MysqlManager(config=cfg)
         data["mysql"] = [_mysql_dict(i, mysql_mgr) for i in mysql_mgr.instances]
     r.data = data
     r.say(f"phpvm {data['app_version']} · nginx {'运行中' if data['nginx']['running'] else '已停止'}"
@@ -167,9 +168,11 @@ def cmd_config_set(a, r: Result) -> Result:
     cfg = c.new_config()
     value = _coerce(a.value)
     parts = a.key.split(".")
-    if parts[0] not in ("ports", "settings") or len(parts) < 2:
+    if parts[0] not in ("ports", "settings") or len(parts) != 2 or not parts[1]:
         return r.fail("只允许设置 ports.<版本名> 或 settings.<键名>：" + a.key)
     if parts[0] == "ports":
+        if isinstance(value, bool):
+            return r.fail("端口必须是整数：" + a.value)
         try:
             port = int(value)
         except (TypeError, ValueError):
@@ -216,10 +219,10 @@ def cmd_config_set(a, r: Result) -> Result:
 
 def cmd_overview_summary(a, r: Result) -> Result:
     cfg = c.new_config()
-    nginx = NginxManager()
-    php = PhpManager(cfg)
-    redis = RedisManager() if modules.is_enabled("redis", cfg) else None
-    mysql = MysqlManager() if modules.is_enabled("mysql", cfg) else None
+    nginx = NginxManager(cfg)
+    php = _php_manager(cfg)
+    redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
+    mysql = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
     vhost = VhostManager(cfg)
     ov = overview.build_overview(cfg, php, nginx, redis, mysql, vhost)
     r.data = ov.to_dict()
@@ -245,10 +248,10 @@ def cmd_overview_summary(a, r: Result) -> Result:
 # --------------------------------------------------------------------------- #
 def cmd_monitor_snapshot(a, r: Result) -> Result:
     cfg = c.new_config()
-    nginx = NginxManager()
-    php = PhpManager(cfg)
-    redis = RedisManager() if modules.is_enabled("redis", cfg) else None
-    mysql = MysqlManager() if modules.is_enabled("mysql", cfg) else None
+    nginx = NginxManager(cfg)
+    php = _php_manager(cfg)
+    redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
+    mysql = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
     data = resource_monitor.collect_service_metrics(
         cfg, php, nginx, redis, mysql)
     r.data = data
@@ -419,7 +422,7 @@ def cmd_module_set(a, r: Result, enable: bool) -> Result:
     if unknown:
         return r.fail("未知模块 key：" + "、".join(unknown), available=sorted(known))
     required = [k for k in keys if k in modules.REQUIRED_KEYS]
-    if required:
+    if required and not enable:
         return r.fail("刚需模块不可停用：" + "、".join(required))
     cur = set(modules.disabled_modules(cfg))
     new = (cur - set(keys)) if enable else (cur | set(keys))
@@ -504,14 +507,14 @@ def register_services(sub) -> None:
     p = _leaf(gs, "start-all", cmd_services_start, "services.start-all",
               "按序启动 PHP → Redis → MySQL → Nginx")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
-    p = _leaf(gs, "systemd-status", cmd_services_systemd_status,
-              "services.systemd-status", "查看 systemd 后端与各服务单元状态（只读）")
-    p.add_argument("--refresh", action="store_true", help="重新探测单元名（清缓存）")
     p.add_argument("--php", metavar="SCOPE|NAMES", default=None,
                    help="PHP 启动范围：newest（仅最新）/ used（站点引用+最新）"
                         "/ active（跟随 cmd 生效版本）/ custom（按 PHP 页勾选）"
                         "/ all（全部，默认），"
                         "或逗号分隔的版本名（如 php82,php85）")
+    p = _leaf(gs, "systemd-status", cmd_services_systemd_status,
+              "services.systemd-status", "查看 systemd 后端与各服务单元状态（只读）")
+    p.add_argument("--refresh", action="store_true", help="重新探测单元名（清缓存）")
     p = _leaf(gs, "stop-all", cmd_services_stop, "services.stop-all", "停止全部服务")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
 

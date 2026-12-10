@@ -257,7 +257,7 @@ def check_error_log(entry: VhostEntry, logs_dir: str, max_lines: int = 80) -> Di
                           n=max_lines))
     sample = "\n".join(hits[:3])
     return DiagItem(
-        t("错误日志"), LEVEL_ERR if len(hits) <= 3 else LEVEL_WARN,
+        t("错误日志"), LEVEL_WARN if len(hits) <= 3 else LEVEL_ERR,
         t("错误日志中发现 {count} 条与该域名相关的 5xx：\n{sample}",
           count=len(hits), sample=sample),
         t("打开 Nginx 日志查看完整错误上下文"),

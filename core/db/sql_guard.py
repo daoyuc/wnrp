@@ -23,10 +23,12 @@ READ_HEADS = frozenset({
 WRITE_VERBS = frozenset({"insert", "update", "delete", "replace"})
 
 # 注释 / 字符串 / 引号标识符：掩码后再做关键字判定，避免误伤字面量里的 where、; 等
+# 注意：不把 MySQL 可执行注释 /*! ... */ 当成普通注释剥离，防止绕过守卫
 _MASK_RE = re.compile(
-    r"(?P<comment>--[^\n]*|#[^\n]*|/\*[\s\S]*?\*/)"
+    r"(?P<comment>--[^\n]*|#[^\n]*|/\*(?!!)[\s\S]*?\*/)"
     r"|(?P<quoted>'(?:\\.|''|[^'\\])*'|\"(?:\\.|\"\"|[^\"\\])*\"|`[^`]*`)"
 )
+_EXEC_COMMENT_OPEN_RE = re.compile(r"/\*!\d*|\*/")
 _HEAD_RE = re.compile(r"[\s(]*([A-Za-z_]+)")
 _WHERE_RE = re.compile(r"\bWHERE\b", re.I)
 _WITH_DML_RE = re.compile(
@@ -51,8 +53,11 @@ def split_statements(sql: str) -> list[tuple[int, int, str]]:
             nl = text.find("\n", i)
             i = n if nl < 0 else nl + 1
             continue
-        # 块注释 /* ... */
+        # 块注释 /* ... */（不跳过 MySQL 可执行注释 /*! ... */，使其内部语句参与分号切分）
         if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            if i + 2 < n and text[i + 2] == "!":
+                i += 3
+                continue
             end = text.find("*/", i + 2)
             i = n if end < 0 else end + 2
             continue
@@ -102,9 +107,15 @@ def first_keyword(sql: str) -> str:
     return m.group(1).lower() if m else ""
 
 
+def has_executable_comment(sql: str) -> bool:
+    """是否含 MySQL 可执行注释 ``/*! ... */``（字符串与普通注释之外）。"""
+    return "/*!" in mask_sql(sql or "")
+
+
 def writes_file(sql: str) -> bool:
     """是否含 ``INTO OUTFILE`` / ``INTO DUMPFILE``（服务端写文件，任何模式都禁止）。"""
-    return bool(_OUTFILE_RE.search(mask_sql(sql or "")))
+    masked = _EXEC_COMMENT_OPEN_RE.sub(" ", mask_sql(sql or ""))
+    return bool(_OUTFILE_RE.search(masked))
 
 
 @dataclass(frozen=True)
@@ -142,6 +153,12 @@ def classify_sql(sql: str) -> SqlClass:
     if writes_file(statement):
         return SqlClass("forbidden", statement=statement,
                         reason=t("禁止 INTO OUTFILE / DUMPFILE（服务端写文件）"))
+    if has_executable_comment(statement):
+        return SqlClass(
+            "forbidden", verb="/*!", statement=statement,
+            reason=t("不支持的语句类型：{verb}（读写模式仅允许 INSERT / UPDATE / DELETE / REPLACE）",
+                     verb="/*!"),
+        )
     masked = mask_sql(statement)
     m = _HEAD_RE.match(masked)
     head = m.group(1).lower() if m else ""

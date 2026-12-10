@@ -91,6 +91,8 @@ def resolve_port(php_name: str, config, php_mgr=None):
         return int(port), None
     if php_mgr is not None:
         try:
+            if not getattr(php_mgr, "versions", None) and hasattr(php_mgr, "scan_versions"):
+                php_mgr.scan_versions()
             for v in php_mgr.resolve(refresh_status=False, fast=True):
                 if v.name == php_name:
                     return int(v.port), None
@@ -157,9 +159,11 @@ def apply_project(project: dict, config, vhost_mgr, php_mgr=None, *,
                                    res.get("message", ""),
                                    changed=bool(res.get("ok"))))
 
-    # ② hosts（可选）
+    # ② hosts（可选：必须由调用方显式传 hosts=True，避免 .phpvm.json 隐式触发系统授权）
     real = [d for d in project["domains"] if d and not d.startswith("*.")]
-    want_hosts = hosts or project.get("hosts")
+    want_hosts = bool(hosts)
+    if not hosts and project.get("hosts"):
+        warnings.append("跳过 hosts 写入（.phpvm.json 声明了 hosts: true，需显式开启 --hosts）")
     if want_hosts and real:
         if dry_run:
             steps.append(_step("hosts", True,
@@ -195,6 +199,8 @@ def _start_services(project, php_mgr, nginx_mgr, redis_mgr, mysql_mgr,
         else:
             v = None
             try:
+                if not getattr(php_mgr, "versions", None) and hasattr(php_mgr, "scan_versions"):
+                    php_mgr.scan_versions()
                 for ver in php_mgr.resolve(refresh_status=True, fast=True):
                     if ver.name == project["php"]:
                         v = ver
@@ -246,6 +252,8 @@ def _start_instances(kind: str, mgr, dry_run) -> list[dict]:
         return [_step(f"start:{kind}", True, t("未提供 {kind} 管理器，跳过", kind=kind), skip=True)]
     try:
         mgr.refresh_instances()
+        if hasattr(mgr, "get_status_all"):
+            mgr.get_status_all()
     except Exception as e:  # noqa: BLE001
         return [_step(f"start:{kind}", False, str(e))]
     insts = getattr(mgr, "instances", []) or []

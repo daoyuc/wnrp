@@ -148,8 +148,8 @@ def _pick_php(pm: PhpManager, name: str, r: Result):
     return None
 
 
-def _nginx() -> NginxManager:
-    return NginxManager()
+def _nginx(cfg=None) -> NginxManager:
+    return NginxManager(cfg)
 
 
 def _nginx_dict(ng: NginxManager, with_version: bool = True) -> dict:
@@ -172,8 +172,8 @@ def _nginx_dict(ng: NginxManager, with_version: bool = True) -> dict:
     }
 
 
-def _redis_dict(inst) -> dict:
-    mgr = RedisManager()
+def _redis_dict(inst, mgr: RedisManager | None = None) -> dict:
+    mgr = mgr or RedisManager()
     running, pids = mgr.get_status(inst)
     return {
         "name": inst.name,

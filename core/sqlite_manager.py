@@ -214,6 +214,7 @@ class SqliteManager:
         if not os.path.isfile(full):
             raise FileNotFoundError(t("文件不存在：{path}", path=full))
         self.close()
+        conn = None
         try:
             if writable:
                 conn = sqlite3.connect(_writable_uri(full), uri=True, timeout=5.0,
@@ -224,6 +225,11 @@ class SqliteManager:
                 conn.execute("PRAGMA query_only = 1")
             conn.execute("SELECT count(*) FROM sqlite_master")
         except sqlite3.Error as e:
+            if conn is not None:
+                try:
+                    conn.close()
+                except sqlite3.Error:
+                    pass
             msg = str(e).lower()
             if "not a database" in msg or "encrypted" in msg:
                 raise sqlite3.DatabaseError(

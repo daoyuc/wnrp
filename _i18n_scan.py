@@ -33,7 +33,8 @@ def collect():
     keys: dict[str, dict] = {}
     for path in iter_sources():
         try:
-            src = open(path, "r", encoding="utf-8").read()
+            with open(path, "r", encoding="utf-8") as f:
+                src = f.read()
             tree = ast.parse(src, filename=path)
         except (OSError, SyntaxError):
             continue
@@ -66,14 +67,16 @@ def load_table(lang):
         f = os.path.join(I18N, lang + ".json")
         if os.path.exists(f):
             try:
-                table.update(json.load(open(f, "r", encoding="utf-8")))
+                with open(f, "r", encoding="utf-8") as fp:
+                    table.update(json.load(fp))
             except Exception:
                 pass
         return table
     for name in sorted(os.listdir(d)):
         if name.endswith(".json"):
             try:
-                data = json.load(open(os.path.join(d, name), "r", encoding="utf-8"))
+                with open(os.path.join(d, name), "r", encoding="utf-8") as fp:
+                    data = json.load(fp)
                 if isinstance(data, dict):
                     table.update(data)
             except Exception:
@@ -113,10 +116,13 @@ def main():
     keys = collect()
     _keys_path = os.path.join(I18N, "_keys.json")
     os.makedirs(I18N, exist_ok=True)
-    json.dump(keys, open(_keys_path, "w", encoding="utf-8"),
-              ensure_ascii=False, indent=1, sort_keys=True)
+    with open(_keys_path, "w", encoding="utf-8") as fp:
+        json.dump(keys, fp, ensure_ascii=False, indent=1, sort_keys=True)
     print(f"msgid 总数：{len(keys)}")
-    if "--report" not in sys.argv and "--fail-under" not in sys.argv:
+    has_fail_under = any(
+        a == "--fail-under" or a.startswith("--fail-under=") for a in sys.argv[1:]
+    )
+    if "--report" not in sys.argv and not has_fail_under:
         return
 
     # --fail-under=N：每种语言缺失条目数超过 N 时以退出码 1 结束（用于覆盖率守护）

@@ -569,7 +569,7 @@ def _plugin_toggle(a, r: Result, enable: bool) -> Result:
     spec = _plugin_spec(a.key, r)
     if spec is None:
         return r
-    if spec.required:
+    if spec.required and not enable:
         return r.fail(t("{name} 是刚需模块，不能停用", name=t(spec.name)))
     disabled = modules.disabled_modules(cfg)
     if enable:
@@ -694,7 +694,9 @@ def cmd_keymouse_clear(a, r: Result) -> Result:
 def cmd_keymouse_daemon(a, r: Result) -> Result:
     from core.plugins.keymouse import daemon, supported
 
-    action = a.daemon_action
+    action = getattr(a, "daemon_action", None)
+    if action not in ("start", "stop", "status"):
+        return r.fail("请指定子命令：start / stop / status")
     if action == "status":
         r.data = {"running": daemon.is_running(), "pid": daemon.lock_pid(),
                   "supported": supported(),
@@ -710,7 +712,7 @@ def cmd_keymouse_daemon(a, r: Result) -> Result:
             r.say("[dry-run] 将启动键鼠记录后台进程")
             return r
         ok, msg = daemon.spawn()
-    else:
+    elif action == "stop":
         if a.dry_run:
             r.data = {"dry_run": True, "action": "stop"}
             r.say("[dry-run] 将停止键鼠记录后台进程")
@@ -856,7 +858,6 @@ def register_manage(sub) -> None:
     p.add_argument("--yes", action="store_true", help="确认删除（必填）")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
     p = gs.add_parser("daemon", help="后台记录进程", parents=[COMMON])
-    p.set_defaults(func=cmd_keymouse_daemon, command="keymouse.daemon")
     ds = p.add_subparsers(dest="daemon_action", metavar="<action>")
     for act, hlp in (("start", "启动后台记录"), ("stop", "停止后台记录"),
                      ("status", "查看后台状态")):

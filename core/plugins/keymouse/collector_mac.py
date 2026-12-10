@@ -308,6 +308,7 @@ class KeyboardCollector:
             cg.CGEventTapEnable(self._tap, True)
             self._installed_at = time.time()
             self.trusted = True
+            self._ready.set()
             cf.CFRunLoopRun()
         except Exception as e:  # noqa: BLE001 - 线程内异常只能记在 error 上
             self.error = f"{type(e).__name__}: {e}"

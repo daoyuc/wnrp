@@ -308,10 +308,11 @@ def test_connection(host: dict, timeout: float = DEFAULT_TIMEOUT,
 
 
 def _drain(chan, timeout: float, limit: int):
-    """边读边限流，避免远端刷屏把内存吃满；返回 ``(stdout, stderr, status, truncated)``。"""
+    """边读边限流，避免远端刷屏把内存吃满；返回 ``(stdout, stderr, status, truncated, timed_out)``。"""
     out = bytearray()
     err = bytearray()
     truncated = False
+    timed_out = False
     deadline = time.time() + max(1.0, float(timeout))
     while True:
         got = False
@@ -331,16 +332,17 @@ def _drain(chan, timeout: float, limit: int):
                 err += data[:room]
             if len(data) > room:
                 truncated = True
+        if time.time() > deadline:
+            timed_out = True
+            truncated = True
+            break
         if not got:
             if chan.exit_status_ready():
                 break
-            if time.time() > deadline:
-                truncated = True
-                break
             time.sleep(0.02)
-    status = chan.recv_exit_status() if chan.exit_status_ready() else -1
+    status = -1 if timed_out else (chan.recv_exit_status() if chan.exit_status_ready() else -1)
     return (out.decode("utf-8", "replace"), err.decode("utf-8", "replace"),
-            status, truncated)
+            status, truncated, timed_out)
 
 
 def exec_command(host: dict, command: str,
@@ -375,12 +377,15 @@ def exec_command(host: dict, command: str,
         return out
     try:
         _stdin, stdout, _stderr = client.exec_command(command, timeout=timeout)
-        so, se, status, truncated = _drain(stdout.channel, timeout, max_bytes)
-        out.update(ok=status == 0, stdout=so, stderr=se, exit_status=status,
-                   truncated=truncated,
+        so, se, status, truncated, timed_out = _drain(stdout.channel, timeout, max_bytes)
+        out.update(ok=(not timed_out and status == 0), stdout=so, stderr=se,
+                   exit_status=status, truncated=truncated,
                    duration_ms=int((time.time() - started) * 1000))
-        if status != 0 and not se:
-            out["error"] = t("远端命令退出码为 {code}", code=status)
+        if timed_out:
+            out["error_kind"] = "timeout"
+            out["error"] = _error_text(TimeoutError(), "timeout", target, timeout)
+        elif status != 0:
+            out["error"] = se.strip() or t("远端命令退出码为 {code}", code=status)
             out["error_kind"] = "remote"
     except Exception as e:  # noqa: BLE001
         kind = _classify(e)
@@ -497,7 +502,11 @@ def open_tunnel(host: dict, remote_host: str, remote_port: int,
         allow_reuse_address = True
         daemon_threads = True
 
-    server = _TunnelServer(("127.0.0.1", 0), _ForwardHandler)
+    try:
+        server = _TunnelServer(("127.0.0.1", 0), _ForwardHandler)
+    except Exception:
+        client.close()
+        raise
     local_port = server.server_address[1]
     thread = threading.Thread(
         target=server.serve_forever, kwargs={"poll_interval": 0.1},

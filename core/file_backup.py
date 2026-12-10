@@ -70,7 +70,7 @@ def atomic_write_json(path: str, payload, *, indent: int | None = 2,
         if secret:
             set_secret_permissions(tmp)
         os.replace(tmp, path)
-    except OSError:
+    except Exception:
         try:
             os.remove(tmp)
         except OSError:

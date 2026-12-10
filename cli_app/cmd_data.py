@@ -158,10 +158,11 @@ def cmd_redis_list(a, r: Result) -> Result:
     if not modules.is_enabled("redis", cfg):
         return r.fail("Redis 模块已停用（settings.disabled_modules），"
                       "如需使用请在 GUI 设置页启用或 config set settings.disabled_modules []")
-    insts = RedisManager().refresh_instances()
-    r.data = {"count": len(insts), "instances": [_redis_dict(i) for i in insts]}
+    mgr = RedisManager(config=cfg)
+    insts = mgr.refresh_instances()
+    r.data = {"count": len(insts), "instances": [_redis_dict(i, mgr) for i in insts]}
     for i in insts:
-        d = _redis_dict(i)
+        d = _redis_dict(i, mgr)
         r.say(f"{'●' if d['running'] else '○'} {d['name']} · 端口 {d['port']} · {d['version']}")
     return r
 
@@ -170,7 +171,7 @@ def _redis_target(a, r: Result):
     cfg = c.new_config()
     if not modules.is_enabled("redis", cfg):
         return None, r.fail("Redis 模块已停用（settings.disabled_modules）")
-    mgr = RedisManager()
+    mgr = RedisManager(config=cfg)
     inst = _pick(mgr.refresh_instances(), a.name, r, "Redis")
     return mgr, inst
 
@@ -255,7 +256,7 @@ def cmd_mysql_list(a, r: Result) -> Result:
     cfg = c.new_config()
     if not modules.is_enabled("mysql", cfg):
         return r.fail("MySQL 模块已停用（settings.disabled_modules）")
-    mgr = MysqlManager()
+    mgr = MysqlManager(config=cfg)
     insts = mgr.refresh_instances()
     r.data = {"count": len(insts), "instances": [_mysql_dict(i, mgr) for i in insts]}
     for i in insts:
@@ -269,7 +270,7 @@ def _mysql_target(a, r: Result):
     cfg = c.new_config()
     if not modules.is_enabled("mysql", cfg):
         return None, r.fail("MySQL 模块已停用（settings.disabled_modules）")
-    mgr = MysqlManager()
+    mgr = MysqlManager(config=cfg)
     inst = _pick(mgr.refresh_instances(), a.name, r, "MySQL")
     return mgr, inst
 
@@ -332,11 +333,11 @@ def _sqlite_open(path: str):
 
 
 def cmd_sqlite_tables(a, r: Result) -> Result:
+    import sqlite3
     try:
         mgr = _sqlite_open(a.path)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, sqlite3.Error) as e:
         return r.fail(str(e))
-    import sqlite3
     try:
         tabs = mgr.tables()
         items = []
@@ -355,11 +356,11 @@ def cmd_sqlite_tables(a, r: Result) -> Result:
 
 
 def cmd_sqlite_columns(a, r: Result) -> Result:
+    import sqlite3
     try:
         mgr = _sqlite_open(a.path)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, sqlite3.Error) as e:
         return r.fail(str(e))
-    import sqlite3
     try:
         cols = mgr.columns(a.table)
         r.data = {"path": mgr.path, "table": a.table,
@@ -378,11 +379,11 @@ def cmd_sqlite_columns(a, r: Result) -> Result:
 
 
 def cmd_sqlite_query(a, r: Result) -> Result:
+    import sqlite3
     try:
         mgr = _sqlite_open(a.path)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, sqlite3.Error) as e:
         return r.fail(str(e))
-    import sqlite3
     from core.sqlite_manager import format_value
     try:
         res = mgr.query(a.sql, limit=a.limit, offset=a.offset)
@@ -515,8 +516,8 @@ def cmd_db_conn_add(a, r: Result) -> Result:
     res = _db_call(
         r, facade.add_connection, fields,
         password=_db_password(a),
-        ssh_password=read_stdin_secret() if getattr(a, "ssh_password_stdin", False) else "",
-        ssh_passphrase=read_stdin_secret() if getattr(a, "ssh_passphrase_stdin", False) else "",
+        ssh_password=read_stdin_secret(bool(getattr(a, "ssh_password_stdin", False))),
+        ssh_passphrase=read_stdin_secret(bool(getattr(a, "ssh_passphrase_stdin", False))),
         dry_run=bool(a.dry_run),
         confirm=bool(getattr(a, "yes", False)),
     )
@@ -534,8 +535,8 @@ def cmd_db_conn_update(a, r: Result) -> Result:
     from core.db import facade
     fields = _db_conn_fields(a)
     pwd = _db_password(a) if getattr(a, "password_stdin", False) else None
-    ssh_pwd = read_stdin_secret() if getattr(a, "ssh_password_stdin", False) else None
-    ssh_pp = read_stdin_secret() if getattr(a, "ssh_passphrase_stdin", False) else None
+    ssh_pwd = read_stdin_secret(True) if getattr(a, "ssh_password_stdin", False) else None
+    ssh_pp = read_stdin_secret(True) if getattr(a, "ssh_passphrase_stdin", False) else None
     if not fields and pwd is None and ssh_pwd is None and ssh_pp is None:
         return r.fail(t("请至少指定一个要更新的字段"))
     res = _db_call(
@@ -653,7 +654,9 @@ def cmd_db_query(a, r: Result) -> Result:
     pwd = _db_password(a)
     try:
         if a.sql:
-            out = facade.query_sql(a.conn, a.sql, limit=a.limit, password=pwd)
+            out = facade.query_sql(
+                a.conn, a.sql, database=a.database or "", limit=a.limit, password=pwd,
+            )
         elif a.table:
             out = facade.select_rows(
                 a.conn, a.table,

@@ -8,6 +8,7 @@
   php   -> 9001（与 fund.conf / type_test.conf 的 vhost 兼容）
   其余按版本号规则：9056 / 9072 / 9073 / 9080 / 9081
 """
+import copy
 import json
 import os
 import re
@@ -156,7 +157,7 @@ class Config:
     def __init__(self, config_path: str = CONFIG_PATH):
         self.config_path = config_path
         self.ports: dict[str, int] = dict(DEFAULT_PORTS)
-        self.settings: dict = dict(DEFAULT_SETTINGS)
+        self.settings: dict = copy.deepcopy(DEFAULT_SETTINGS)
         self._load()
 
     def _load(self) -> None:
@@ -228,7 +229,7 @@ class Config:
         """端口合法性校验，返回错误信息；合法返回 None。"""
         from .i18n import t
 
-        if not isinstance(port, int):
+        if isinstance(port, bool) or not isinstance(port, int):
             return t("端口必须是整数")
         if not (1 <= port <= 65535):
             return t("端口必须在 1-65535 之间")

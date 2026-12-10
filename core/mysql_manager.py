@@ -105,6 +105,8 @@ class MysqlManager:
         """候选实例目录：环境根 mysql* 优先，再并入自动发现的外部安装。"""
         cands = sorted(glob.glob(os.path.join(self.root, "mysql*")))
         if self.discover:
+            if self.config is not None:
+                cands.extend(_configured_dirs(self.config))
             cands.extend(_discovered_dirs())
         return list(_iter_instance_dirs(cands))
 
@@ -297,8 +299,8 @@ class MysqlManager:
 
     def restart(self, inst: MysqlInstance) -> str:
         msg = self.stop(inst)
-        if t("MySQL 未在运行") in msg or t("MySQL 已停止") in msg or t("已停止服务") in msg \
-                or t("MySQL 已正常关闭") in msg:
+        running, _ = self.get_status(inst)
+        if not running:
             return msg + "\n" + self.start(inst)
         return t("重启中止（停止未成功）：{msg}", msg=msg)
 
@@ -382,12 +384,13 @@ def _discovered_dirs() -> list[str]:
     return list(dirs)
 
 
-def _configured_dirs() -> list[str]:
+def _configured_dirs(config=None) -> list[str]:
     """`settings.mysql_dirs`：用户显式指定的实例目录（列表或单个字符串）。"""
     try:
-        from .config import Config
-
-        raw = Config().settings.get(MYSQL_DIRS_SETTING) or []
+        if config is None:
+            from .config import Config
+            config = Config()
+        raw = config.settings.get(MYSQL_DIRS_SETTING) or []
     except Exception:  # noqa: BLE001 - 配置不可读不应阻断发现
         return []
     if isinstance(raw, str):

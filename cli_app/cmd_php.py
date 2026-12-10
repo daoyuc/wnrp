@@ -144,7 +144,7 @@ def cmd_php_restart(a, r: Result) -> Result:
 
 def cmd_php_port(a, r: Result) -> Result:
     cfg = c.new_config()
-    pm = _php_manager(cfg, refresh=False)
+    pm = _php_manager(cfg, refresh=True)
     v = _pick_php(pm, a.name, r)
     if v is None:
         return r
@@ -366,7 +366,7 @@ def _tune_target(a, r: Result):
                          "platform": profile.platform, "tier": profile.tier}
     if a.target == "php":
         cfg = c.new_config()
-        pm = _php_manager(cfg, refresh=False)
+        pm = _php_manager(cfg, refresh=True)
         name = getattr(a, "name", "") or ""
         v = pm.versions[0] if (not name and len(pm.versions) == 1) else _pick_php(pm, name, r)
         if v is None:

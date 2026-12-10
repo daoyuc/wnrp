@@ -17,6 +17,7 @@
 import base64
 import os
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -157,7 +158,7 @@ def ensure_entries(domains: list[str], ip: str = DEFAULT_IP) -> dict:
             existed = f.read()
         if existed and not existed.endswith("\n"):
             block = "\n" + block
-        with open(path, "a", encoding="ascii", errors="replace") as f:
+        with open(path, "a", encoding="utf-8") as f:
             f.write(block)
         return {"ok": True, "elevated": False, "added": todo, "already": already,
                 "conflict": conflict,
@@ -185,6 +186,15 @@ def _run_ps_elevated(script: str, timeout: int = 120) -> tuple[int, str]:
     return code, (err or out or "").strip()
 
 
+def _osascript_shell(shell_cmd: str) -> list[str]:
+    """构造 macOS 提权 osascript 命令，安全转义 AppleScript 字符串。"""
+    escaped = shell_cmd.replace("\\", "\\\\").replace('"', '\\"')
+    return [
+        "osascript", "-e",
+        f'do shell script "{escaped}" with administrator privileges',
+    ]
+
+
 def _write_replace_elevated(text: str) -> tuple[bool, bool, str]:
     """无写权限时按平台提权「整体覆盖」hosts。返回 (ok, elevated, message)。"""
     path = hosts_path()
@@ -201,15 +211,25 @@ def _write_replace_elevated(text: str) -> tuple[bool, bool, str]:
         return False, True, t("更新 hosts 需要管理员权限（授权被取消或失败：{err}）",
                               err=out or t("无输出"))
     if sys.platform == "darwin":
+        tmp = ""
         try:
-            tmp = os.path.join(tempfile.gettempdir(), "phpvm_hosts.new")
-            with open(tmp, "w", encoding="utf-8", newline="") as f:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", newline="",
+                prefix="phpvm_hosts_", suffix=".new", delete=False,
+            ) as f:
+                tmp = f.name
                 f.write(text)
         except OSError as e:
             return False, False, t("写入临时文件失败：{err}", err=e)
-        cmd = ["osascript", "-e",
-               f'do shell script "cp {tmp} {path}" with administrator privileges']
-        code, out, err = pu.run_cmd(cmd, timeout=180)
+        try:
+            cmd = _osascript_shell(f"cp {shlex.quote(tmp)} {shlex.quote(path)}")
+            code, out, err = pu.run_cmd(cmd, timeout=180)
+        finally:
+            try:
+                if tmp:
+                    os.remove(tmp)
+            except OSError:
+                pass
         if code == 0:
             return True, True, t("已通过系统授权更新 hosts")
         return False, True, t("更新 /etc/hosts 需要管理员授权（已取消或失败：{err}）",
@@ -227,8 +247,7 @@ def _copy_elevated(src: str, dst: str) -> tuple[bool, str]:
         return False, t("还原 hosts 需要管理员权限（授权被取消或失败：{err}）",
                         err=out or t("无输出"))
     if sys.platform == "darwin":
-        cmd = ["osascript", "-e",
-               f'do shell script "cp {src} {dst}" with administrator privileges']
+        cmd = _osascript_shell(f"cp {shlex.quote(src)} {shlex.quote(dst)}")
         code, out, err = pu.run_cmd(cmd, timeout=180)
         if code == 0:
             return True, t("已通过系统授权还原 hosts")
@@ -245,19 +264,12 @@ def _write_elevated(block: str, todo: list[str], already: list[str],
     b64 = base64.b64encode(block.encode("utf-8")).decode("ascii")
     if IS_WIN:
         ps = (
-            "param([string]$b64)\n"
             "$h = Join-Path $env:SystemRoot 'System32\\drivers\\etc\\hosts'\n"
-            "$t = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))\n"
+            f"$t = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{b64}'))\n"
             "$t = $t -replace \"`n\",\"`r`n\"\n"
             "Add-Content -LiteralPath $h -Value $t -Encoding ASCII\n"
         )
-        child = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
-        cmd = [
-            "powershell", "-NoProfile", "-NonInteractive", "-Command",
-            "Start-Process -FilePath powershell -Verb RunAs -Wait "
-            "-ArgumentList '-NoProfile','-EncodedCommand','%s'" % child,
-        ]
-        code, out, err = pu.run_cmd(cmd, timeout=120)
+        code, out = _run_ps_elevated(ps)
         if code == 0:
             return {"ok": True, "elevated": True, "added": todo, "already": already,
                     "conflict": conflict,
@@ -267,11 +279,9 @@ def _write_elevated(block: str, todo: list[str], already: list[str],
                 "message": t("写入 hosts 需要管理员权限（授权被取消或失败）。\n"
                              "可手动打开 hosts 文件追加：127.0.0.1 {doms}", doms=" ".join(todo))}
     if sys.platform == "darwin":
-        cmd = [
-            "osascript", "-e",
-            f'do shell script "echo {b64} | base64 -D >> {path}" '
-            "with administrator privileges",
-        ]
+        cmd = _osascript_shell(
+            f"echo {shlex.quote(b64)} | base64 -D >> {shlex.quote(path)}"
+        )
         code, out, err = pu.run_cmd(cmd, timeout=180)
         if code == 0:
             return {"ok": True, "elevated": True, "added": todo, "already": already,
@@ -435,7 +445,7 @@ def _write_text(text: str) -> tuple[bool, bool, str]:
     path = hosts_path()
     create_backup()
     try:
-        with open(path, "w", encoding="ascii", errors="replace", newline="") as f:
+        with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(text)
         return True, False, ""
     except PermissionError:

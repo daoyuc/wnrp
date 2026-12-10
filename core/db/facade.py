@@ -35,7 +35,7 @@ def suggest_local_mysql() -> dict:
     try:
         from core.config import Config
         from core.mysql_manager import MysqlManager
-        mgr = MysqlManager(Config())
+        mgr = MysqlManager(config=Config())
         for inst in mgr.instances:
             items.append({
                 "name": f"local-{inst.name}",
@@ -99,14 +99,17 @@ def test_connection(conn_id: str, *, password: str = "",
     conn = _load_secret(conn_id, password_override=password)
     driver = _driver(conn, trust_ssh=trust_ssh)
     try:
-        result = driver.test()
-    except DriverError as e:
-        return {
-            "ok": False,
-            "error": str(e),
-            "error_kind": e.kind,
-            "connection": store.public(conn),
-        }
+        try:
+            result = driver.test()
+        except DriverError as e:
+            return {
+                "ok": False,
+                "error": str(e),
+                "error_kind": e.kind,
+                "connection": store.public(conn),
+            }
+    finally:
+        driver.close()
     # 记录一次 meta.test（只读探测，便于排查谁测过连接）
     try:
         audit.append({
@@ -128,7 +131,10 @@ def list_databases(conn_id: str, *, include_system: bool = False,
                    password: str = "") -> dict:
     conn = _load_secret(conn_id, password_override=password)
     driver = _driver(conn)
-    names = driver.list_databases(include_system=include_system)
+    try:
+        names = driver.list_databases(include_system=include_system)
+    finally:
+        driver.close()
     return {
         "connection": store.public(conn),
         "databases": names,
@@ -139,7 +145,10 @@ def list_tables(conn_id: str, *, database: str = "",
                 password: str = "") -> dict:
     conn = _load_secret(conn_id, password_override=password)
     driver = _driver(conn)
-    tables = driver.list_tables(database=database)
+    try:
+        tables = driver.list_tables(database=database)
+    finally:
+        driver.close()
     return {
         "connection": store.public(conn),
         "database": database or conn.get("database") or "",
@@ -159,7 +168,10 @@ def list_columns(conn_id: str, table: str, *, database: str = "",
                  password: str = "") -> dict:
     conn = _load_secret(conn_id, password_override=password)
     driver = _driver(conn)
-    cols = driver.list_columns(table, database=database)
+    try:
+        cols = driver.list_columns(table, database=database)
+    finally:
+        driver.close()
     return {
         "connection": store.public(conn),
         "database": database or conn.get("database") or "",
@@ -185,12 +197,15 @@ def select_rows(conn_id: str, table: str, *, database: str = "",
                 offset: int = 0,
                 password: str = "") -> dict:
     conn = _load_secret(conn_id, password_override=password)
-    driver = _driver(conn)
     parsed = _parse_filters(filters)
-    result = driver.select_table(
-        table, database=database, filters=parsed,
-        order=order, limit=limit, offset=offset,
-    )
+    driver = _driver(conn)
+    try:
+        result = driver.select_table(
+            table, database=database, filters=parsed,
+            order=order, limit=limit, offset=offset,
+        )
+    finally:
+        driver.close()
     return {
         "connection": store.public(conn),
         "database": database or conn.get("database") or "",
@@ -211,17 +226,20 @@ def table_info(conn_id: str, table: str, *, database: str = "",
     """一次性返回表的列定义、索引与 DDL（减少 GUI 往返次数）。"""
     conn = _load_secret(conn_id, password_override=password)
     driver = _driver(conn)
-    cols = driver.list_columns(table, database=database)
-    indexes = []
     try:
-        indexes = driver.list_indexes(table, database=database)
-    except DriverError:
+        cols = driver.list_columns(table, database=database)
         indexes = []
-    ddl = ""
-    try:
-        ddl = driver.table_ddl(table, database=database)
-    except DriverError:
+        try:
+            indexes = driver.list_indexes(table, database=database)
+        except DriverError:
+            indexes = []
         ddl = ""
+        try:
+            ddl = driver.table_ddl(table, database=database)
+        except DriverError:
+            ddl = ""
+    finally:
+        driver.close()
     return {
         "connection": store.public(conn),
         "database": database or conn.get("database") or "",
@@ -255,7 +273,10 @@ def query_sql(conn_id: str, sql: str, *, database: str = "",
               limit: int = 200, password: str = "") -> dict:
     conn = _load_secret(conn_id, password_override=password)
     driver = _driver(conn)
-    result = driver.query(sql, database=database, limit=limit)
+    try:
+        result = driver.query(sql, database=database, limit=limit)
+    finally:
+        driver.close()
     return {
         "connection": store.public(conn),
         "database": database or conn.get("database") or "",

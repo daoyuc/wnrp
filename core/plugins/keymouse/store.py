@@ -74,6 +74,7 @@ def open_readonly(path: str | None = None) -> sqlite3.Connection | None:
     target = path or db_path()
     if not os.path.isfile(target):
         return None
+    conn = None
     try:
         conn = sqlite3.connect(_uri(target) + "?mode=ro", uri=True, timeout=3.0)
         conn.row_factory = sqlite3.Row
@@ -81,6 +82,11 @@ def open_readonly(path: str | None = None) -> sqlite3.Connection | None:
         conn.execute("PRAGMA query_only=ON")
         return conn
     except sqlite3.Error:
+        if conn is not None:
+            try:
+                conn.close()
+            except sqlite3.Error:
+                pass
         return None
 
 

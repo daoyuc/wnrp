@@ -130,7 +130,7 @@ def _restore_plan(manifest: dict, config: Config, vm: VhostManager) -> list[dict
         kind, arc = f.get("kind", ""), f.get("arc", "")
         target = ""
         if kind == "config":
-            target = default_config_path()
+            target = config.config_path
         elif kind == "nginx.conf":
             target = vm.main_conf
         elif kind == "vhost":
@@ -181,13 +181,15 @@ def restore_bundle(src: str, config: Config | None = None,
                     "message": t("将恢复 {n} 个配置文件，并执行 nginx -t 校验。", n=len(plan))}
 
         backups: list[tuple[str, str]] = []
+        created: list[str] = []
         written: list[str] = []
         try:
             for p in plan:
                 arc, target = p["arc"], p["target"]
                 if arc not in names:
                     continue
-                if os.path.exists(target):
+                existed = os.path.exists(target)
+                if existed:
                     b = file_backup.backup(target)
                     if b:
                         backups.append((target, b))
@@ -196,8 +198,15 @@ def restore_bundle(src: str, config: Config | None = None,
                     os.makedirs(d, exist_ok=True)
                 with z.open(arc) as fsrc, open(target, "wb") as fdst:
                     fdst.write(fsrc.read())
+                if not existed:
+                    created.append(target)
                 written.append(target)
         except OSError as e:
+            for target in reversed(created):
+                try:
+                    os.remove(target)
+                except OSError:
+                    pass
             for target, b in reversed(backups):
                 file_backup.restore(b, target)
             return {"ok": False, "rolled_back": True,
@@ -205,6 +214,11 @@ def restore_bundle(src: str, config: Config | None = None,
 
     ok, out = _validate(vm)
     if not ok:
+        for target in reversed(created):
+            try:
+                os.remove(target)
+            except OSError:
+                pass
         for target, b in reversed(backups):
             file_backup.restore(b, target)
         return {"ok": False, "rolled_back": True, "output": out,

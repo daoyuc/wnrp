@@ -20,6 +20,7 @@ from core import (
     site_service,
     site_templates,
 )
+from core.config import Config
 from core.i18n import t
 from core.mysql_manager import MysqlManager
 from core.nginx_manager import NginxManager
@@ -243,10 +244,10 @@ def cmd_project_apply(a, r: Result) -> Result:
         return r.fail(str(e))
     cfg = c.new_config()
     res = project_config.apply_project(
-        project, cfg, c.new_vhost_manager(cfg), PhpManager(cfg),
-        nginx_mgr=NginxManager(),
-        redis_mgr=RedisManager() if modules.is_enabled("redis", cfg) else None,
-        mysql_mgr=MysqlManager() if modules.is_enabled("mysql", cfg) else None,
+        project, cfg, c.new_vhost_manager(cfg), _php_manager(cfg),
+        nginx_mgr=NginxManager(cfg),
+        redis_mgr=RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None,
+        mysql_mgr=MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None,
         start=a.start, hosts=a.hosts, dry_run=a.dry_run)
     r.ok = bool(res.get("ok"))
     r.data = {"path": path, **res}
@@ -338,7 +339,7 @@ def _ready_deps(cfg):
     pm = PhpManager(cfg)
     pm.scan_versions()
     pm.resolve(refresh_status=True, fast=False)
-    nginx = NginxManager()
+    nginx = NginxManager(cfg)
     return vm, pm.versions, nginx.get_status()[0], nginx.logs_dir
 
 
@@ -428,6 +429,10 @@ def _plan_site(a, r: Result):
             port = int(a.port)
         except (TypeError, ValueError):
             r.fail("--port 必须是整数：" + str(a.port))
+            return None
+        err = Config.validate_port(port)
+        if err:
+            r.fail(err)
             return None
     elif a.php:
         pm = _php_manager(c.new_config(), refresh=False)
@@ -521,11 +526,11 @@ def cmd_site_create(a, r: Result) -> Result:
         site_plan.hosts = False
 
     # 编排与回滚都下沉在 core/site_service，与 GUI 向导共用同一实现
-    res = site_service.create_site(site_plan)
+    res = site_service.create_site(site_plan, cfg)
     steps = res.steps
     rolled_back = False
     if res.fatal:
-        rolled = site_service.rollback_site(res.rollback)
+        rolled = site_service.rollback_site(res.rollback, cfg)
         for item in rolled:
             if item.get("message"):
                 r.note(item["message"])
@@ -923,7 +928,7 @@ def cmd_site_pool_set(a, r: Result) -> Result:
     e = _pick_site(vm, a.target, r)
     if e is None:
         return r
-    pm = _php_manager(cfg, refresh=False)
+    pm = _php_manager(cfg, refresh=True)
     v = _pick_php(pm, a.php, r)
     if v is None:
         return r
@@ -991,6 +996,10 @@ def cmd_site_sync_port(a, r: Result) -> Result:
         old, new = int(a.old), int(a.new)
     except (TypeError, ValueError):
         return r.fail("--old / --new 必须是整数")
+    for p in (old, new):
+        err = Config.validate_port(p)
+        if err:
+            return r.fail(err)
     if a.dry_run:
         files = vm._find_files_with_port(old)  # noqa: SLF001 —— 只读探测
         r.data = {"dry_run": True, "old": old, "new": new, "files": files}
@@ -1041,9 +1050,9 @@ def cmd_hosts_add(a, r: Result) -> Result:
     if a.dry_run:
         r.data = {"dry_run": True,
                   "to_add": [d for d in doms if not mapping.get(d)],
-                  "already": [d for d in doms if mapping.get(d) == "127.0.0.1"],
+                  "already": [d for d in doms if mapping.get(d) == a.ip],
                   "conflict": [d for d in doms
-                               if mapping.get(d) not in (None, "127.0.0.1")]}
+                               if mapping.get(d) not in (None, a.ip)]}
         r.say("[dry-run] " + json.dumps(r.data, ensure_ascii=False))
         return r
     res = hosts_manager.ensure_entries(doms, ip=a.ip)

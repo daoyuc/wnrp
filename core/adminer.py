@@ -172,6 +172,8 @@ def install(config=None, *, domain: str = DEFAULT_DOMAIN, php: str | None = None
     result = site_service.create_site(plan, config)
     steps = [{"tag": tag, **res} for tag, res in result.steps]
     if result.fatal:
+        if getattr(result, "rollback", None) is not None:
+            site_service.rollback_site(result.rollback, config)
         failed = [tag for tag in site_service.HARD_STEPS if result.failed(tag)]
         return {"ok": False, "domain": domain, "php": name, "port": port,
                 "file": adminer_file(), "site": result.path, "steps": steps,

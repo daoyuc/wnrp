@@ -403,31 +403,38 @@ class VhostManager:
         except OSError as e:
             return {"ok": False, "message": t("读取失败：{err}", err=e), "backup": None}
 
-        target = None
+        matches = []
         for start, end, block in _iter_server_spans(text):
             m = _RE_SERVER_NAME.search(block)
             if m and m.group(1).strip() == server_name:
-                target = (start, end, block)
-                break
-        if target is None:
+                matches.append((start, end, block))
+        if not matches:
             return {"ok": False, "backup": None,
                     "message": t("未在 {file} 中找到 server_name 为 {name} 的 server 块",
                                  file=os.path.basename(path), name=server_name)}
-        start, end, block = target
 
         def _sub(m: re.Match) -> str:
             return f"{m.group(1)}fastcgi_pass {target_pass}{m.group(3)}"
 
-        new_block, count = _RE_FCGI_ANY.subn(_sub, block)
-        if count == 0:
+        updates = []
+        total_count = 0
+        for start, end, block in matches:
+            new_block, count = _RE_FCGI_ANY.subn(_sub, block)
+            if count > 0:
+                updates.append((start, end, new_block))
+                total_count += count
+        if total_count == 0:
             return {"ok": False, "backup": None,
                     "message": t("该站点没有 fastcgi_pass"
                                  "（静态 / 纯前端站点无需指定 PHP 版本）")}
+        new_text = text
+        for start, end, new_block in reversed(updates):
+            new_text = new_text[:start] + new_block + new_text[end:]
         backup = ""
         try:
             backup = file_backup.backup(path)
             with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(text[:start] + new_block + text[end:])
+                f.write(new_text)
         except OSError as e:
             return {"ok": False, "backup": backup,
                     "message": t("写入失败：{err}", err=e)}

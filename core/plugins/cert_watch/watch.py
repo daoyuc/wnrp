@@ -146,7 +146,7 @@ def report(config=None, entries=None, only: str = "", within: int = 0,
     if certs is None:
         if not shutil.which("openssl"):
             return {"ok": False, "error": "no_tool", "total": 0, "items": [],
-                    "expired": 0, "critical": 0, "warn": 0, "ok": 0,
+                    "expired": 0, "critical": 0, "warn": 0, "valid": 0,
                     "counts": {k: 0 for k in LEVELS}, "nearest": None}
         if entries is None:
             entries = []

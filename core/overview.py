@@ -79,6 +79,8 @@ def _probe_runtime(php_mgr, nginx_mgr, redis_mgr, mysql_mgr) -> dict:
     ng_run, ng_pids = _safe(lambda: nginx_mgr.get_status(), (False, [])) or (False, [])
     php_versions = []
     if php_mgr is not None:
+        if not getattr(php_mgr, "versions", None) and hasattr(php_mgr, "scan_versions"):
+            _safe(php_mgr.scan_versions)
         php_versions = _safe(
             lambda: php_mgr.resolve(refresh_status=True, fast=True), []) or []
     redis_insts: list = []

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """键鼠统计存储层回归测试（写入累加 / 峰值取最大 / 保留期清理 / 清空）。"""
+from datetime import date, timedelta
 import os
 import tempfile
 import unittest
@@ -49,13 +50,16 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.first_day(conn), "2026-11-03")
 
     def test_cleanup_removes_old_rows(self):
-        self.writer.flush({("2000-01-01", 65): 1, ("2026-11-04", 65): 2},
+        old_day = (date.today() - timedelta(days=60)).isoformat()
+        recent_day = (date.today() - timedelta(days=5)).isoformat()
+        next_old = (date.today() - timedelta(days=59)).isoformat()
+        self.writer.flush({(old_day, 65): 1, (recent_day, 65): 2},
                           {0: (1, 1)})
         removed = self.writer.cleanup(30)
         self.assertGreaterEqual(removed, 2)
         conn = self._read()
-        self.assertEqual(store.key_total(conn, "2000-01-01", "2001-01-01"), 0)
-        self.assertEqual(store.first_day(conn), "2026-11-04")
+        self.assertEqual(store.key_total(conn, old_day, next_old), 0)
+        self.assertEqual(store.first_day(conn), recent_day)
 
     def test_cleanup_zero_keeps_everything(self):
         self.writer.flush({("2000-01-01", 65): 1}, {})
@@ -71,8 +75,9 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.typing_totals(conn, 0, 10)["presses"], 0)
 
     def test_missing_db_returns_none(self):
-        self.assertIsNone(store.open_readonly(os.path.join(self._tmp.name, "nope.db")))
-        self.assertEqual(store.info(None)["exists"], False)
+        missing = os.path.join(self._tmp.name, "nope.db")
+        self.assertIsNone(store.open_readonly(missing))
+        self.assertEqual(store.info(None, path=missing)["exists"], False)
 
 
 if __name__ == "__main__":

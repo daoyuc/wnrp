@@ -537,10 +537,16 @@ def remove_site(path: str, *, reload: bool = True,
     if os.path.normcase(path) == os.path.normcase(os.path.abspath(vm.main_conf)):
         return {"ok": False,
                 "message": t("不能删除 nginx 主配置文件。")}
+    was_enabled = nginx_layout.is_site_enabled(vm.nginx.layout, path)
+    link_removed = False
     try:
         backup = file_backup.backup(path)
+        link_res = nginx_layout.remove_enabled_link(vm.nginx.layout, path)
+        link_removed = bool(link_res.get("changed"))
         os.remove(path)
     except OSError as e:
+        if link_removed and was_enabled:
+            nginx_layout.ensure_enabled_link(vm.nginx.layout, path)
         return {"ok": False, "message": t("删除失败：{err}", err=e)}
 
     test_ok, output, rolled_back = True, "", False
@@ -549,6 +555,8 @@ def remove_site(path: str, *, reload: bool = True,
         test_ok = test_output_ok(output)
         if not test_ok:
             file_backup.restore(backup, path, remove_backup=False)
+            if link_removed and was_enabled:
+                nginx_layout.ensure_enabled_link(vm.nginx.layout, path)
             rolled_back = True
             return {
                 "ok": False, "path": path, "backup": backup,

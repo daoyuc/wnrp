@@ -143,7 +143,13 @@ def _invoke(argv: list) -> dict:
     parser = get_root_parser()
     if parser is None:
         return {"ok": False, "command": "", "data": {"error": "CLI parser is not initialised"}}
-    args = parser.parse_args(list(argv))
+    err_sink = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err_sink):
+            args = parser.parse_args(list(argv))
+    except SystemExit as e:
+        msg = err_sink.getvalue().strip() or f"invalid arguments (exit {e.code})"
+        return {"ok": False, "command": "", "data": {"error": msg}}
     res = Result()
     func = getattr(args, "func", None)
     if func is None:

@@ -56,7 +56,7 @@ def find_mysql_cli(explicit: str = "") -> str:
     try:
         from core.config import Config
         from core.mysql_manager import MysqlManager
-        mgr = MysqlManager(Config())
+        mgr = MysqlManager(config=Config())
         for inst in mgr.instances:
             if inst.cli and os.path.isfile(inst.cli):
                 return inst.cli
@@ -218,35 +218,44 @@ class MysqlCliDriver:
             order_sql = f" ORDER BY {quote_ident(col, engine='mysql')} {direction}"
         fq = f"{quote_ident(db)}.{quote_ident(tbl)}"
         # 多取 1 行判断 truncated
-        sql = (f"SELECT * FROM {fq}{where}{order_sql} "
-               f"LIMIT {lim + 1} OFFSET {off}")
+        prefix = f"SELECT * FROM {fq}{where}{order_sql} "
+        sql = f"{prefix}LIMIT {lim + 1} OFFSET {off}"
         res = self._exec(sql, expect_table=True)
         truncated = len(res.rows) > lim
         if truncated:
             res.rows = res.rows[:lim]
         res.truncated = truncated
         res.row_count = len(res.rows)
-        res.sql = sql.replace(f"LIMIT {lim + 1}", f"LIMIT {lim}")
+        res.sql = f"{prefix}LIMIT {lim} OFFSET {off}"
         return res
 
     def query(self, sql: str, *, database: str = "",
               limit: int = 200) -> QueryResult:
         """只读自由 SQL：仅允许单条 SELECT/SHOW/DESCRIBE/EXPLAIN/WITH。"""
-        text = (sql or "").strip().rstrip(";")
-        if not text or ";" in text:
+        stmts = sql_guard.split_statements(sql or "")
+        if len(stmts) != 1:
             raise DriverError(t("只允许单条只读语句"))
+        text = stmts[0][2]
         if sql_guard.writes_file(text):
             raise DriverError(t("禁止 INTO OUTFILE / DUMPFILE（服务端写文件）"))
-        head = _first_keyword(text)
-        if head not in ("select", "show", "describe", "desc", "explain", "with"):
+        cls = sql_guard.classify_sql(text)
+        if cls.kind != "read" or cls.verb not in (
+            "select", "show", "describe", "desc", "explain", "with",
+        ):
             raise DriverError(t("自由 SQL 仅允许 SELECT / SHOW / DESCRIBE / EXPLAIN / WITH"))
         lim = clamp_limit(limit)
-        # 外层包一层限制行数（SHOW 等可能不支持，失败则原样执行再截断）
-        wrapped = f"SELECT * FROM ({text}) AS _phpvm_q LIMIT {lim + 1}"
-        try:
-            res = self._exec(wrapped, expect_table=True, database=database)
-            res.sql = text
-        except DriverError:
+        # 仅纯 SELECT 外层包一层限制行数；仅语法类执行失败时回退原样执行，不重试认证/超时/SSH 错误
+        if cls.verb == "select":
+            wrapped = f"SELECT * FROM ({text}) AS _phpvm_q LIMIT {lim + 1}"
+            try:
+                res = self._exec(wrapped, expect_table=True, database=database)
+                res.sql = text
+            except DriverError as e:
+                if e.kind != "failed":
+                    raise
+                res = self._exec(text, expect_table=True, database=database)
+                res.sql = text
+        else:
             res = self._exec(text, expect_table=True, database=database)
             res.sql = text
         if len(res.rows) > lim:
