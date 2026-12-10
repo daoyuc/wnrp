@@ -26,8 +26,8 @@ class XdebugDialog(tk.Toplevel):
         self.transient(master)
         self.grab_set()
 
-        body = ttk.Frame(self, padding=theme.PAD_XL)
-        body.pack()
+        body = ttk.Frame(self, style="Card.TFrame", padding=theme.PAD_XL)
+        body.pack(fill="both", expand=True)
 
         ttk.Label(
             body,
@@ -69,7 +69,7 @@ class XdebugDialog(tk.Toplevel):
             style="SubTitle.TLabel", wraplength=460, justify="left",
         ).pack(anchor="w")
 
-        btns = ttk.Frame(body)
+        btns = ttk.Frame(body, style="Card.TFrame")
         btns.pack(fill="x", pady=(theme.PAD_LG, 0))
         self.btn_disable = ttk.Button(btns, text=t("关闭调试"), command=self._disable)
         self.btn_disable.pack(side="right")
@@ -78,6 +78,7 @@ class XdebugDialog(tk.Toplevel):
         self.btn_enable.pack(side="right", padx=(0, theme.PAD_SM))
         ttk.Button(btns, text=t("关闭"), command=self.destroy).pack(side="left")
         self._sync_buttons()
+        self.bind("<Escape>", lambda _e: self.destroy())
 
         fit_window(self, master)
 

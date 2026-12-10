@@ -16,6 +16,7 @@ from tkinter.scrolledtext import ScrolledText
 from core import ssh_files, ssh_store
 from core.i18n import t
 from . import theme
+from .window_utils import fit_window
 
 
 def _human_size(n: int) -> str:
@@ -464,17 +465,20 @@ class SshFilesPane(ttk.Frame):
 
 def _ask_string(parent, title: str, prompt: str) -> str | None:
     """简单输入框；取消返回 None。"""
-    win = tk.Toplevel(parent.winfo_toplevel())
+    top = parent.winfo_toplevel()
+    win = tk.Toplevel(top)
     win.title(title)
-    win.transient(parent.winfo_toplevel())
-    win.grab_set()
+    win.configure(bg=theme.BG)
+    win.transient(top)
+    win.resizable(False, False)
     result = {"value": None}
-    ttk.Label(win, text=prompt).pack(
-        anchor="w", padx=theme.PAD_MD, pady=(theme.PAD_MD, theme.PAD_XS))
+
+    body = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_MD))
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text=prompt).pack(anchor="w", pady=(0, theme.PAD_XS))
     var = tk.StringVar()
-    entry = ttk.Entry(win, textvariable=var, width=36)
-    entry.pack(fill="x", padx=theme.PAD_MD)
-    entry.focus_set()
+    entry = ttk.Entry(body, textvariable=var, width=36)
+    entry.pack(fill="x")
 
     def ok() -> None:
         result["value"] = var.get()
@@ -483,13 +487,19 @@ def _ask_string(parent, title: str, prompt: str) -> str | None:
     def cancel() -> None:
         win.destroy()
 
-    row = ttk.Frame(win)
-    row.pack(fill="x", padx=theme.PAD_MD, pady=theme.PAD_MD)
+    row = ttk.Frame(body)
+    row.pack(fill="x", pady=(theme.PAD_MD, 0))
     ttk.Button(row, text=t("取消"), command=cancel).pack(side="right")
     ttk.Button(row, text=t("确定"), command=ok,
                style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
     win.bind("<Return>", lambda _e: ok())
     win.bind("<Escape>", lambda _e: cancel())
+    fit_window(win, top)
+    try:
+        entry.focus_set()
+    except tk.TclError:
+        pass
+    win.grab_set()
     win.wait_window()
     return result["value"]
 

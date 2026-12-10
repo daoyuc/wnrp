@@ -88,6 +88,7 @@ class SiteHealthPanel(ttk.Frame):
                                        width=18)
         self._filter_entry.pack(side="left", padx=(theme.PAD_SM, theme.PAD_MD))
         self._filter_entry.bind("<Return>", lambda e: self.refresh())
+        self._filter_entry.bind("<Escape>", lambda e: (self._filter_var.set(""), self.refresh()))
         ttk.Label(frow, text=t("协议"),
                   style="PageSub.TLabel").pack(side="left")
         self._scheme_combo = ttk.Combobox(

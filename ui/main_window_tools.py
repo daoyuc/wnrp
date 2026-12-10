@@ -2,6 +2,7 @@
 """主窗口工具动作：更新、备份还原、Adminer、建站向导、cmd php 切换。"""
 import queue
 import threading
+import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox
 from core import adminer, backup_bundle, path_manager, updater
@@ -10,6 +11,7 @@ from .dialogs import CliSwitchDialog
 from .site_wizard import SiteWizardDialog
 from . import theme
 from .update_dialog import UpdateDialog
+from .window_utils import rearm_poll
 from .main_window_consts import CLI_PREFIX
 
 
@@ -161,20 +163,26 @@ class ToolsMixin:
         self._poll_cli()
 
     def _poll_cli(self) -> None:
-        if not self.winfo_exists():  # 窗口已销毁：停止轮询
+        try:
+            if not self.winfo_exists():  # 窗口已销毁：停止轮询
+                return
+        except tk.TclError:
             return
         try:
             info = self._cli_queue.get_nowait()
         except queue.Empty:
-            self.after(100, self._poll_cli)
+            rearm_poll(self, self._poll_cli, 100)
             return
-        name, version = info.get("name"), info.get("version")
-        if not name:
-            self.cli_dot.configure(foreground=theme.GRAY)
-            self.cli_label.configure(text=t("{prefix}：未启用 wnrp 版本", prefix=CLI_PREFIX))
-            return
-        running_fg = theme.OK if version != t("未知") else theme.ERR
-        self.cli_dot.configure(foreground=running_fg)
-        self.cli_label.configure(
-            text=t("{prefix}：{name} · PHP {version}",
-                   prefix=CLI_PREFIX, name=name, version=version))
+        try:
+            name, version = info.get("name"), info.get("version")
+            if not name:
+                self.cli_dot.configure(foreground=theme.GRAY)
+                self.cli_label.configure(text=t("{prefix}：未启用 wnrp 版本", prefix=CLI_PREFIX))
+                return
+            running_fg = theme.OK if version != t("未知") else theme.ERR
+            self.cli_dot.configure(foreground=running_fg)
+            self.cli_label.configure(
+                text=t("{prefix}：{name} · PHP {version}",
+                       prefix=CLI_PREFIX, name=name, version=version))
+        except tk.TclError:
+            pass

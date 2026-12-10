@@ -32,7 +32,7 @@ from core.plugins.keymouse import (
 )
 from .. import theme
 from .. import widgets as w
-from ..window_utils import rearm_poll
+from ..window_utils import fit_window, rearm_poll
 
 _RANK_ROWS = 8        # 排名榜显示条数（再多会挤掉小时图）
 _RANK_ROW_H = 24
@@ -439,20 +439,57 @@ class KeymousePanel(ttk.Frame):
 
     def _show_report(self) -> None:
         data = self._data or stats.summary(self.range_key, top=_RANK_ROWS)
+        report = stats.report_text(data)
         win = tk.Toplevel(self)
         win.title(t("键鼠统计报告"))
+        win.configure(bg=theme.BG)
         win.transient(self.winfo_toplevel())
-        box = ttk.Frame(win, padding=8)
+
+        btns = ttk.Frame(win, padding=(theme.PAD_MD, theme.PAD_XS,
+                                       theme.PAD_MD, theme.PAD_MD))
+        btns.pack(side="bottom", fill="x")
+        ttk.Button(btns, text=t("关闭"), command=win.destroy).pack(side="right")
+        copy_btn = ttk.Button(btns, text=t("复制"), style="Accent.TButton")
+
+        def _copy() -> None:
+            try:
+                win.clipboard_clear()
+                win.clipboard_append(report)
+                copy_btn.configure(text=t("已复制"))
+            except tk.TclError:
+                return
+
+            def _reset() -> None:
+                try:
+                    if win.winfo_exists() and copy_btn.winfo_exists():
+                        copy_btn.configure(text=t("复制"))
+                except tk.TclError:
+                    pass
+
+            try:
+                win.after(1500, _reset)
+            except tk.TclError:
+                pass
+
+        copy_btn.configure(command=_copy)
+        copy_btn.pack(side="right", padx=(0, theme.PAD_SM))
+
+        box = ttk.Frame(win, padding=(theme.PAD_MD, theme.PAD_MD,
+                                      theme.PAD_MD, theme.PAD_XS))
         box.pack(fill="both", expand=True)
         text = tk.Text(box, wrap="word", font=theme.mono(9),
                        background=theme.LOG_BG, foreground=theme.LOG_FG,
                        relief="flat", padx=10, pady=8, height=24, width=72)
         scroll = ttk.Scrollbar(box, orient="vertical", command=text.yview)
         text.configure(yscrollcommand=scroll.set)
-        text.insert("1.0", stats.report_text(data))
+        text.insert("1.0", report)
         text.configure(state="disabled")
         text.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
+
+        win.bind("<Escape>", lambda _e: win.destroy())
+        fit_window(win, self.winfo_toplevel(), width=640, height=480,
+                   min_width=440, min_height=300)
 
     def _save_report(self) -> None:
         path = filedialog.asksaveasfilename(

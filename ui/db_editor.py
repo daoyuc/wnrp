@@ -9,6 +9,7 @@ from typing import Callable
 from core.i18n import t
 
 from . import theme
+from .window_utils import bind_context_menu
 from .db_sql_utils import (
     extract_statement_at,
     format_sql,
@@ -171,8 +172,7 @@ class SqlEditorPane(ttk.Frame):
         self._tab_menu = tk.Menu(self._nb, tearoff=0)
         self._tab_menu.add_command(label=t("新建查询标签"), command=lambda: self.new_tab())
         self._tab_menu.add_command(label=t("关闭当前标签"), command=self.close_current_tab)
-        self._nb.bind("<Button-3>", self._on_tab_right_click)
-        self._nb.bind("<Button-2>", self._on_tab_right_click)
+        bind_context_menu(self._nb, self._on_tab_right_click)
 
         # 默认打开第一个查询标签
         self.new_tab(

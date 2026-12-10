@@ -14,6 +14,7 @@ from core.i18n import t
 from core.php_manager import PhpManager, PhpVersion
 from core.vhost_manager import VhostManager
 from . import theme
+from .layout import scrolled_frame
 from .window_utils import fit_window, rearm_poll
 
 # 终端别名文案（Windows 的 cmd / macOS 的终端）
@@ -65,6 +66,7 @@ class PortDialog(tk.Toplevel):
         ttk.Button(btns, text=t("确定"), style="Accent.TButton", command=self._save).pack(side="right")
         ttk.Button(btns, text=t("取消"), command=self.destroy).pack(side="right", padx=(0, 8))
 
+        self.bind("<Escape>", lambda _e: self.destroy())
         self._center(master)
 
     def _center(self, master) -> None:
@@ -181,6 +183,7 @@ class VhostSyncDialog(tk.Toplevel):
         self.btn_sync = ttk.Button(btns, text=t("一键同步"), style="Accent.TButton", command=self._sync)
         self.btn_sync.pack(side="right", padx=(0, 8))
 
+        self.bind("<Escape>", lambda _e: None if self._busy else self.destroy())
         self._center(master)
         self._load()
 
@@ -363,6 +366,7 @@ class IniDialog(tk.Toplevel):
         nb.add(self._build_ext_frame(nb), text=f"  {t('已启用扩展')}  ")
         nb.add(self._build_full_frame(nb), text=f"  {t('完整内容')}  ")
 
+        self.bind("<Escape>", lambda _e: self.destroy())
         self._center(master)
 
     # ------------------------------------------------------------------ #
@@ -509,6 +513,7 @@ class CliSwitchDialog(tk.Toplevel):
             side="right", padx=(0, 8)
         )
 
+        self.bind("<Escape>", lambda _e: self.destroy())
         self._load()
         self._center(master)
 
@@ -673,6 +678,7 @@ class CrashDialog(tk.Toplevel):
         self.clear_btn.pack(side="right", padx=(0, 8))
         if not events:
             self.clear_btn.configure(state="disabled")
+        self.bind("<Escape>", lambda _e: self.destroy())
         self._center(master)
 
     def _build_crash_tab(self, parent) -> None:
@@ -813,6 +819,7 @@ class SelfCheckDialog(tk.Toplevel):
         btns.pack(side="bottom", fill="x", before=wrap)
         ttk.Button(btns, text=t("关闭"), command=self.destroy).pack(side="right")
         ttk.Button(btns, text=t("重新检测"), command=self._run).pack(side="right", padx=(0, 8))
+        self.bind("<Escape>", lambda _e: self.destroy())
         self._center(master)
         self._run()
 
@@ -898,16 +905,8 @@ class IniEditDialog(tk.Toplevel):
 
         wrap = ttk.Frame(self)
         wrap.pack(fill="both", expand=True, padx=16, pady=10)
-        canvas = tk.Canvas(wrap, background=theme.CARD_BG, highlightthickness=0)
-        vsb = ttk.Scrollbar(wrap, orient="vertical", command=canvas.yview)
-        canvas.configure(yscrollcommand=vsb.set)
-        inner = ttk.Frame(canvas)
-        inner_id = canvas.create_window((0, 0), window=inner, anchor="nw")
-        inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(inner_id, width=e.width))
-        canvas.pack(side="left", fill="both", expand=True)
-        vsb.pack(side="right", fill="y")
-        self._form = inner
+        self._sc = scrolled_frame(wrap, style="Card.TFrame")
+        self._form = self._sc.content
 
         btns = ttk.Frame(self, padding=(16, 0, 16, 14))
         # 先于内容区分配空间（side=bottom）：窗口被压小时按钮仍优先可见
@@ -916,6 +915,8 @@ class IniEditDialog(tk.Toplevel):
         ttk.Button(btns, text=t("保存"), style="Accent.TButton", command=self._save).pack(
             side="right", padx=(0, 8))
         self._build_form()
+        self._sc.bind_wheel()
+        self.bind("<Escape>", lambda _e: self.destroy())
         self._center(master)
 
     def _build_form(self) -> None:
@@ -965,12 +966,15 @@ class IniEditDialog(tk.Toplevel):
         self._poll_save()
 
     def _poll_save(self) -> None:
-        if not self.winfo_exists():  # 窗口已关闭：停止轮询
+        try:
+            if not self.winfo_exists():  # 窗口已关闭：停止轮询
+                return
+        except tk.TclError:
             return
         try:
             kind, payload = self._queue.get_nowait()
         except queue.Empty:
-            self.after(80, self._poll_save)
+            rearm_poll(self, self._poll_save, 80)
             return
         if kind == "error":
             messagebox.showerror(t("保存失败"), str(payload), parent=self)

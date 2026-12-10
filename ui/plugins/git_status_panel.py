@@ -23,7 +23,7 @@ from core.plugins import settings as plugin_settings
 from core.plugins.git_status import MANIFEST, repos
 from .. import theme
 from .. import widgets as w
-from ..window_utils import rearm_poll
+from ..window_utils import bind_context_menu, rearm_poll
 
 #: 自动刷新最小间隔（秒）：一次刷新 = N 个项目 × 2 条 git 子进程
 AUTO_INTERVAL = 60.0
@@ -75,6 +75,7 @@ class GitStatusPanel(ttk.Frame):
                                        width=18)
         self._filter_entry.pack(side="left", padx=(theme.PAD_SM, 0))
         self._filter_entry.bind("<Return>", lambda e: self.refresh())
+        self._filter_entry.bind("<Escape>", lambda e: (self._filter_var.set(""), self.refresh()))
 
         cards = ttk.Frame(self)
         cards.pack(fill="x", pady=(0, theme.PAD_SM))
@@ -107,7 +108,7 @@ class GitStatusPanel(ttk.Frame):
         hsb.pack(side="bottom", fill="x")
 
         self._tree.bind("<Double-1>", self._on_open_terminal)
-        self._tree.bind("<Button-3>", self._on_menu)
+        bind_context_menu(self._tree, self._on_menu)
         self._menu = tk.Menu(self, tearoff=False)
         ttk.Label(self, text=t("只读查询：git status / git log，"
                                "不 fetch、不 pull、不提交"),

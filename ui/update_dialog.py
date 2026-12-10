@@ -98,6 +98,7 @@ class UpdateDialog(tk.Toplevel):
                                     state="disabled")
         self._btn_page.pack(side="left", padx=(8, 0))
 
+        self.bind("<Escape>", lambda _e: self._on_close_btn())
         self._center(master)
         self.after(120, self._poll)
         if auto_check:
@@ -241,8 +242,7 @@ class UpdateDialog(tk.Toplevel):
         elif self._busy and done:
             self._set_status(t("正在下载安装包… {done}", done=format_size(done)), theme.PRIMARY)
 
-        if self.winfo_exists():
-            self.after(120, self._poll)
+        rearm_poll(self, self._poll, 120)
 
     def _on_checked(self, rel) -> None:
         self._progress_bar.stop()
@@ -332,7 +332,12 @@ class UpdateBanner:
         self.master.after(1000, self._poll)
 
     def _poll(self) -> None:
-        # 窗口销毁竞态：master 已销毁时 master.after 会抛 TclError
+        # 窗口销毁竞态：master 已销毁时 master.after / winfo_exists 会抛 TclError
+        try:
+            if not self.master.winfo_exists():
+                return
+        except tk.TclError:
+            return
         try:
             rel = self._queue.get_nowait()
         except queue.Empty:
@@ -342,4 +347,8 @@ class UpdateBanner:
         if rel is not None and updater.is_newer_version(rel.version):
             skipped = str(self.config.get_setting("skipped_version", "") or "")
             if rel.version != skipped:
-                self.on_found(rel)
+                try:
+                    if self.master.winfo_exists():
+                        self.on_found(rel)
+                except tk.TclError:
+                    pass

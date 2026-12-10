@@ -39,7 +39,8 @@ from .db_sql_utils import (
     generate_sql,
     sort_rows,
 )
-from .window_utils import QueueDrainer, fit_window
+from .layout import scrolled_frame
+from .window_utils import QueueDrainer, bind_context_menu, fit_window, work_area
 
 _BUSY_TIMEOUT = 60.0
 _DEFAULT_PAGE = 100
@@ -155,6 +156,7 @@ class DbPanel(ttk.Frame):
             srow, textvariable=self._tree_filter,
         )
         self._tree_filter_entry.pack(side="left", fill="x", expand=True)
+        self._tree_filter_entry.bind("<Escape>", lambda _e: self._tree_filter.set(""))
         ttk.Button(
             srow, text="×", width=2, style="Toolbar.TButton",
             command=lambda: self._tree_filter.set(""),
@@ -179,8 +181,7 @@ class DbPanel(ttk.Frame):
         self._otree.bind("<<TreeviewSelect>>", self._on_tree_select)
         self._otree.bind("<<TreeviewOpen>>", self._on_tree_open)
         self._otree.bind("<Double-1>", self._on_tree_double_click)
-        self._otree.bind("<Button-3>", self._on_tree_right_click)
-        self._otree.bind("<Button-2>", self._on_tree_right_click)
+        bind_context_menu(self._otree, self._on_tree_right_click)
         self._tree_menu = tk.Menu(self._otree, tearoff=0)
 
         # ---- 右侧：上下分栏（上：多标签 SQL 编辑器；下：结果 / 结构 / 消息 / 审计） ----
@@ -224,6 +225,7 @@ class DbPanel(ttk.Frame):
         self._filter_val_entry.pack(
             side="left", padx=(0, theme.PAD_SM), fill="x", expand=True)
         self._filter_val_entry.bind("<Return>", lambda _e: self._load_rows())
+        self._filter_val_entry.bind("<Escape>", lambda _e: self._filter_val.set(""))
         ttk.Button(frow, text=t("查询"), command=self._load_rows,
                    style="Accent.TButton").pack(side="left")
         ttk.Button(frow, text=t("清除"), command=self._clear_filter,
@@ -250,8 +252,7 @@ class DbPanel(ttk.Frame):
         dsb_x.pack(side="bottom", fill="x")
         self._dtree.pack(side="left", fill="both", expand=True)
         self._dtree.bind("<Double-1>", self._on_grid_double_click)
-        self._dtree.bind("<Button-3>", self._on_grid_right_click)
-        self._dtree.bind("<Button-2>", self._on_grid_right_click)
+        bind_context_menu(self._dtree, self._on_grid_right_click)
 
         self._grid_menu = tk.Menu(self._dtree, tearoff=0)
         # 行级写操作：下标 0 / 1 固定，由 _sync_row_ops_state 统一启停
@@ -409,8 +410,7 @@ class DbPanel(ttk.Frame):
         self._msgtree.configure(yscrollcommand=msb.set)
         self._msgtree.pack(side="left", fill="both", expand=True)
         self._msgtree.bind("<Double-1>", self._on_msg_double_click)
-        self._msgtree.bind("<Button-3>", self._on_msg_right_click)
-        self._msgtree.bind("<Button-2>", self._on_msg_right_click)
+        bind_context_menu(self._msgtree, self._on_msg_right_click)
 
         self._msg_menu = tk.Menu(self._msgtree, tearoff=0)
         self._msg_menu.add_command(
@@ -459,6 +459,13 @@ class DbPanel(ttk.Frame):
     def auto_refresh(self) -> None:
         """定时刷新空操作：避免周期性重建对象树导致已展开节点缩回，由用户手动刷新。"""
         return
+
+    def focus_search(self) -> None:
+        """Cmd/Ctrl+F 聚焦对象浏览器过滤框。"""
+        entry = getattr(self, "_tree_filter_entry", None)
+        if entry is not None and entry.winfo_exists():
+            entry.focus_set()
+            entry.selection_range(0, "end")
 
     def refresh_theme(self) -> None:
         for tree in (getattr(self, "_otree", None),
@@ -1895,19 +1902,47 @@ def row_edit_dialog(parent, *, table: str, fields: list[dict]) -> dict | None:
     """
     win = tk.Toplevel(parent)
     win.title(t("编辑行 · {table}", table=table))
+    win.configure(bg=theme.BG)
     win.transient(parent.winfo_toplevel())
-    win.resizable(True, False)
-    body = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_MD))
-    body.pack(fill="both", expand=True)
-    body.columnconfigure(1, weight=1)
-    ttk.Label(
-        body,
+    win.resizable(True, True)
+
+    result: dict = {}
+    entries: list[dict] = []
+
+    def on_ok() -> None:
+        state = [
+            {**{k: e[k] for k in ("name", "orig", "orig_null", "readonly")},
+             "text": e["var"].get(), "null": bool(e["null"].get())}
+            for e in entries
+        ]
+        result["data"] = changed_row_values(state) or None
+        win.destroy()
+
+    def on_cancel() -> None:
+        result["data"] = None
+        win.destroy()
+
+    # 底部按钮栏先 pack：窗口被压小或字段过多时按钮始终可见
+    btns = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_SM, theme.PAD_LG, theme.PAD_MD))
+    btns.pack(side="bottom", fill="x")
+    ttk.Button(btns, text=t("取消"), command=on_cancel).pack(side="right")
+    ttk.Button(btns, text=t("确定"), command=on_ok,
+               style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
+
+    hint = ttk.Label(
+        win,
         text=t("只提交被修改的字段；主键用于定位行，不可修改；二进制列与多行文本只读。"),
         style="CardDim.TLabel",
-    ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, theme.PAD_SM))
+        padding=(theme.PAD_LG, theme.PAD_MD, theme.PAD_LG, theme.PAD_XS),
+    )
+    hint.pack(side="top", anchor="w", fill="x")
 
-    entries: list[dict] = []
-    for i, f in enumerate(fields, start=1):
+    sc = scrolled_frame(win, padding=(theme.PAD_LG, theme.PAD_SM))
+    body = sc.content
+    body.columnconfigure(1, weight=1)
+
+    first_editable = None
+    for i, f in enumerate(fields):
         name = f.get("name") or ""
         ftype = f.get("type") or ""
         is_pk = bool(f.get("pk"))
@@ -1925,8 +1960,12 @@ def row_edit_dialog(parent, *, table: str, fields: list[dict]) -> dict | None:
         ent.grid(row=i, column=1, sticky="we", pady=theme.PAD_XS)
         null_var = tk.BooleanVar(value=orig_null)
         if not readonly:
+            if first_editable is None:
+                first_editable = ent
+
             def _sync(_e=ent, _n=null_var) -> None:
                 _e.configure(state="disabled" if _n.get() else "normal")
+
             ttk.Checkbutton(body, text="NULL", variable=null_var,
                             command=_sync).grid(row=i, column=2, padx=(theme.PAD_SM, 0))
             _sync()
@@ -1935,33 +1974,23 @@ def row_edit_dialog(parent, *, table: str, fields: list[dict]) -> dict | None:
             "var": var, "null": null_var, "readonly": readonly,
         })
 
-    result: dict = {}
-
-    def on_ok() -> None:
-        state = [
-            {**{k: e[k] for k in ("name", "orig", "orig_null", "readonly")},
-             "text": e["var"].get(), "null": bool(e["null"].get())}
-            for e in entries
-        ]
-        result["data"] = changed_row_values(state) or None
-        win.destroy()
-
-    def on_cancel() -> None:
-        result["data"] = None
-        win.destroy()
-
-    btns = ttk.Frame(body)
-    btns.grid(row=len(fields) + 1, column=0, columnspan=3, sticky="e",
-              pady=(theme.PAD_SM, 0))
-    ttk.Button(btns, text=t("取消"), command=on_cancel).pack(side="right")
-    ttk.Button(btns, text=t("确定"), command=on_ok,
-               style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
+    sc.bind_wheel()
     win.bind("<Escape>", lambda _e: on_cancel())
     win.bind("<Return>", lambda _e: on_ok())
 
-    fit_window(win, parent.winfo_toplevel(), width=560,
-               height=max(win.winfo_reqheight(), 260),
-               min_width=460, min_height=220)
+    win.update_idletasks()
+    _ax, _ay, _aw, ah = work_area(win)
+    content_h = body.winfo_reqheight() + hint.winfo_reqheight() + btns.winfo_reqheight() + 24
+    max_h = max(260, int(ah * 0.8))
+    fit_window(win, parent.winfo_toplevel(), width=580,
+               height=min(max(content_h, 260), max_h),
+               min_width=460, min_height=240)
+    if first_editable is not None:
+        try:
+            if str(first_editable.cget("state")) == "normal":
+                first_editable.focus_set()
+        except tk.TclError:
+            pass
     win.grab_set()
     win.wait_window()
     return result.get("data")
@@ -1971,21 +2000,37 @@ def _show_cell_dialog(parent, col_name: str, value: str) -> None:
     """单元格完整内容查看弹窗（双击长文本 / JSON 时弹出）。"""
     win = tk.Toplevel(parent)
     win.title(t("单元格内容：{col}", col=col_name) if col_name else t("单元格内容"))
+    win.configure(bg=theme.BG)
     win.transient(parent.winfo_toplevel())
 
     btns = ttk.Frame(win, padding=(8, 6))
     btns.pack(side="bottom", fill="x")
     ttk.Button(btns, text=t("关闭"), command=win.destroy).pack(side="right")
 
+    copy_btn = ttk.Button(btns, text=t("复制"), style="Accent.TButton")
+
     def _copy() -> None:
         try:
             win.clipboard_clear()
             win.clipboard_append(value)
+            copy_btn.configure(text=t("已复制"))
+        except tk.TclError:
+            return
+
+        def _reset() -> None:
+            try:
+                if win.winfo_exists() and copy_btn.winfo_exists():
+                    copy_btn.configure(text=t("复制"))
+            except tk.TclError:
+                pass
+
+        try:
+            win.after(1500, _reset)
         except tk.TclError:
             pass
 
-    ttk.Button(btns, text=t("复制"), style="Accent.TButton",
-               command=_copy).pack(side="right", padx=(0, theme.PAD_SM))
+    copy_btn.configure(command=_copy)
+    copy_btn.pack(side="right", padx=(0, theme.PAD_SM))
 
     wrap = ttk.Frame(win, padding=(8, 8, 8, 0))
     wrap.pack(fill="both", expand=True)
@@ -2004,6 +2049,7 @@ def _show_cell_dialog(parent, col_name: str, value: str) -> None:
     txt.insert("1.0", value)
     txt.configure(state="disabled")
 
+    win.bind("<Escape>", lambda _e: win.destroy())
     fit_window(win, parent.winfo_toplevel(), width=560, height=360,
                min_width=360, min_height=220)
 
@@ -2029,6 +2075,7 @@ def connection_dialog(parent, conn: dict | None):
     editing = bool(conn)
     win = tk.Toplevel(parent)
     win.title(t("编辑连接") if editing else t("新增连接"))
+    win.configure(bg=theme.BG)
     win.transient(parent.winfo_toplevel())
     win.resizable(True, False)
 
@@ -2070,8 +2117,8 @@ def connection_dialog(parent, conn: dict | None):
 
     ttk.Label(basic, text=t("名称"), width=10, anchor="e").grid(
         row=0, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
-    ttk.Entry(basic, textvariable=v["name"]).grid(
-        row=0, column=1, sticky="we", pady=theme.PAD_XS)
+    name_entry = ttk.Entry(basic, textvariable=v["name"])
+    name_entry.grid(row=0, column=1, sticky="we", pady=theme.PAD_XS)
 
     ttk.Label(basic, text=t("引擎"), width=10, anchor="e").grid(
         row=1, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
@@ -2325,8 +2372,9 @@ def connection_dialog(parent, conn: dict | None):
             else:
                 ssh_form.pack_forget()
         win.update_idletasks()
-        req_h = max(win.winfo_reqheight(), 240)
-        cur_w = max(win.winfo_width(), 540)
+        _ax, _ay, aw, ah = work_area(win)
+        req_h = min(max(win.winfo_reqheight(), 240), max(240, ah - 32))
+        cur_w = min(max(win.winfo_width(), 540), max(480, aw - 32))
         win.geometry(f"{cur_w}x{req_h}")
 
     v["engine"].trace_add("write", _sync_layout)
@@ -2395,9 +2443,14 @@ def connection_dialog(parent, conn: dict | None):
                style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
 
     _sync_layout()
+    win.bind("<Escape>", lambda _e: on_cancel())
     fit_window(win, parent.winfo_toplevel(), width=540,
                height=max(win.winfo_reqheight(), 320),
                min_width=480, min_height=240)
+    try:
+        name_entry.focus_set()
+    except tk.TclError:
+        pass
     win.grab_set()
     win.wait_window()
     return result.get("data")

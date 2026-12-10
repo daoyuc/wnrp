@@ -238,3 +238,11 @@ def fit_window(win, master=None, width=None, height=None,
                 min(int(min_height or 0), h) or 1)
     win.geometry(f"{w}x{h}+{x}+{y}")
     return w, h
+
+
+def bind_context_menu(widget: tk.Misc, handler) -> None:
+    """跨平台右键菜单绑定（Windows/Linux Button-3、macOS Button-2 与 Control+左键）。"""
+    widget.bind("<Button-3>", handler)
+    widget.bind("<Button-2>", handler)
+    widget.bind("<Control-Button-1>", handler)
+

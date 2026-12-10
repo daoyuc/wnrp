@@ -89,6 +89,7 @@ class TuningDialog(tk.Toplevel):
         self.count_label = ttk.Label(btns, text="", style="SubTitle.TLabel")
         self.count_label.pack(side="left", padx=(12, 0))
 
+        self.bind("<Escape>", lambda _e: self.destroy())
         self._render()
         self._center(master)
 

@@ -74,6 +74,30 @@ class ScrolledFrame:
         self.canvas.pack(side="left", fill="both", expand=True)
         self.canvas.bind("<Configure>", self._on_canvas_resize)
         self.content.bind("<Configure>", lambda e: self._schedule_sync())
+        self._register_dynamic_wheel()
+
+    # ------------------------------------------------------------------ #
+    def _register_dynamic_wheel(self) -> None:
+        """在顶层窗口登记滚轮分发，使动态增删的子控件也能平滑滚动。"""
+        try:
+            top = self.canvas.winfo_toplevel()
+        except tk.TclError:
+            return
+        frames: list = getattr(top, "_scrolled_frames", None)
+        if frames is None:
+            frames = []
+            top._scrolled_frames = frames
+            _bind_toplevel_wheel(top)
+        frames.append(self)
+
+        def _cleanup(event) -> None:
+            if getattr(event, "widget", None) is self.canvas:
+                try:
+                    frames.remove(self)
+                except ValueError:
+                    pass
+
+        self.canvas.bind("<Destroy>", _cleanup, add="+")
 
     # ------------------------------------------------------------------ #
     def _on_canvas_resize(self, event) -> None:
@@ -136,8 +160,86 @@ def scrolled_frame(master, *, padding=0, style=None, background=None,
                          background=background, pack=pack)
 
 
+def _wheel_units(event) -> int:
+    delta = getattr(event, "delta", 0) or 0
+    if sys.platform == "darwin":
+        return -int(delta)
+    units = int(-delta / 120)
+    if units == 0 and delta != 0:
+        units = -1 if delta > 0 else 1
+    return units
+
+
+def _is_nested_scrollable(widget) -> bool:
+    if isinstance(widget, (tk.Text, ttk.Treeview, tk.Listbox)):
+        return True
+    try:
+        return widget.winfo_class() in ("Text", "Treeview", "Listbox")
+    except tk.TclError:
+        return False
+
+
+def _find_scroll_target(top: tk.Misc, event) -> tk.Canvas | None:
+    frames: list = getattr(top, "_scrolled_frames", None) or []
+    if not frames:
+        return None
+    w = getattr(event, "widget", None)
+    if isinstance(w, str):
+        try:
+            w = top.nametowidget(w)
+        except (KeyError, tk.TclError):
+            return None
+    canvas_by_node: dict = {}
+    for sf in list(frames):
+        try:
+            if sf.canvas.winfo_exists():
+                canvas_by_node[sf.canvas] = sf.canvas
+                canvas_by_node[sf.content] = sf.canvas
+        except tk.TclError:
+            pass
+    cur = w
+    while cur is not None:
+        if cur in canvas_by_node:
+            return canvas_by_node[cur]
+        if _is_nested_scrollable(cur):
+            return None
+        if cur is top:
+            break
+        cur = getattr(cur, "master", None)
+    return None
+
+
+def _bind_toplevel_wheel(top: tk.Misc) -> None:
+    def on_wheel(event):
+        canvas = _find_scroll_target(top, event)
+        if canvas is None:
+            return None
+        units = _wheel_units(event)
+        if units:
+            try:
+                canvas.yview_scroll(units, "units")
+            except tk.TclError:  # pragma: no cover - 销毁竞态
+                pass
+        return "break"
+
+    def on_button(event):
+        canvas = _find_scroll_target(top, event)
+        if canvas is None:
+            return None
+        units = -1 if getattr(event, "num", 0) == 4 else 1
+        try:
+            canvas.yview_scroll(units, "units")
+        except tk.TclError:  # pragma: no cover - 销毁竞态
+            pass
+        return "break"
+
+    top.bind("<MouseWheel>", on_wheel, add="+")
+    top.bind("<Button-4>", on_button, add="+")
+    top.bind("<Button-5>", on_button, add="+")
+
+
 def bind_wheel_tree(canvas: tk.Canvas, root: tk.Misc) -> None:
-    """给 ``canvas`` 与 ``root`` 的整棵子树绑滚轮（Windows/macOS 与 X11 都覆盖）。"""
+    """给 ``canvas`` 与 ``root`` 的整棵子树绑滚轮（Windows/Linux/macOS 都覆盖）。"""
 
     def scroll(units: int) -> None:
         try:
@@ -146,14 +248,9 @@ def bind_wheel_tree(canvas: tk.Canvas, root: tk.Misc) -> None:
             pass
 
     def on_wheel(event) -> str:
-        delta = getattr(event, "delta", 0) or 0
-        if sys.platform == "darwin":
-            units = -int(delta)
-        else:
-            units = int(-delta / 120)
-            if units == 0:
-                units = -1 if delta > 0 else 1
-        scroll(units)
+        units = _wheel_units(event)
+        if units:
+            scroll(units)
         return "break"
 
     def on_button(event) -> str:
@@ -164,6 +261,8 @@ def bind_wheel_tree(canvas: tk.Canvas, root: tk.Misc) -> None:
     stack = [root]
     while stack:  # 迭代而非递归：面板控件多时不担心栈深
         widget = stack.pop()
+        if widget is not root and _is_nested_scrollable(widget):
+            continue
         targets.append(widget)
         stack.extend(widget.winfo_children())
     for widget in targets:

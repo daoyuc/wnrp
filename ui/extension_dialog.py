@@ -16,6 +16,7 @@ from core.i18n import t
 from core.php_downloader import DownloadCancelled
 from core.php_manager import PhpManager, PhpVersion
 from . import theme
+from .layout import scrolled_frame
 from .window_utils import QueueDrainer, fit_window
 
 
@@ -92,6 +93,7 @@ class ExtensionDialog(tk.Toplevel):
                                    style="Accent.TButton", command=self._save)
         self.btn_save.pack(side="right", padx=(0, 8))
 
+        self.bind("<Escape>", self._on_escape)
         self._center()
         self._load()
 
@@ -99,23 +101,9 @@ class ExtensionDialog(tk.Toplevel):
     # UI 构建
     # ------------------------------------------------------------------ #
     def _build_local_tab(self) -> None:
-        self.local_canvas = tk.Canvas(self.local_tab, background=theme.CARD_BG, highlightthickness=0)
-        vsb = ttk.Scrollbar(self.local_tab, orient="vertical", command=self.local_canvas.yview)
-        self.local_canvas.configure(yscrollcommand=vsb.set)
-        self.local_inner = ttk.Frame(self.local_canvas)
-        inner_id = self.local_canvas.create_window((0, 0), window=self.local_inner, anchor="nw")
-        self.local_inner.bind(
-            "<Configure>", lambda e: self.local_canvas.configure(scrollregion=self.local_canvas.bbox("all"))
-        )
-        self.local_canvas.bind(
-            "<Configure>", lambda e: self.local_canvas.itemconfigure(inner_id, width=e.width)
-        )
-        self.local_canvas.pack(side="left", fill="both", expand=True)
-        vsb.pack(side="right", fill="y")
-        # 只接管本区域滚轮：bind_all 是全应用级，常驻会劫持其它窗口的滚动，
-        # 且对话框销毁后回调仍可能被触发。canvas 内部控件是它的子 widget，
-        # 事件冒泡会经过 canvas，无需 bind_all。
-        self.local_canvas.bind("<MouseWheel>", self._on_wheel)
+        self._local_sc = scrolled_frame(self.local_tab, style="Card.TFrame")
+        self.local_canvas = self._local_sc.canvas
+        self.local_inner = self._local_sc.content
 
     def _build_online_tab(self) -> None:
         hint = ttk.Label(
@@ -233,6 +221,7 @@ class ExtensionDialog(tk.Toplevel):
             status = t("已启用") if info.enabled else t("未启用")
             ttk.Label(row, text=status, foreground=theme.OK if info.enabled else theme.GRAY,
                       background=theme.CARD_BG, font=(theme.FONT, 9, "bold")).pack(side="right", padx=8)
+        self._local_sc.bind_wheel()
 
     def _render_online(self, infos: list[ext_mod.ExtInfo], rt: ext_mod.RuntimeInfo) -> None:
         self.online_tree.delete(*self.online_tree.get_children())
@@ -442,13 +431,9 @@ class ExtensionDialog(tk.Toplevel):
         except tk.TclError:
             pass
 
-    def _on_wheel(self, event) -> None:
-        if not self.winfo_exists():
-            return
-        try:
-            self.local_canvas.yview_scroll(int(-event.delta / 120), "units")
-        except tk.TclError:
-            pass
+    def _on_escape(self, _event=None) -> None:
+        if not self._busy:
+            self.destroy()
 
     def _center(self) -> None:
         """按屏幕可用工作区收敛窗口大小并居中，保证右下角按钮可见。"""
@@ -457,8 +442,4 @@ class ExtensionDialog(tk.Toplevel):
 
     def destroy(self) -> None:
         self._stop.set()  # 中断后台下载（下载器收到后立即抛 DownloadCancelled）
-        try:
-            self.local_canvas.unbind("<MouseWheel>")
-        except Exception:  # noqa: BLE001
-            pass
         super().destroy()

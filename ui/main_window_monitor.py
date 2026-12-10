@@ -91,6 +91,20 @@ class MonitorMixin:
 
     # ------------------------------------------------------------------ #
     # 崩溃告警
+    def _start_crash_drain(self) -> None:
+        drainer = getattr(self, "_crash_drainer", None)
+        if drainer is not None:
+            drainer.start()
+
+    def _on_crash_item(self, item: tuple) -> None:
+        kind, events = item
+        if kind == "wd":
+            # 守护进程操作反馈（自愈开关/保活线程回传）
+            self.set_log(events)
+            return
+        if events:
+            self._on_crash(events, startup=(kind == "startup"))
+
     def _check_crash_startup(self) -> None:
         """启动回溯：查询最近 24h 崩溃，仅状态栏 + 托盘气泡提示。"""
 
@@ -102,7 +116,7 @@ class MonitorMixin:
             self._crash_queue.put(("startup", events))
 
         threading.Thread(target=worker, daemon=True).start()
-        self._poll_crash_queue()
+        self._start_crash_drain()
 
     def _poll_crash(self) -> None:
         """定时轮询新增崩溃事件。"""
@@ -115,30 +129,13 @@ class MonitorMixin:
             self._crash_queue.put(("tick", events))
 
         threading.Thread(target=worker, daemon=True).start()
-        self._poll_crash_queue()
+        self._start_crash_drain()
 
     def _poll_crash_queue(self) -> None:
-        if not self.winfo_exists():  # 窗口已销毁：停止轮询
-            return
-        # 一次排空再重排：守护反馈（wd）与崩溃事件会同时排队。此前 wd 分支
-        # 直接 return、且处理完事件后不再排 after，导致已排队的崩溃事件被压到
-        # 下一轮 _poll_crash()（≈64s）才显示，告警严重延迟甚至被丢。
-        while True:
-            try:
-                kind, events = self._crash_queue.get_nowait()
-            except queue.Empty:
-                break
-            try:
-                if kind == "wd":
-                    # 守护进程操作反馈（自愈开关/保活线程回传）
-                    self.set_log(events)
-                    continue
-                if events:
-                    self._on_crash(events, startup=(kind == "startup"))
-            except Exception as e:  # noqa: BLE001 - 单条失败不压住后续事件
-                run_log.error("ui", t("界面回调异常：{name}：{msg}",
-                                      name=type(e).__name__, msg=e))
-        self.after(120, self._poll_crash_queue)
+        """兼容入口：单次同步排空并续排唯一 QueueDrainer，不派生重复循环。"""
+        drainer = getattr(self, "_crash_drainer", None)
+        if drainer is not None:
+            drainer.step()
 
     def _on_crash(self, events: list[dict], startup: bool) -> None:
         """收到崩溃事件：状态栏告警 + 托盘气泡；运行中新崩溃额外弹详情。"""

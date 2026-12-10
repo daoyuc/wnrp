@@ -207,6 +207,7 @@ class TrayMixin:
         # 按可用工作区收敛尺寸并定位：按钮栏已固定底部，保证右下角按钮不被遮挡
         fit_window(dlg, self, width=430 if show_tray else 330,
                    height=160 if show_tray else 150)
+        dlg.bind("<Escape>", lambda _e: dlg.destroy())
         try:
             btn_cancel.focus_set()
         except tk.TclError:

@@ -121,6 +121,7 @@ class DownloadDialog(tk.Toplevel):
         self.resizable(True, True)
         self.transient(master)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.bind("<Escape>", lambda _e: self._on_close())
 
         self._build_ui()
         self._center()

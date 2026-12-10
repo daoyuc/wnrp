@@ -53,6 +53,12 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
         self._mem_busy = False
         self._cli_queue: queue.Queue = queue.Queue()
         self._crash_queue: queue.Queue = queue.Queue()
+        self._crash_drainer = QueueDrainer(
+            self, self._crash_queue, self._on_crash_item,
+            active_ms=120, idle_ms=400, use_mapped=False,
+            on_error=lambda e: run_log.error(
+                "ui", t("界面回调异常：{name}：{msg}", name=type(e).__name__, msg=e)),
+        )
         self._tray_queue: queue.Queue = queue.Queue()
         self._tray_drainer = QueueDrainer(
             self, self._tray_queue, self._on_tray_batch,
@@ -93,6 +99,7 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
         # 运行日志：启动快照 + 托盘/操作结果队列的唯一消费者
         self._log_startup_snapshot()
         self._start_tray_drain()
+        self._start_crash_drain()
         # 「启动时自动启动全部服务」开启时延迟调起（结果写入运行日志）
         self.after(1200, self._maybe_start_services_on_launch)
         # 插件后台进程（键鼠记录等）：稍后拉起，避免和主界面首屏抢 IO

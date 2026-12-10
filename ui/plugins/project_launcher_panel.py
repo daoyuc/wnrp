@@ -26,7 +26,7 @@ from core.plugins.project_launcher import (commands, editor, projects,
                                           supported)
 from .. import theme
 from .. import widgets as w
-from ..window_utils import rearm_poll
+from ..window_utils import bind_context_menu, fit_window, rearm_poll
 
 _BUSY_TIMEOUT = 30.0   # 秒：扫描线程异常退出时的兜底解锁
 
@@ -94,8 +94,9 @@ class ProjectLauncherPanel(ttk.Frame):
         frow = ttk.Frame(self)
         frow.pack(fill="x", pady=(0, theme.PAD_SM))
         ttk.Label(frow, text=t("搜索"), style="PageSub.TLabel").pack(side="left")
-        ttk.Entry(frow, textvariable=self._search, width=22).pack(
-            side="left", padx=(theme.PAD_SM, theme.PAD_MD))
+        self._search_entry = ttk.Entry(frow, textvariable=self._search, width=22)
+        self._search_entry.pack(side="left", padx=(theme.PAD_SM, theme.PAD_MD))
+        self._search_entry.bind("<Escape>", lambda _e: self._search.set(""))
         ttk.Checkbutton(frow, text=t("最近使用优先"), variable=self._recent_only,
                         command=self._on_recent_only).pack(side="left")
         self._editor_box = ttk.Combobox(
@@ -155,7 +156,7 @@ class ProjectLauncherPanel(ttk.Frame):
         self._menu = tk.Menu(self, tearoff=False)
         self._ptree.bind("<<TreeviewSelect>>", lambda e: self._render_commands())
         self._ptree.bind("<Double-1>", lambda e: self._on_browse())
-        self._ptree.bind("<Button-3>", self._show_menu)
+        bind_context_menu(self._ptree, self._show_menu)
         self._ctree.bind("<Double-1>", lambda e: self._on_run())
         self._refresh_headings()
         self.refresh_theme()
@@ -496,7 +497,8 @@ class ProjectLauncherPanel(ttk.Frame):
         if not command["builtin"] and not messagebox.askyesno(
                 t("确认运行"),
                 t("即将在终端运行自定义命令：\n{cmd}\n\n请确认该命令由你自己添加。",
-                  cmd=command["command"])):
+                  cmd=command["command"]),
+                parent=self):
             return
         self._status.set(t("正在打开终端…"))
 
@@ -535,17 +537,18 @@ class ProjectLauncherPanel(ttk.Frame):
         project = self._selected_project()
         dlg = tk.Toplevel(self)
         dlg.title(t("添加命令"))
+        dlg.configure(bg=theme.BG)
         dlg.transient(self.winfo_toplevel())
         dlg.resizable(False, False)
-        dlg.grab_set()
 
         name = tk.StringVar()
         cmd = tk.StringVar()
         only_this = tk.BooleanVar(value=False)
-        body = ttk.Frame(dlg, padding=12)
+        body = ttk.Frame(dlg, padding=(theme.PAD_LG, theme.PAD_MD))
         body.pack(fill="both", expand=True)
         ttk.Label(body, text=t("名称")).grid(row=0, column=0, sticky="w", pady=4)
-        ttk.Entry(body, textvariable=name, width=34).grid(row=0, column=1, pady=4)
+        name_entry = ttk.Entry(body, textvariable=name, width=34)
+        name_entry.grid(row=0, column=1, pady=4)
         ttk.Label(body, text=t("命令行")).grid(row=1, column=0, sticky="w", pady=4)
         ttk.Entry(body, textvariable=cmd, width=34).grid(row=1, column=1, pady=4)
         ttk.Checkbutton(body, text=t("仅当前项目可用"),
@@ -571,6 +574,14 @@ class ProjectLauncherPanel(ttk.Frame):
         ttk.Button(btns, text=t("确定"), command=submit,
                    style="Accent.TButton").pack(side="right", padx=(0, 6))
 
+        dlg.bind("<Escape>", lambda _e: dlg.destroy())
+        fit_window(dlg, self.winfo_toplevel())
+        try:
+            name_entry.focus_set()
+        except tk.TclError:
+            pass
+        dlg.grab_set()
+
     def _on_remove(self) -> None:
         command = self._selected_command()
         if not command:
@@ -580,7 +591,8 @@ class ProjectLauncherPanel(ttk.Frame):
             return
         if not messagebox.askyesno(
                 t("删除命令"),
-                t("确定删除自定义命令「{name}」？", name=command["label"])):
+                t("确定删除自定义命令「{name}」？", name=command["label"]),
+                parent=self):
             return
         if commands.remove_custom(self.config, command["id"]):
             self._status.set(t("已删除命令"))

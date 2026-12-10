@@ -339,9 +339,8 @@ class SideNav(ttk.Frame):
             self._dot_ok = False
 
     def _make_dot(self, color: str) -> tk.PhotoImage:
-        """画一个抗锯齿无关的实心圆：先填底色再逐像素画圆（8px，成本可忽略）。"""
+        """画一个透明底的实心圆：圆外像素保持透明，选中行不露方块底色。"""
         img = tk.PhotoImage(master=self, width=DOT_SIZE, height=DOT_SIZE)
-        img.put(theme.PANEL_ALT, to=(0, 0, DOT_SIZE, DOT_SIZE))
         center = (DOT_SIZE - 1) / 2
         radius = DOT_SIZE / 2 - 0.5
         for y in range(DOT_SIZE):

@@ -13,6 +13,7 @@ from core.i18n import t
 from core.php_manager import PhpManager
 from core.vhost_manager import VhostManager
 from . import theme
+from .layout import scrolled_frame
 from .window_utils import QueueDrainer, fit_window
 
 _PAD = theme.PAD_MD
@@ -49,28 +50,21 @@ class DiagDialog(tk.Toplevel):
         self._status = ttk.Label(body, text=t("正在体检…"), style="SubTitle.TLabel")
         self._status.pack(anchor="w", pady=(0, _PAD))
 
-        # 滚动结果区
-        box = ttk.Frame(body)
-        box.pack(fill="both", expand=True)
-        self._canvas = tk.Canvas(box, bg=theme.CARD_BG, highlightthickness=0)
-        self._scroll = ttk.Scrollbar(box, orient="vertical", command=self._canvas.yview)
-        self._canvas.configure(yscrollcommand=self._scroll.set)
-        self._canvas.pack(side="left", fill="both", expand=True)
-        self._scroll.pack(side="right", fill="y")
-        self._inner = ttk.Frame(self._canvas)
-        self._win = self._canvas.create_window((0, 0), window=self._inner, anchor="nw")
-        self._inner.bind("<Configure>",
-                         lambda e: self._canvas.configure(scrollregion=self._canvas.bbox("all")))
-        self._canvas.bind("<Configure>",
-                          lambda e: self._canvas.itemconfig(self._win, width=e.width))
-
+        # 底部按钮栏先 pack：窗口被压小时优先保留
         bar = ttk.Frame(body)
-        bar.pack(fill="x", pady=(_PAD, 0))
+        bar.pack(side="bottom", fill="x", pady=(_PAD, 0))
         self.btn_rerun = ttk.Button(bar, text=t("重新体检"), command=self._start)
         self.btn_rerun.pack(side="right")
         ttk.Button(bar, text=t("关闭"), command=self.destroy).pack(side="right", padx=(0, _PAD))
 
-        fit_window(self, self.master)
+        # 滚动结果区
+        self._sc = scrolled_frame(body, style="Card.TFrame")
+        self._canvas = self._sc.canvas
+        self._inner = self._sc.content
+
+        self.bind("<Escape>", lambda _e: self.destroy())
+        fit_window(self, self.master, width=760, height=540,
+                   min_width=560, min_height=380)
 
     # ------------------------------------------------------------------ #
     def _start(self) -> None:
@@ -163,7 +157,8 @@ class DiagDialog(tk.Toplevel):
                     worst = it.level
         self._status.configure(
             text=t("体检完成：{n} 个站点，总体 {level}", n=len(results), level=_badge(worst)),
-            fg=self._color(worst))
+            foreground=self._color(worst))
+        self._sc.bind_wheel()
 
     def _render_entry(self, entry, items) -> None:
         from core import diag

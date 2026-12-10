@@ -12,13 +12,31 @@ class NavMixin:
     """主窗口导航：快捷键、页面切换与记忆、面板可见性与导航状态。由 MainWindow 组合使用（见 main_window.py）。"""
 
     def _bind_global_shortcuts(self) -> None:
-        """全局快捷键：刷新当前页 / 跳到总览·PHP·站点（输入框聚焦时不抢键）。"""
+        """全局快捷键：刷新当前页 / 搜索聚焦 / 跳到常用页面（输入框或模态弹窗时让位）。"""
         mod = "Command" if sys.platform == "darwin" else "Control"
         self.bind_all(f"<{mod}-r>", self._shortcut_refresh)
         self.bind_all(f"<{mod}-R>", self._shortcut_refresh)
+        self.bind_all(f"<{mod}-f>", self._shortcut_search)
+        self.bind_all(f"<{mod}-F>", self._shortcut_search)
         self.bind_all(f"<{mod}-Key-1>", lambda e: self._shortcut_goto("overview"))
         self.bind_all(f"<{mod}-Key-2>", lambda e: self._shortcut_goto("php"))
         self.bind_all(f"<{mod}-Key-3>", lambda e: self._shortcut_goto("vhost"))
+        self.bind_all(f"<{mod}-Key-4>", lambda e: self._shortcut_goto("nginx"))
+        self.bind_all(f"<{mod}-Key-5>", lambda e: self._shortcut_goto("db"))
+        self.bind_all(f"<{mod}-Key-6>", lambda e: self._shortcut_goto("ssh"))
+        self.bind_all(f"<{mod}-comma>", lambda e: self._shortcut_goto("settings"))
+
+    def _modal_or_other_window(self) -> bool:
+        """有模态弹窗或焦点在其它顶层窗口时，屏蔽主窗口全局快捷键。"""
+        try:
+            if self.grab_current() is not None:
+                return True
+            focused = self.focus_get()
+            if focused is not None and focused.winfo_toplevel() is not self:
+                return True
+        except tk.TclError:
+            return True
+        return False
 
     def _focus_is_editable(self) -> bool:
         try:
@@ -35,17 +53,26 @@ class NavMixin:
             return True
         return isinstance(focused, (tk.Entry, tk.Text))
 
-    def _shortcut_refresh(self, _event=None):
-        if self._focus_is_editable():
-            return
+    def _active_panel(self):
+        """返回当前导航页对应的真实面板（若为未构造的 LazyPage 返回其自身）。"""
         page = self.nav.current_page() if getattr(self, "nav", None) else None
         if page is None:
+            return None
+        if getattr(page, "built", True) and getattr(page, "_page", None) is not None:
+            return page._page
+        return page
+
+    def _shortcut_refresh(self, _event=None):
+        if self._modal_or_other_window() or self._focus_is_editable():
+            return
+        page = self._active_panel()
+        if page is None:
             return "break"
-        self.set_log(t("进行中…"))
         for name in ("auto_refresh", "refresh", "refresh_versions",
                      "refresh_status", "refresh_logs"):
             fn = getattr(page, name, None)
             if callable(fn):
+                self.set_log(t("进行中…"))
                 try:
                     fn()
                 except Exception as e:  # noqa: BLE001
@@ -53,8 +80,36 @@ class NavMixin:
                 break
         return "break"
 
+    def _shortcut_search(self, _event=None):
+        """Cmd/Ctrl+F：聚焦当前面板的搜索 / 过滤输入框。"""
+        if self._modal_or_other_window():
+            return
+        page = self._active_panel()
+        if page is None:
+            return
+        focus_fn = getattr(page, "focus_search", None)
+        if callable(focus_fn):
+            try:
+                focus_fn()
+            except tk.TclError:
+                pass
+            return "break"
+        for attr in ("_search_entry", "search_entry", "_filter_entry",
+                     "filter_entry", "_tree_filter_entry"):
+            entry = getattr(page, attr, None)
+            if entry is not None:
+                try:
+                    if entry.winfo_exists():
+                        entry.focus_set()
+                        if hasattr(entry, "selection_range"):
+                            entry.selection_range(0, "end")
+                        return "break"
+                except tk.TclError:
+                    pass
+        return
+
     def _shortcut_goto(self, key: str, _event=None):
-        if self._focus_is_editable():
+        if self._modal_or_other_window() or self._focus_is_editable():
             return
         if getattr(self, "nav", None):
             self.nav.select_key(key)
@@ -95,6 +150,14 @@ class NavMixin:
             except Exception as e:  # noqa: BLE001 - 单页构造失败不拖垮切页
                 run_log.error("ui", t("刷新失败：{err}", err=e))
         self._refresh_panels()
+        if (getattr(self, "nav", None) and self.nav.current_key() == "mysql"
+                and self.mysql_panel is not None
+                and getattr(self.mysql_panel, "built", True)):
+            try:
+                self.mysql_panel.auto_refresh()
+            except Exception as e:  # noqa: BLE001
+                run_log.error("mysql", t("界面回调异常：{name}：{msg}",
+                                         name=type(e).__name__, msg=e))
         self._remember_page()
 
     def _remember_page(self) -> None:

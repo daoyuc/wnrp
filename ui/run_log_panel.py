@@ -66,8 +66,10 @@ class RunLogPanel(ttk.Frame):
         ttk.Label(top, text=t("搜索："), style="Section.TLabel").pack(side="left")
         self.filter_var = tk.StringVar()
         entry = ttk.Entry(top, textvariable=self.filter_var, width=18)
+        self._filter_entry = entry
         entry.pack(side="left", padx=(0, theme.PAD_SM))
         entry.bind("<KeyRelease>", lambda e: self._render())
+        entry.bind("<Escape>", lambda e: (self.filter_var.set(""), self._render()))
 
         self.follow_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(top, text=t("自动跟随"), variable=self.follow_var).pack(

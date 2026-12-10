@@ -24,7 +24,7 @@ from core.i18n import t
 from . import theme
 from . import widgets as w
 from .ssh_files_pane import SshFilesPane, run_file_job
-from .window_utils import rearm_poll
+from .window_utils import fit_window, rearm_poll
 
 _POLL_MS = 120
 _BUSY_TIMEOUT = 60.0
@@ -93,8 +93,9 @@ class SshPanel(ttk.Frame):
         self._tag_box.bind("<<ComboboxSelected>>", lambda e: self._render_hosts())
         ttk.Label(bar, text=t("标签"), style="PageSub.TLabel").pack(
             side="right", padx=(0, theme.PAD_XS))
-        ttk.Entry(bar, textvariable=self._search, width=20).pack(
-            side="right", padx=(0, theme.PAD_SM))
+        self._search_entry = ttk.Entry(bar, textvariable=self._search, width=20)
+        self._search_entry.pack(side="right", padx=(0, theme.PAD_SM))
+        self._search_entry.bind("<Escape>", lambda _e: self._search.set(""))
         ttk.Label(bar, text=t("搜索"), style="PageSub.TLabel").pack(
             side="right", padx=(0, theme.PAD_XS))
         self._search.trace_add("write", lambda *_: self._render_hosts())
@@ -149,7 +150,7 @@ class SshPanel(ttk.Frame):
         ovf.pack(fill="x", pady=(theme.PAD_SM, 0))
         ovhead = ttk.Frame(ovf)
         ovhead.pack(fill="x")
-        ttk.Label(ovhead, textvariable=self._overview, style="CardBody.TLabel",
+        ttk.Label(ovhead, textvariable=self._overview,
                   justify="left").pack(side="left", anchor="w")
         ttk.Button(ovhead, text=t("刷新状态"), command=self._refresh_overview,
                    style="Toolbar.TButton").pack(side="right")
@@ -728,9 +729,13 @@ def host_dialog(parent, host: dict | None):
     editing = bool(host)
     win = tk.Toplevel(parent)
     win.title(t("编辑主机") if editing else t("新增主机"))
+    win.configure(bg=theme.BG)
     win.transient(parent.winfo_toplevel())
     win.resizable(False, False)
-    win.columnconfigure(1, weight=1)
+
+    body = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_MD))
+    body.pack(fill="both", expand=True)
+    body.columnconfigure(1, weight=1)
 
     v = {
         "name": tk.StringVar(value=str(host.get("name", ""))),
@@ -750,30 +755,30 @@ def host_dialog(parent, host: dict | None):
         auto["path"] = ssh_store.default_key_path()
         if auto["path"]:
             v["key_path"].set(auto["path"])
-    _form_row(win, 0, t("名称"), v["name"])
-    _form_row(win, 1, t("地址"), v["host"])
-    _form_row(win, 2, t("端口"), v["port"], width=10)
-    _form_row(win, 3, t("用户名"), v["user"])
-    ttk.Label(win, text=t("认证方式")).grid(row=4, column=0, sticky="w",
-                                            pady=theme.PAD_XS)
-    ttk.Combobox(win, textvariable=v["auth"], values=["password", "key"],
+    name_entry = _form_row(body, 0, t("名称"), v["name"])
+    _form_row(body, 1, t("地址"), v["host"])
+    _form_row(body, 2, t("端口"), v["port"], width=10)
+    _form_row(body, 3, t("用户名"), v["user"])
+    ttk.Label(body, text=t("认证方式")).grid(row=4, column=0, sticky="w",
+                                             pady=theme.PAD_XS)
+    ttk.Combobox(body, textvariable=v["auth"], values=["password", "key"],
                  state="readonly", width=12).grid(row=4, column=1, sticky="w",
                                                   pady=theme.PAD_XS)
     pw_entry = _form_row(
-        win, 5, t("密码"), v["password"], show="*")
+        body, 5, t("密码"), v["password"], show="*")
     # 新增时明确告诉用户「可以先空着存」：保存不校验连通性，凭据之后补
     hint = t("编辑时留空表示不修改") if editing else t("可留空，连接前再补")
-    ttk.Label(win, text=hint, style="CardDim.TLabel").grid(
+    ttk.Label(body, text=hint, style="CardDim.TLabel").grid(
         row=5, column=2, sticky="w", padx=(theme.PAD_XS, 0))
 
-    key_row = ttk.Frame(win)
+    key_row = ttk.Frame(body)
     key_row.grid(row=6, column=1, sticky="we", pady=theme.PAD_XS)
-    ttk.Label(win, text=t("私钥文件")).grid(row=6, column=0, sticky="w",
-                                            pady=theme.PAD_XS)
+    ttk.Label(body, text=t("私钥文件")).grid(row=6, column=0, sticky="w",
+                                             pady=theme.PAD_XS)
     key_entry = ttk.Entry(key_row, textvariable=v["key_path"], width=26)
     key_entry.pack(side="left", fill="x", expand=True)
     key_hint = tk.StringVar()
-    ttk.Label(win, textvariable=key_hint, style="CardDim.TLabel").grid(
+    ttk.Label(body, textvariable=key_hint, style="CardDim.TLabel").grid(
         row=6, column=2, sticky="w", padx=(theme.PAD_XS, 0))
 
     def browse() -> None:
@@ -785,9 +790,9 @@ def host_dialog(parent, host: dict | None):
 
     browse_btn = ttk.Button(key_row, text=t("浏览"), command=browse, width=8)
     browse_btn.pack(side="left", padx=(theme.PAD_XS, 0))
-    pass_entry = _form_row(win, 7, t("私钥口令"), v["passphrase"], show="*")
-    _form_row(win, 8, t("标签"), v["tags"])
-    _form_row(win, 9, t("备注"), v["note"])
+    pass_entry = _form_row(body, 7, t("私钥口令"), v["passphrase"], show="*")
+    _form_row(body, 8, t("标签"), v["tags"])
+    _form_row(body, 9, t("备注"), v["note"])
 
     def detect_key() -> str:
         """只探测一次，切来切去不反复读盘。"""
@@ -850,12 +855,18 @@ def host_dialog(parent, host: dict | None):
         result["data"] = None
         win.destroy()
 
-    btns = ttk.Frame(win)
+    btns = ttk.Frame(body)
     btns.grid(row=10, column=0, columnspan=3, sticky="e", pady=(theme.PAD_MD, 0))
     ttk.Button(btns, text=t("取消"), command=on_cancel).pack(side="right")
     ttk.Button(btns, text=t("确定"), command=on_ok,
                style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
 
+    win.bind("<Escape>", lambda _e: on_cancel())
+    fit_window(win, parent.winfo_toplevel())
+    try:
+        name_entry.focus_set()
+    except tk.TclError:
+        pass
     win.grab_set()
     win.wait_window()
     return result.get("data")
@@ -868,9 +879,13 @@ def snippet_dialog(parent, snip: dict | None, hosts: list, current_host=None):
     by_id = {str(h["id"]): h["name"] for h in hosts}
     win = tk.Toplevel(parent)
     win.title(t("编辑片段") if editing else t("新增片段"))
+    win.configure(bg=theme.BG)
     win.transient(parent.winfo_toplevel())
     win.resizable(False, False)
-    win.columnconfigure(1, weight=1)
+
+    body = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_MD))
+    body.pack(fill="both", expand=True)
+    body.columnconfigure(1, weight=1)
 
     name = tk.StringVar(value=str(snip.get("name", "")))
     tags = tk.StringVar(value=", ".join(snip.get("tags") or []))
@@ -881,18 +896,23 @@ def snippet_dialog(parent, snip: dict | None, hosts: list, current_host=None):
         default_refs = str((current_host or {}).get("name", ""))
     host_refs = tk.StringVar(value=default_refs)
 
-    _form_row(win, 0, t("名称"), name)
-    ttk.Label(win, text=t("命令")).grid(row=1, column=0, sticky="nw",
-                                        padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
-    command = tk.Text(win, width=54, height=7, wrap="word",
-                      font=theme.mono(9))
+    name_entry = _form_row(body, 0, t("名称"), name)
+    ttk.Label(body, text=t("命令")).grid(row=1, column=0, sticky="nw",
+                                         padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    command = tk.Text(
+        body, width=54, height=7, wrap="word", font=theme.mono(9),
+        background=theme.CARD_BG, foreground=theme.TEXT,
+        insertbackground=theme.TEXT, selectbackground=theme.SELECT_BG,
+        relief="flat", borderwidth=1, highlightthickness=1,
+        highlightbackground=theme.BORDER,
+    )
     command.insert("1.0", str(snip.get("command", "")))
     command.grid(row=1, column=1, columnspan=2, sticky="we", pady=theme.PAD_XS)
-    _form_row(win, 2, t("关联主机"), host_refs)
-    ttk.Label(win, text=t("填主机名，逗号分隔；留空为通用片段"),
+    _form_row(body, 2, t("关联主机"), host_refs)
+    ttk.Label(body, text=t("填主机名，逗号分隔；留空为通用片段"),
               style="CardDim.TLabel").grid(row=3, column=1, sticky="w")
-    _form_row(win, 4, t("标签"), tags)
-    _form_row(win, 5, t("备注"), note)
+    _form_row(body, 4, t("标签"), tags)
+    _form_row(body, 5, t("备注"), note)
 
     result: dict = {}
 
@@ -931,12 +951,18 @@ def snippet_dialog(parent, snip: dict | None, hosts: list, current_host=None):
         result["data"] = None
         win.destroy()
 
-    btns = ttk.Frame(win)
+    btns = ttk.Frame(body)
     btns.grid(row=6, column=0, columnspan=3, sticky="e", pady=(theme.PAD_MD, 0))
     ttk.Button(btns, text=t("取消"), command=on_cancel).pack(side="right")
     ttk.Button(btns, text=t("确定"), command=on_ok,
                style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
 
+    win.bind("<Escape>", lambda _e: on_cancel())
+    fit_window(win, parent.winfo_toplevel())
+    try:
+        name_entry.focus_set()
+    except tk.TclError:
+        pass
     win.grab_set()
     win.wait_window()
     return result.get("data")

@@ -539,6 +539,13 @@ class RedisPanel(ttk.Frame):
 
     def refresh_theme(self) -> None:
         """主题切换钩子：键空间图是 Canvas 自绘，按新配色强制重画一次。"""
+        try:
+            self.ks_canvas.configure(
+                background=theme.CARD_BG,
+                highlightbackground=theme.BORDER,
+            )
+        except tk.TclError:
+            pass
         self._draw_keyspace(force=True)
 
     def _draw_keyspace(self, force: bool = False) -> None:

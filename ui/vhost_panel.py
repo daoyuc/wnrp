@@ -19,7 +19,7 @@ from .site_wizard import SiteWizardDialog
 from .diag_dialog import DiagDialog
 from . import theme
 from . import widgets as w
-from .window_utils import QueueDrainer
+from .window_utils import QueueDrainer, bind_context_menu
 
 COLUMNS = [
     ("server_name", t("域名"), 230, "w"),
@@ -88,6 +88,7 @@ class VhostPanel(ttk.Frame):
         ttk.Label(frow, text=t("搜索"), style="PageSub.TLabel").pack(side="left")
         self._filter_var = tk.StringVar()
         ent = ttk.Entry(frow, textvariable=self._filter_var)
+        self._filter_entry = ent
         ent.pack(side="left", fill="x", expand=True, padx=(theme.PAD_SM, theme.PAD_SM))
         ent.bind("<Escape>", lambda e: self._filter_var.set(""))
         self._filter_var.trace_add("write", lambda *_: self._apply_filter())
@@ -141,9 +142,7 @@ class VhostPanel(ttk.Frame):
         self.tree.tag_configure("odd", background=theme.ROW_ALT)
         self.tree.tag_configure("even", background=theme.CARD_BG)
         self.tree.bind("<Double-1>", lambda e: self._open_config())
-        # 右键菜单（Windows/Linux 为 Button-3，macOS 触控板为 Button-2）
-        self.tree.bind("<Button-3>", self._show_menu)
-        self.tree.bind("<Button-2>", self._show_menu)
+        bind_context_menu(self.tree, self._show_menu)
         self._menu = tk.Menu(self, tearoff=0)
         self._php_menu = tk.Menu(self._menu, tearoff=0)
 

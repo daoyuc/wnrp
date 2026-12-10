@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 
 from core.i18n import t
+from . import theme
+from .window_utils import fit_window
 
 # 与 messagebox 标题一致，便于测试与文案扫描
 STOP_ALL_TITLE = "全部停止"
@@ -60,13 +62,15 @@ def confirm_redis_danger(parent: tk.Misc | None, *, cmd: str, db: int,
     """危险 Redis 命令确认：展示解析后的命令与目标 DB；FLUSH* 还需勾选知晓。"""
     win = tk.Toplevel(parent)
     win.title(t("危险命令确认"))
-    win.transient(parent)
-    win.grab_set()
+    win.configure(bg=theme.BG)
+    win.resizable(False, False)
+    if parent is not None:
+        win.transient(parent.winfo_toplevel())
     result = {"ok": False}
 
-    body = tk.Frame(win, padx=16, pady=14)
+    body = ttk.Frame(win, padding=(16, 14))
     body.pack(fill="both", expand=True)
-    tk.Label(
+    ttk.Label(
         body,
         text=t("将在 DB{db} 执行：\n{cmd}", db=db, cmd=cmd),
         justify="left",
@@ -74,13 +78,13 @@ def confirm_redis_danger(parent: tk.Misc | None, *, cmd: str, db: int,
     ).pack(anchor="w")
     ack_var = tk.BooleanVar(value=False)
     if flush:
-        tk.Checkbutton(
+        ttk.Checkbutton(
             body,
             text=t("我知道会清空该库（或全部库）的数据"),
             variable=ack_var,
         ).pack(anchor="w", pady=(12, 0))
 
-    btns = tk.Frame(body)
+    btns = ttk.Frame(body)
     btns.pack(fill="x", pady=(16, 0))
 
     def _yes() -> None:
@@ -97,9 +101,12 @@ def confirm_redis_danger(parent: tk.Misc | None, *, cmd: str, db: int,
     def _no() -> None:
         win.destroy()
 
-    tk.Button(btns, text=t("取消"), command=_no).pack(side="right")
-    tk.Button(btns, text=t("确定执行"), command=_yes).pack(
-        side="right", padx=(0, 8))
+    ttk.Button(btns, text=t("取消"), command=_no).pack(side="right")
+    ttk.Button(btns, text=t("确定执行"), style="Danger.TButton",
+               command=_yes).pack(side="right", padx=(0, 8))
+    win.bind("<Escape>", lambda _e: _no())
     win.protocol("WM_DELETE_WINDOW", _no)
+    fit_window(win, parent.winfo_toplevel() if parent is not None else None)
+    win.grab_set()
     win.wait_window()
     return bool(result["ok"])

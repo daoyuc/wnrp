@@ -358,7 +358,7 @@
   ]
  },
  "MySQL 已停止": {
-  "count": 2,
+  "count": 1,
   "files": [
    "core/mysql_manager.py"
   ]
@@ -376,12 +376,6 @@
   ]
  },
  "MySQL 已正常关闭": {
-  "count": 2,
-  "files": [
-   "core/mysql_manager.py"
-  ]
- },
- "MySQL 未在运行": {
   "count": 1,
   "files": [
    "core/mysql_manager.py"
@@ -2491,7 +2485,7 @@
   ]
  },
  "不支持的语句类型：{verb}（读写模式仅允许 INSERT / UPDATE / DELETE / REPLACE）": {
-  "count": 1,
+  "count": 2,
   "files": [
    "core/db/sql_guard.py"
   ]
@@ -3288,7 +3282,7 @@
   ]
  },
  "关闭": {
-  "count": 11,
+  "count": 12,
   "files": [
    "ui/db_panel.py",
    "ui/diag_dialog.py",
@@ -3298,7 +3292,8 @@
    "ui/mail_panel.py",
    "ui/sqlite_panel.py",
    "ui/tuning_dialog.py",
-   "ui/xdebug_dialog.py"
+   "ui/xdebug_dialog.py",
+   "ui/plugins/keymouse_panel.py"
   ]
  },
  "关闭 HTTPS": {
@@ -4937,10 +4932,11 @@
   ]
  },
  "复制": {
-  "count": 2,
+  "count": 5,
   "files": [
    "ui/db_panel.py",
-   "ui/run_log_panel.py"
+   "ui/run_log_panel.py",
+   "ui/plugins/keymouse_panel.py"
   ]
  },
  "复制 DDL": {
@@ -5891,12 +5887,6 @@
    "ui/redis_panel.py"
   ]
  },
- "已停止服务": {
-  "count": 1,
-  "files": [
-   "core/mysql_manager.py"
-  ]
- },
  "已停止服务 {svc}": {
   "count": 1,
   "files": [
@@ -6232,6 +6222,13 @@
   "count": 1,
   "files": [
    "ui/ssh_files_pane.py"
+  ]
+ },
+ "已复制": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py",
+   "ui/plugins/keymouse_panel.py"
   ]
  },
  "已复制 DDL": {
@@ -10865,10 +10862,11 @@
   ]
  },
  "界面回调异常：{name}：{msg}": {
-  "count": 4,
+  "count": 5,
   "files": [
    "ui/main_window.py",
-   "ui/main_window_monitor.py"
+   "ui/main_window_monitor.py",
+   "ui/main_window_nav.py"
   ]
  },
  "界面语言已保存为 {name}。": {

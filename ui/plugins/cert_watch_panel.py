@@ -68,6 +68,7 @@ class CertWatchPanel(ttk.Frame):
                                        width=22)
         self._filter_entry.pack(side="left", padx=(theme.PAD_SM, 0))
         self._filter_entry.bind("<Return>", lambda e: self.refresh())
+        self._filter_entry.bind("<Escape>", lambda e: (self._filter_var.set(""), self.refresh()))
 
         cards = ttk.Frame(self)
         cards.pack(fill="x", pady=(0, theme.PAD_SM))

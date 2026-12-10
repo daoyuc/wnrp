@@ -83,9 +83,11 @@ class LogPanel(ttk.Frame):
         ttk.Label(top, text=t("过滤："), style="Section.TLabel").pack(side="left")
         self.filter_var = tk.StringVar()
         filter_entry = ttk.Entry(top, textvariable=self.filter_var, width=16)
+        self._filter_entry = filter_entry
         filter_entry.pack(side="left", padx=(0, theme.PAD_SM))
         filter_entry.bind("<KeyRelease>", lambda e: self._render_filtered())
         filter_entry.bind("<Return>", lambda e: self._render_filtered())
+        filter_entry.bind("<Escape>", lambda e: (self.filter_var.set(""), self._render_filtered()))
 
         self.info_var = tk.StringVar(value="")
         ttk.Label(top, textvariable=self.info_var, style="SubTitle.TLabel").pack(

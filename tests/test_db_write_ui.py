@@ -77,18 +77,22 @@ class RowEditDialogTest(unittest.TestCase):
         from tkinter import ttk
         from ui.db_panel import row_edit_dialog
 
+        def _walk(node):
+            out = []
+            for ch in node.winfo_children():
+                out.append(ch)
+                out.extend(_walk(ch))
+            return out
+
         def fake_wait(win, *_a, **_k):
-            body = win.winfo_children()[0]
-            kids = body.winfo_children()
-            entries = [w for w in kids if isinstance(w, ttk.Entry)]
-            checks = [w for w in kids if isinstance(w, ttk.Checkbutton)]
+            all_widgets = _walk(win)
+            entries = [w for w in all_widgets if isinstance(w, ttk.Entry)]
+            checks = [w for w in all_widgets if isinstance(w, ttk.Checkbutton)]
             edit(win, entries, checks)
-            for w in kids:
-                if isinstance(w, ttk.Frame):
-                    for b in w.winfo_children():
-                        if isinstance(b, ttk.Button) and str(b.cget("text")) == press:
-                            b.invoke()
-                            return
+            for b in all_widgets:
+                if isinstance(b, ttk.Button) and str(b.cget("text")) == press:
+                    b.invoke()
+                    return
             raise AssertionError(f"button {press!r} not found")
 
         with mock.patch.object(tk.Toplevel, "grab_set", lambda _self: None), \
