@@ -7,7 +7,8 @@
 - ``refresh_theme()``：主题切换时重设 Treeview 斑马纹、编辑器与 DDL 语法着色。
 
 安全边界：库操作全部在 worker 线程并经 ``QueueDrainer`` 回主线程；密码只经对话框
-内存传入 facade，不写日志、不进命令行；写路径（DML/DDL）本面板未开放（ADR 28）。
+内存传入 facade，不写日志、不进命令行；写路径仅在连接为读写模式时开放（ADR 47），
+只开放 DML（INSERT / UPDATE / DELETE），DDL 不开放；每次写入先落审计再执行（ADR 28）。
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from core.db import facade
-from core.db.base import DriverError
+from core.db.base import ACCESS_READONLY, ACCESS_READWRITE, DriverError
 from core.i18n import t
 
 from . import theme
@@ -43,6 +44,8 @@ from .window_utils import QueueDrainer, fit_window
 _BUSY_TIMEOUT = 60.0
 _DEFAULT_PAGE = 100
 _PAGE_SIZES = ("100", "200", "500")
+# 会改库的动作：失败时不自动重跑（多语句可能已部分执行），只引导先信任 SSH 主机指纹
+_WRITE_ACTIONS = frozenset({"sql_batch", "row_update", "row_delete"})
 
 # 筛选控件：展示名 → facade DSL 算子（底层仍走 col=op:value）
 _FILTER_OPS: tuple[tuple[str, str], ...] = (
@@ -114,7 +117,7 @@ class DbPanel(ttk.Frame):
     def _build(self) -> None:
         header = w.PageHeader(
             self, title=t("数据库"),
-            subtitle=t("连接清单与只读浏览（MySQL / SQLite）"),
+            subtitle=t("连接清单与浏览（MySQL / SQLite）；默认只读，可切换为读写模式"),
         )
         ttk.Label(header.actions, textvariable=self._status,
                   style="PageSub.TLabel").pack(side="left",
@@ -167,7 +170,7 @@ class DbPanel(ttk.Frame):
         self._otree.heading("#0", text=t("对象"))
         self._otree.heading("meta", text=t("信息"))
         self._otree.column("#0", width=180, minwidth=120)
-        self._otree.column("meta", width=85, stretch=False, anchor="e")
+        self._otree.column("meta", width=130, stretch=False, anchor="e")
         osb = ttk.Scrollbar(owrap, orient="vertical", command=self._otree.yview)
         osb.pack(side="right", fill="y")
         self._otree.configure(yscrollcommand=osb.set)
@@ -251,6 +254,12 @@ class DbPanel(ttk.Frame):
         self._dtree.bind("<Button-2>", self._on_grid_right_click)
 
         self._grid_menu = tk.Menu(self._dtree, tearoff=0)
+        # 行级写操作：下标 0 / 1 固定，由 _sync_row_ops_state 统一启停
+        self._grid_menu.add_command(
+            label=t("编辑所选行…"), command=self._on_row_edit, state="disabled")
+        self._grid_menu.add_command(
+            label=t("删除所选行…"), command=self._on_row_delete, state="disabled")
+        self._grid_menu.add_separator()
         self._grid_menu.add_command(
             label=t("复制单元格"), command=self._copy_ctx_cell)
         self._grid_menu.add_command(
@@ -275,6 +284,15 @@ class DbPanel(ttk.Frame):
         self.btn_prev = ttk.Button(pager, text=t("◀ 上一页"), state="disabled",
                                    command=lambda: self._page(-1))
         self.btn_prev.pack(side="right", padx=(0, theme.PAD_XS))
+        # 行级写操作：仅读写模式 + 表数据 + 有主键时可用（见 _sync_row_ops_state）
+        self.btn_row_delete = ttk.Button(
+            pager, text=t("删除所选行"), state="disabled",
+            style="DangerOutline.TButton", command=self._on_row_delete)
+        self.btn_row_delete.pack(side="right", padx=(0, theme.PAD_SM))
+        self.btn_row_edit = ttk.Button(
+            pager, text=t("编辑所选行"), state="disabled",
+            style="Toolbar.TButton", command=self._on_row_edit)
+        self.btn_row_edit.pack(side="right", padx=(0, theme.PAD_XS))
 
         # ---- 结果页签 2：结构 / 索引 / DDL ----
         struct_tab = ttk.Frame(self._nb, padding=4)
@@ -427,7 +445,7 @@ class DbPanel(ttk.Frame):
         self._audit_empty = w.EmptyState(
             self._audit_body,
             title=t("还没有写操作记录"),
-            hint=t("写操作的审计会出现在这里（当前面板只读，暂无写入）。"),
+            hint=t("读写模式下的增删改会记录在这里（只读查询不记录）。"),
         )
         self._audit_empty.show()
         ttk.Button(audit_tab, text=t("刷新审计"), command=self._load_audit,
@@ -452,6 +470,9 @@ class DbPanel(ttk.Frame):
             if tree is None:
                 continue
             tree.tag_configure("odd", background=theme.ROW_ALT)
+        if getattr(self, "_otree", None) is not None:
+            # 读写连接在对象树里标红，和只读连接一眼可分（ADR 47）
+            self._otree.tag_configure("rw", foreground=theme.ERR)
         if getattr(self, "_msgtree", None) is not None:
             self._msgtree.tag_configure("ok", foreground=theme.OK)
             self._msgtree.tag_configure("err", foreground=theme.ERR)
@@ -496,10 +517,15 @@ class DbPanel(ttk.Frame):
             iid = self._conn_iid(cid)
             engine = (c.get("engine") or "").lower()
             eng_tag = f"{engine}+ssh" if (engine == "mysql" and c.get("ssh_enabled")) else engine
+            rw = facade.access_mode_of(c) == ACCESS_READWRITE
             label = c.get("name") or cid
             self._node_meta[iid] = {"kind": "conn", "cid": cid, "conn": c}
-            self._otree.insert("", "end", iid=iid, text=label,
-                               values=(eng_tag,))
+            self._otree.insert(
+                "", "end", iid=iid,
+                text=f"⚠ {label}" if rw else label,
+                values=(f"{eng_tag} · {t('读写') if rw else t('只读')}",),
+                tags=("rw",) if rw else (),
+            )
             # 放一个占位子节点，使节点显示可展开箭头
             ph = f"ph:{iid}"
             self._node_meta[ph] = {"kind": "placeholder", "parent": iid}
@@ -544,6 +570,9 @@ class DbPanel(ttk.Frame):
         self._update_context_label()
 
     def _update_context_label(self) -> None:
+        # 访问模式徽标与行级写入按钮随当前连接联动（ADR 47）
+        self._editor.set_access(self._selected_is_rw())
+        self._sync_row_ops_state()
         if self._selected is None:
             self._editor.set_context(t("未选择连接"))
             return
@@ -554,6 +583,28 @@ class DbPanel(ttk.Frame):
         if db:
             ctx += f" / {db}"
         self._editor.set_context(ctx)
+
+    def _selected_is_rw(self) -> bool:
+        return self._selected is not None and facade.access_mode_of(self._selected) == ACCESS_READWRITE
+
+    def _row_ops_available(self) -> bool:
+        """行级写入只在：读写连接 + 表数据页 + 该表有主键 时可用（无主键无法安全定位行）。"""
+        if not self._selected_is_rw() or self._grid_mode != "table" or not self._current_table:
+            return False
+        key = (str(self._selected["id"]), self._database.get().strip(), self._current_table)
+        info = self._table_info_cache.get(key) or {}
+        return any(c.get("primary_key") for c in info.get("columns") or [])
+
+    def _sync_row_ops_state(self) -> None:
+        state = "normal" if self._row_ops_available() else "disabled"
+        for name in ("btn_row_edit", "btn_row_delete"):
+            btn = getattr(self, name, None)
+            if btn is not None:
+                btn.configure(state=state)
+        menu = getattr(self, "_grid_menu", None)
+        if menu is not None:
+            menu.entryconfigure(0, state=state)
+            menu.entryconfigure(1, state=state)
 
     def _on_tree_select(self, _event=None) -> None:
         sel = self._otree.selection()
@@ -764,6 +815,20 @@ class DbPanel(ttk.Frame):
             return None
         return self._selected
 
+    def _confirm_readwrite(self, name: str, new_mode: str | None, *,
+                           previous_mode: str) -> bool:
+        """从只读切到读写（或新建为读写）前的显式确认；其它情况直接放行（ADR 47）。"""
+        if new_mode != ACCESS_READWRITE or previous_mode == ACCESS_READWRITE:
+            return True
+        return messagebox.askyesno(
+            t("切换为读写模式"),
+            t("连接「{name}」将允许 INSERT / UPDATE / DELETE 直接修改数据库。\n"
+              "每次写入都会先记录审计；无 WHERE 的整表删改需二次确认。\n\n"
+              "确认切换为读写模式？", name=name),
+            icon="warning",
+            parent=self.winfo_toplevel(),
+        )
+
     def _on_add(self) -> None:
         data = connection_dialog(self, None)
         if data is None:
@@ -771,12 +836,16 @@ class DbPanel(ttk.Frame):
         password = data.pop("password", "")
         ssh_password = data.pop("ssh_password", "")
         ssh_passphrase = data.pop("ssh_passphrase", "")
+        if not self._confirm_readwrite(data.get("name") or "", data.get("access_mode"),
+                                       previous_mode=ACCESS_READONLY):
+            return
         try:
             out = facade.add_connection(
                 data,
                 password=password,
                 ssh_password=ssh_password,
                 ssh_passphrase=ssh_passphrase,
+                confirm=True,  # UI 已确认（上一步）；facade 仍会校验
             )
         except (ValueError, KeyError) as e:
             self.notify(str(e), "error")
@@ -799,12 +868,16 @@ class DbPanel(ttk.Frame):
         password = data.pop("password", None)
         ssh_password = data.pop("ssh_password", None)
         ssh_passphrase = data.pop("ssh_passphrase", None)
+        if not self._confirm_readwrite(conn.get("name") or "", data.get("access_mode"),
+                                       previous_mode=facade.access_mode_of(conn)):
+            return
         try:
             out = facade.update_connection(
                 conn["id"], data,
                 password=password if password is not None else None,
                 ssh_password=ssh_password if ssh_password is not None else None,
                 ssh_passphrase=ssh_passphrase if ssh_passphrase is not None else None,
+                confirm=True,  # UI 已确认（上一步）；facade 仍会校验
             )
         except (ValueError, KeyError) as e:
             self.notify(str(e), "error")
@@ -905,14 +978,48 @@ class DbPanel(ttk.Frame):
         if conn.get("engine") == "mysql" and not db:
             # 某些语句如 SHOW DATABASES 不需要 database，允许继续
             pass
+        allow_full = False
+        writes = [s for s in statements
+                  if facade.classify_sql(s).get("kind") == "write"]
+        if writes:
+            # 写入门禁（ADR 47）：只读连接直接拒绝；读写连接逐条确认，整表语句二次确认
+            if not self._selected_is_rw():
+                self.notify(t("当前连接为只读模式；请先在「编辑连接」中切换为读写模式"), "error")
+                return
+            if not self._confirm_write_statements(conn, writes):
+                return
+            full = [s for s in writes if facade.classify_sql(s).get("full_table")]
+            if full:
+                if not messagebox.askyesno(
+                        t("整表操作"),
+                        t("以下 {n} 条语句没有 WHERE，将影响整张表。确认执行？",
+                          n=len(full)),
+                        icon="warning", parent=self.winfo_toplevel()):
+                    return
+                allow_full = True
         self._grid_mode = "sql"
+        self._sync_row_ops_state()
         self._start_bg("sql_batch", {
             "cid": str(conn["id"]),
             "conn_name": conn.get("name") or conn["id"],
             "database": db,
             "statements": list(statements),
             "limit": self._page_limit(),
+            "allow_full_table": allow_full,
         })
+
+    def _confirm_write_statements(self, conn: dict, writes: list[str]) -> bool:
+        preview = "\n".join(
+            (" ".join(s.split())[:120] + ("…" if len(" ".join(s.split())) > 120 else ""))
+            for s in writes[:5]
+        )
+        more = t("\n……另有 {n} 条", n=len(writes) - 5) if len(writes) > 5 else ""
+        return messagebox.askyesno(
+            t("执行写入"),
+            t("即将在「{name}」执行 {n} 条写入语句（每条会先记录审计）：\n\n{preview}{more}\n\n确认执行？",
+              name=conn.get("name") or "", n=len(writes), preview=preview, more=more),
+            icon="warning", parent=self.winfo_toplevel(),
+        )
 
     def _insert_table_sql(self, kind: str, cid: str, db: str, table: str) -> None:
         conn = self._find_conn(cid) or {}
@@ -1060,20 +1167,49 @@ class DbPanel(ttk.Frame):
                     for stmt in params.get("statements") or []:
                         t0 = time.perf_counter()
                         try:
-                            res = facade.query_sql(
-                                params["cid"], stmt,
-                                database=params.get("database", ""),
-                                limit=params.get("limit", _DEFAULT_PAGE),
-                            )
-                            results.append({"ok": True, "sql": stmt, "data": res})
+                            if facade.classify_sql(stmt).get("kind") == "write":
+                                # 写入：UI 已逐条确认（confirm=True）；facade 仍做只读 / 整表 / 审计校验
+                                wres = facade.execute_sql_write(
+                                    params["cid"], stmt,
+                                    database=params.get("database", ""),
+                                    confirm=True,
+                                    allow_full_table=bool(params.get("allow_full_table")),
+                                )
+                                results.append({
+                                    "ok": True, "sql": stmt, "write": True,
+                                    "affected_rows": wres.get("affected_rows", 0),
+                                    "elapsed_ms": wres.get("duration_ms", 0),
+                                    "warnings": wres.get("warnings") or [],
+                                })
+                            else:
+                                res = facade.query_sql(
+                                    params["cid"], stmt,
+                                    database=params.get("database", ""),
+                                    limit=params.get("limit", _DEFAULT_PAGE),
+                                )
+                                results.append({"ok": True, "sql": stmt, "data": res})
                         except (DriverError, KeyError, ValueError, OSError) as e:
                             ms = round((time.perf_counter() - t0) * 1000, 1)
                             results.append({
                                 "ok": False, "sql": stmt,
-                                "error": str(e), "elapsed_ms": ms,
+                                "error": str(e), "error_kind": getattr(e, "kind", "failed"),
+                                "elapsed_ms": ms,
                             })
                             break
                     payload = {"results": results}
+                elif action == "row_update":
+                    payload = facade.update_row(
+                        params["cid"], params["table"],
+                        database=params.get("database", ""),
+                        pk=params["pk"], values=params["values"],
+                        confirm=True,  # 已在 UI 层确认
+                    )
+                elif action == "row_delete":
+                    payload = facade.delete_rows(
+                        params["cid"], params["table"],
+                        database=params.get("database", ""),
+                        pks=params["pks"], confirm=True,  # 已在 UI 层确认
+                    )
                 elif action == "audit":
                     payload = facade.list_audit(limit=100)
                 else:
@@ -1092,7 +1228,27 @@ class DbPanel(ttk.Frame):
         self._set_busy(False)
         self._apply(action, params, payload)
 
+    def _offer_host_trust(self, action: str, params: dict, payload: dict) -> None:
+        """写入类动作遇到未信任的 SSH 主机指纹：弹窗确认后只跑 test 动作去信任指纹。
+
+        不自动重跑写入（失败发生在隧道建立阶段，但多语句批次可能已有前序语句执行成功）。
+        """
+        if action not in _WRITE_ACTIONS or params.get("trust_ssh"):
+            return
+        failure = payload if payload.get("error_kind") else next(
+            (r for r in payload.get("results") or []
+             if not r.get("ok") and r.get("error_kind")), None)
+        if not failure or failure.get("error_kind") != "ssh_host_key":
+            return
+        if messagebox.askyesno(
+                t("信任 SSH 主机指纹"),
+                str(failure.get("error") or "") + "\n\n"
+                + t("是否先信任该 SSH 主机指纹？信任后请重新执行本次操作（写入不会自动重跑）。"),
+                parent=self.winfo_toplevel()):
+            self._start_bg("test", {"cid": params.get("cid", ""), "trust_ssh": True})
+
     def _apply(self, action: str, params: dict, payload: dict) -> None:
+        self._offer_host_trust(action, params, payload)
         if payload.get("error") and action != "test":
             self._status.set(payload["error"])
             self.notify(payload["error"], "error")
@@ -1198,8 +1354,21 @@ class DbPanel(ttk.Frame):
                 ctx += f" / {params['database']}"
             last_ok = None
             had_error = False
+            wrote = 0
             for item in results:
                 stmt = item.get("sql") or ""
+                if item.get("ok") and item.get("write"):
+                    wrote += 1
+                    n = int(item.get("affected_rows") or 0)
+                    self._editor.push_history(stmt)
+                    self._append_message(
+                        ctx=ctx, ok=True, rows=n,
+                        ms=item.get("elapsed_ms") or 0,
+                        detail=t("影响 {n} 行 · ", n=n) + stmt, sql=stmt,
+                    )
+                    for w in item.get("warnings") or []:
+                        self.notify(w, "warn")
+                    continue
                 if item.get("ok"):
                     data = item.get("data") or {}
                     last_ok = data
@@ -1221,10 +1390,33 @@ class DbPanel(ttk.Frame):
                     self._status.set(err)
                     self.notify(err, "error")
                     self._nb.select(2)  # 切到「消息 / 历史」看错误
+            if wrote:
+                msg = t("已执行 {n} 条写入", n=wrote)
+                self._status.set(msg)
+                self.notify(msg, "ok")
             if last_ok is not None:
                 self._render_grid(last_ok, mode="sql")
                 if not had_error:
                     self._nb.select(0)  # 切到「结果 / 数据」
+            elif wrote and not had_error:
+                self._nb.select(2)  # 只有写入：切到「消息 / 历史」看影响行数
+            return
+
+        if action in ("row_update", "row_delete"):
+            n = int(payload.get("affected_rows") or 0)
+            sql = payload.get("sql") or ""
+            self._append_message(
+                ctx=self._ctx_short(), ok=True, rows=n,
+                ms=payload.get("duration_ms") or 0,
+                detail=t("影响 {n} 行 · ", n=n) + sql, sql=sql,
+            )
+            for w in payload.get("warnings") or []:
+                self.notify(w, "warn")
+            msg = t("已执行 · 影响 {n} 行", n=n)
+            self._status.set(msg)
+            self.notify(msg, "ok")
+            # 刷新当前表数据，让界面与数据库一致
+            self._load_rows()
             return
 
         if action == "audit":
@@ -1252,6 +1444,7 @@ class DbPanel(ttk.Frame):
         cols = list(payload.get("columns") or [])
         rows = [list(r) for r in (payload.get("rows") or [])]
         self._grid_mode = mode
+        self._sync_row_ops_state()
         self._grid_columns = cols
         self._grid_rows = rows
         self._sort_col = None
@@ -1395,6 +1588,91 @@ class DbPanel(ttk.Frame):
         )
         val = "" if row[self._ctx_col_idx] is None else str(row[self._ctx_col_idx])
         _show_cell_dialog(self, col_name, val)
+
+    # ------------------------------------------------------------------ #
+    # 行级写入（读写模式，ADR 47）：按主键定位；每次写入由 facade 先落审计
+    # ------------------------------------------------------------------ #
+    def _current_key(self) -> tuple[str, str, str]:
+        return (str(self._selected["id"]), self._database.get().strip(), self._current_table)
+
+    def _grid_selected_rows(self) -> list[tuple[int, list]]:
+        out: list[tuple[int, list]] = []
+        for iid in self._dtree.selection():
+            try:
+                idx = int(iid)
+            except ValueError:
+                continue
+            if 0 <= idx < len(self._grid_rows):
+                out.append((idx, self._grid_rows[idx]))
+        return out
+
+    def _grid_pk_names(self) -> list[str]:
+        info = self._table_info_cache.get(self._current_key()) or {}
+        return [c.get("name") for c in info.get("columns") or [] if c.get("primary_key")]
+
+    def _row_pk_of(self, row: list, pk_names: list[str]) -> dict:
+        pos = {c: i for i, c in enumerate(self._grid_columns)}
+        return {name: row[pos[name]] for name in pk_names if name in pos}
+
+    def _on_row_edit(self) -> None:
+        if not self._row_ops_available():
+            return
+        rows = self._grid_selected_rows()
+        if len(rows) != 1:
+            self.notify(t("请先选中一行再编辑"), "warn")
+            return
+        _idx, row = rows[0]
+        info = self._table_info_cache.get(self._current_key()) or {}
+        meta = {c.get("name"): c for c in info.get("columns") or []}
+        fields = [
+            {
+                "name": name,
+                "type": (meta.get(name) or {}).get("type") or "",
+                "pk": bool((meta.get(name) or {}).get("primary_key")),
+                "value": value,
+            }
+            for name, value in zip(self._grid_columns, row)
+        ]
+        changes = row_edit_dialog(self, table=self._current_table, fields=fields)
+        if not changes:
+            return
+        pk = self._row_pk_of(row, self._grid_pk_names())
+        if not messagebox.askyesno(
+                t("更新数据"),
+                t("将更新 {table} 中的 {n} 个字段（每次写入都会先记录审计）：\n{cols}\n\n确认执行？",
+                  table=self._current_table, n=len(changes), cols=", ".join(changes)),
+                icon="warning", parent=self.winfo_toplevel()):
+            return
+        cid, db, table = self._current_key()
+        self._start_bg("row_update", {
+            "cid": cid, "database": db, "table": table,
+            "pk": pk, "values": changes,
+        })
+
+    def _on_row_delete(self) -> None:
+        if not self._row_ops_available():
+            return
+        rows = self._grid_selected_rows()
+        if not rows:
+            self.notify(t("请先选中要删除的行"), "warn")
+            return
+        pk_names = self._grid_pk_names()
+        pks = [self._row_pk_of(r, pk_names) for _i, r in rows]
+        sample = "; ".join(
+            ", ".join(f"{k}={v}" for k, v in pk.items()) for pk in pks[:3])
+        if len(pks) > 3:
+            sample += " …"
+        if not messagebox.askyesno(
+                t("删除数据"),
+                t("将从 {table} 删除 {n} 行（按主键定位，不可撤销；每次写入都会先记录审计）。\n\n"
+                  "主键：{sample}\n\n确认删除？",
+                  table=self._current_table, n=len(pks), sample=sample),
+                icon="warning", parent=self.winfo_toplevel()):
+            return
+        cid, db, table = self._current_key()
+        self._start_bg("row_delete", {
+            "cid": cid, "database": db, "table": table, "pks": pks,
+        })
 
     def _export_csv(self) -> None:
         if not self._grid_columns:
@@ -1568,6 +1846,7 @@ class DbPanel(ttk.Frame):
         self._grid_info.set("")
         self.btn_prev.configure(state="disabled")
         self.btn_next.configure(state="disabled")
+        self._sync_row_ops_state()
 
     def _clear_structure(self) -> None:
         self._coltree.delete(*self._coltree.get_children())
@@ -1580,6 +1859,114 @@ class DbPanel(ttk.Frame):
 
 
 # ---------------------------------------------------------------------- #
+_BINARY_TYPE_HINTS = ("blob", "binary", "bit", "geometry", "point", "polygon")
+
+
+def _is_binary_type(col_type: str) -> bool:
+    low = (col_type or "").lower()
+    return any(h in low for h in _BINARY_TYPE_HINTS)
+
+
+def changed_row_values(state: list[dict]) -> dict:
+    """纯函数：从弹窗状态得出真正改动的列（值为 None 表示设为 NULL）。
+
+    每项：``name`` / ``orig``（库里显示值）/ ``orig_null``（原值是否 NULL）/ ``readonly``
+    （主键或二进制列）/ ``text``（输入框文本）/ ``null``（NULL 复选框）。
+    未改动的列不进结果，避免把显示值意外回写。
+    """
+    changes: dict = {}
+    for s in state:
+        if s.get("readonly"):
+            continue
+        if s.get("null"):
+            if not s.get("orig_null"):
+                changes[s["name"]] = None
+            continue
+        text = s.get("text") or ""
+        if s.get("orig_null") or text != str(s.get("orig")):
+            changes[s["name"]] = text
+    return changes
+
+
+def row_edit_dialog(parent, *, table: str, fields: list[dict]) -> dict | None:
+    """行编辑弹窗：只返回真正改动的列（值为 None 表示设为 NULL）；取消或无改动返回 None。
+
+    主键列与二进制列只读；``NULL`` 用复选框表达（显示值为 ``NULL`` 视为 NULL）。
+    """
+    win = tk.Toplevel(parent)
+    win.title(t("编辑行 · {table}", table=table))
+    win.transient(parent.winfo_toplevel())
+    win.resizable(True, False)
+    body = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_MD))
+    body.pack(fill="both", expand=True)
+    body.columnconfigure(1, weight=1)
+    ttk.Label(
+        body,
+        text=t("只提交被修改的字段；主键用于定位行，不可修改；二进制列与多行文本只读。"),
+        style="CardDim.TLabel",
+    ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, theme.PAD_SM))
+
+    entries: list[dict] = []
+    for i, f in enumerate(fields, start=1):
+        name = f.get("name") or ""
+        ftype = f.get("type") or ""
+        is_pk = bool(f.get("pk"))
+        orig = f.get("value")
+        orig_null = orig is None or str(orig) == "NULL"
+        # 多行文本放不进单行输入框：编辑会丢换行，只读展示
+        multiline = not orig_null and ("\n" in str(orig) or "\r" in str(orig))
+        readonly = is_pk or _is_binary_type(ftype) or multiline
+        label = name + ("  · PK" if is_pk else "") + (f"  [{ftype}]" if ftype else "")
+        ttk.Label(body, text=label, anchor="e").grid(
+            row=i, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+        var = tk.StringVar(value="" if orig_null else str(orig))
+        ent = ttk.Entry(body, textvariable=var, width=44,
+                        state="readonly" if readonly else "normal")
+        ent.grid(row=i, column=1, sticky="we", pady=theme.PAD_XS)
+        null_var = tk.BooleanVar(value=orig_null)
+        if not readonly:
+            def _sync(_e=ent, _n=null_var) -> None:
+                _e.configure(state="disabled" if _n.get() else "normal")
+            ttk.Checkbutton(body, text="NULL", variable=null_var,
+                            command=_sync).grid(row=i, column=2, padx=(theme.PAD_SM, 0))
+            _sync()
+        entries.append({
+            "name": name, "orig": orig, "orig_null": orig_null,
+            "var": var, "null": null_var, "readonly": readonly,
+        })
+
+    result: dict = {}
+
+    def on_ok() -> None:
+        state = [
+            {**{k: e[k] for k in ("name", "orig", "orig_null", "readonly")},
+             "text": e["var"].get(), "null": bool(e["null"].get())}
+            for e in entries
+        ]
+        result["data"] = changed_row_values(state) or None
+        win.destroy()
+
+    def on_cancel() -> None:
+        result["data"] = None
+        win.destroy()
+
+    btns = ttk.Frame(body)
+    btns.grid(row=len(fields) + 1, column=0, columnspan=3, sticky="e",
+              pady=(theme.PAD_SM, 0))
+    ttk.Button(btns, text=t("取消"), command=on_cancel).pack(side="right")
+    ttk.Button(btns, text=t("确定"), command=on_ok,
+               style="Accent.TButton").pack(side="right", padx=(0, theme.PAD_SM))
+    win.bind("<Escape>", lambda _e: on_cancel())
+    win.bind("<Return>", lambda _e: on_ok())
+
+    fit_window(win, parent.winfo_toplevel(), width=560,
+               height=max(win.winfo_reqheight(), 260),
+               min_width=460, min_height=220)
+    win.grab_set()
+    win.wait_window()
+    return result.get("data")
+
+
 def _show_cell_dialog(parent, col_name: str, value: str) -> None:
     """单元格完整内容查看弹窗（双击长文本 / JSON 时弹出）。"""
     win = tk.Toplevel(parent)
@@ -1669,6 +2056,8 @@ def connection_dialog(parent, conn: dict | None):
         ),
         "ssh_password": tk.StringVar(),
         "ssh_passphrase": tk.StringVar(),
+        "access_mode": tk.StringVar(
+            value=str(conn.get("access_mode") or "readonly")),
     }
 
     body = ttk.Frame(win, padding=(theme.PAD_LG, theme.PAD_MD))
@@ -1692,6 +2081,32 @@ def connection_dialog(parent, conn: dict | None):
                     value="mysql").pack(side="left", padx=(0, theme.PAD_MD))
     ttk.Radiobutton(eng_bar, text="SQLite", variable=v["engine"],
                     value="sqlite").pack(side="left")
+
+    # 访问模式：默认只读；读写需显式选择（保存时由面板再次确认，ADR 47）
+    ttk.Label(basic, text=t("访问模式"), width=10, anchor="e").grid(
+        row=2, column=0, sticky="e", padx=(0, theme.PAD_SM), pady=theme.PAD_XS)
+    acc_bar = ttk.Frame(basic)
+    acc_bar.grid(row=2, column=1, sticky="w", pady=theme.PAD_XS)
+    ttk.Radiobutton(acc_bar, text=t("只读（默认）"), variable=v["access_mode"],
+                    value="readonly").pack(side="left", padx=(0, theme.PAD_MD))
+    ttk.Radiobutton(acc_bar, text=t("读写（可增删改）"), variable=v["access_mode"],
+                    value="readwrite").pack(side="left")
+    acc_hint = ttk.Label(basic, text="", style="CardDim.TLabel", wraplength=440,
+                         justify="left")
+    acc_hint.grid(row=3, column=1, sticky="w", pady=(0, theme.PAD_XS))
+
+    def _sync_access_hint(*_a) -> None:
+        if v["access_mode"].get() == "readwrite":
+            acc_hint.configure(
+                text=t("读写模式：允许 INSERT / UPDATE / DELETE 直接改库；每次写入先记录审计。"),
+                style="ModeRW.TLabel")
+        else:
+            acc_hint.configure(
+                text=t("只读模式：仅允许查询（SELECT / SHOW / DESCRIBE / EXPLAIN）。"),
+                style="CardDim.TLabel")
+
+    v["access_mode"].trace_add("write", _sync_access_hint)
+    _sync_access_hint()
 
     # 动态内容容器（保持底部按钮固定在最下方）
     dynamic_box = ttk.Frame(body)
@@ -1925,6 +2340,7 @@ def connection_dialog(parent, conn: dict | None):
         data: dict = {
             "name": v["name"].get().strip(),
             "engine": engine,
+            "access_mode": v["access_mode"].get().strip() or "readonly",
         }
         if engine == "sqlite":
             data["path"] = v["path"].get().strip()

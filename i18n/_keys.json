@@ -5,6 +5,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "\n……另有 {n} 条": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "\n同时移除 hosts 映射：{doms}": {
   "count": 1,
   "files": [
@@ -124,6 +130,12 @@
   "count": 1,
   "files": [
    "ui/db_editor.py"
+  ]
+ },
+ "--set-null 缺少列名": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
   ]
  },
  "1 = 单进程（旧行为）；2–8 = 同一端口同时处理的请求数。修改后需重启对应 PHP 版本。": {
@@ -327,6 +339,12 @@
    "core/mysql_manager.py"
   ]
  },
+ "MySQL 写入不接受绑定参数": {
+  "count": 1,
+  "files": [
+   "core/db/mysql_cli.py"
+  ]
+ },
  "MySQL 启动超时，请查看错误日志：{path}": {
   "count": 1,
   "files": [
@@ -386,6 +404,12 @@
   "files": [
    "ui/main_window_layout.py",
    "ui/mysql_panel.py"
+  ]
+ },
+ "MySQL 连接": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "MySQL：未发现实例": {
@@ -848,10 +872,46 @@
    "cli_app/cmd_data.py"
   ]
  },
+ "SSH 主机名不合法": {
+  "count": 1,
+  "files": [
+   "core/db/store.py"
+  ]
+ },
+ "SSH 主机指纹未信任：{host}（{fp}）。请确认后重试（CLI 可加 --trust-ssh-host）": {
+  "count": 1,
+  "files": [
+   "core/db/mysql_cli.py"
+  ]
+ },
+ "SSH 密码": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "SSH 模块已停用（settings.disabled_modules）": {
   "count": 1,
   "files": [
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "SSH 用户名不合法": {
+  "count": 1,
+  "files": [
+   "core/db/store.py"
+  ]
+ },
+ "SSH 私钥": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "SSH 端口必须在 1–65535": {
+  "count": 1,
+  "files": [
+   "core/db/store.py"
   ]
  },
  "SSH 管理": {
@@ -861,7 +921,19 @@
    "ui/ssh_panel.py"
   ]
  },
- "Socket": {
+ "SSH 认证方式必须是 key 或 password": {
+  "count": 1,
+  "files": [
+   "core/db/store.py"
+  ]
+ },
+ "SSH 隧道连接失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/db/mysql_cli.py"
+  ]
+ },
+ "SSH 隧道（可选）": {
   "count": 1,
   "files": [
    "ui/db_panel.py"
@@ -883,6 +955,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "UPDATE / DELETE 没有 WHERE，将影响整张表；确认请加 --allow-full-table": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
   ]
  },
  "URL 不在该项目的站点列表中：{url}": {
@@ -1021,6 +1099,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "[dry-run] 未执行。将执行：{sql}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
   ]
  },
  "[{name}]  PHP {display}": {
@@ -1505,6 +1589,12 @@
    "core/db/mysql_cli.py"
   ]
  },
+ "mysql 输出解析失败：第 {n} 行字段数与表头不一致（{got}/{want}），已中止以避免数据错位": {
+  "count": 1,
+  "files": [
+   "core/db/mysql_cli.py"
+  ]
+ },
  "nginx -t 校验失败（详见上方输出）": {
   "count": 1,
   "files": [
@@ -1759,6 +1849,18 @@
   "count": 1,
   "files": [
    "ui/plugins/php_errors_panel.py"
+  ]
+ },
+ "{flag} 格式应为 COL=VAL：{raw}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
+  ]
+ },
+ "{flag} 缺少列名：{raw}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
   ]
  },
  "{ini} 加载正常{extra}": {
@@ -2149,6 +2251,24 @@
    "core/tuning.py"
   ]
  },
+ "一次只能执行一条写语句（请逐条执行）": {
+  "count": 1,
+  "files": [
+   "core/db/mysql_cli.py"
+  ]
+ },
+ "一次只能执行一条语句（请逐条执行）": {
+  "count": 1,
+  "files": [
+   "core/db/sql_guard.py"
+  ]
+ },
+ "一次最多删除 {n} 行": {
+  "count": 1,
+  "files": [
+   "core/db/writes.py"
+  ]
+ },
  "一眼查看服务健康、站点告警与最近运行情况": {
   "count": 1,
   "files": [
@@ -2370,6 +2490,12 @@
    "core/db/facade.py"
   ]
  },
+ "不支持的语句类型：{verb}（读写模式仅允许 INSERT / UPDATE / DELETE / REPLACE）": {
+  "count": 1,
+  "files": [
+   "core/db/sql_guard.py"
+  ]
+ },
  "不是有效的 SQLite 数据库文件：{path}": {
   "count": 1,
   "files": [
@@ -2534,6 +2660,12 @@
    "core/diag.py"
   ]
  },
+ "主键条件必须完整覆盖主键列：{cols}": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
  "主题": {
   "count": 1,
   "files": [
@@ -2550,6 +2682,14 @@
   "count": 1,
   "files": [
    "core/quota_hard.py"
+  ]
+ },
+ "仅允许 INSERT / UPDATE / DELETE / REPLACE": {
+  "count": 3,
+  "files": [
+   "core/db/facade.py",
+   "core/db/mysql_cli.py",
+   "core/db/sqlite_file.py"
   ]
  },
  "仅异常": {
@@ -2570,6 +2710,12 @@
    "core/sqlite_manager.py"
   ]
  },
+ "从 SSH 导入": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "从 hosts 移除映射": {
   "count": 1,
   "files": [
@@ -2586,6 +2732,12 @@
   "count": 1,
   "files": [
    "ui/settings_panel.py"
+  ]
+ },
+ "以下 {n} 条语句没有 WHERE，将影响整张表。确认执行？": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "以下域名不在 phpvm 托管块内（未改动，可能为用户手写或其它映射）：{doms}": {
@@ -2732,6 +2884,12 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "信任 SSH 主机指纹": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "信任主机指纹": {
@@ -3362,6 +3520,12 @@
    "core/plugins/keymouse/stats.py"
   ]
  },
+ "写入已成功，但审计记录失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
  "写入配置失败：{err}": {
   "count": 1,
   "files": [
@@ -3380,10 +3544,10 @@
    "ui/site_wizard.py"
   ]
  },
- "写操作的审计会出现在这里（当前面板只读，暂无写入）。": {
+ "写操作需要确认（CLI 请加 --yes）": {
   "count": 1,
   "files": [
-   "ui/db_panel.py"
+   "core/db/facade.py"
   ]
  },
  "决定 nginx 的 fastcgi_pass 端口。": {
@@ -3451,6 +3615,18 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "切换为读写模式": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "切换为读写模式需要确认（CLI 请加 --yes）": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
   ]
  },
  "切换失败": {
@@ -3593,6 +3769,24 @@
   "count": 1,
   "files": [
    "core/site_service.py"
+  ]
+ },
+ "删除所选行": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "删除所选行…": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "删除数据": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "删除新建配置失败：{err}": {
@@ -3839,6 +4033,12 @@
    "ui/confirm.py"
   ]
  },
+ "即将在「{name}」执行 {n} 条写入语句（每条会先记录审计）：\n\n{preview}{more}\n\n确认执行？": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "即将在终端运行自定义命令：\n{cmd}\n\n请确认该命令由你自己添加。": {
   "count": 1,
   "files": [
@@ -3948,7 +4148,7 @@
   ]
  },
  "取消": {
-  "count": 13,
+  "count": 14,
   "files": [
    "ui/confirm.py",
    "ui/db_panel.py",
@@ -3998,10 +4198,22 @@
    "ui/plugins/site_health_panel.py"
   ]
  },
+ "只提交被修改的字段；主键用于定位行，不可修改；二进制列与多行文本只读。": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "只能从 {options} 中选择": {
   "count": 1,
   "files": [
    "core/ini_editor.py"
+  ]
+ },
+ "只读": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "只读列表：归属按进程名推断；双击一行复制端口号，本页不杀进程": {
@@ -4016,10 +4228,28 @@
    "ui/plugins/git_status_panel.py"
   ]
  },
+ "只读模式": {
+  "count": 2,
+  "files": [
+   "ui/db_editor.py"
+  ]
+ },
+ "只读模式：仅允许查询（SELECT / SHOW / DESCRIBE / EXPLAIN）。": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "只读浏览表结构并执行查询": {
   "count": 1,
   "files": [
    "ui/sqlite_panel.py"
+  ]
+ },
+ "只读（默认）": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "只读：从 vhost 的 ssl_certificate 读路径，用系统 openssl 取到期时间；不续期、不改配置，双击打开证书所在目录": {
@@ -4083,10 +4313,15 @@
    "cli_app/cmd_web.py"
   ]
  },
- "可留空，连接前再补": {
-  "count": 2,
+ "可留空": {
+  "count": 1,
   "files": [
-   "ui/db_panel.py",
+   "ui/db_panel.py"
+  ]
+ },
+ "可留空，连接前再补": {
+  "count": 1,
+  "files": [
    "ui/ssh_panel.py"
   ]
  },
@@ -4124,6 +4359,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_core.py"
+  ]
+ },
+ "同一列不能同时 --set 与 --set-null：{col}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
   ]
  },
  "同上：两次 FastCGI 写之间的超时也要放开": {
@@ -4535,7 +4776,7 @@
    "ui/dialogs.py"
   ]
  },
- "在此输入只读 SQL，按 F9 / Ctrl+Enter 执行当前语句，Shift+F9 执行全部": {
+ "在此输入 SQL，按 F9 / Ctrl+Enter 执行当前语句，Shift+F9 执行全部；只读模式仅允许查询": {
   "count": 1,
   "files": [
    "ui/db_editor.py"
@@ -4638,6 +4879,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "基本信息": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "填主机名，逗号分隔；留空为通用片段": {
@@ -5025,6 +5272,12 @@
    "ui/db_panel.py"
   ]
  },
+ "审计日志写入失败，已取消写操作：{err}": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
  "密码": {
   "count": 2,
   "files": [
@@ -5171,6 +5424,12 @@
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
+  ]
+ },
+ "将从 {table} 删除 {n} 行（按主键定位，不可撤销；每次写入都会先记录审计）。\n\n主键：{sample}\n\n确认删除？": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "将写入 FPM pool {path} 并把站点切到 {sock}": {
@@ -5339,6 +5598,12 @@
   "count": 2,
   "files": [
    "cli_app/cmd_web.py"
+  ]
+ },
+ "将更新 {table} 中的 {n} 个字段（每次写入都会先记录审计）：\n{cols}\n\n确认执行？": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "将注释 [{name}] 的 php.ini 中的 Xdebug 加载行（原文件自动备份为 .bak）。\n确定继续？": {
@@ -6243,6 +6508,24 @@
    "core/systemd_service.py"
   ]
  },
+ "已执行 {n} 条写入": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "已执行 · 影响 {n} 行": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "已执行 · 影响 {n} 行 · {ms} ms": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
+  ]
+ },
  "已扫描 {count} 个 server 块": {
   "count": 1,
   "files": [
@@ -7091,6 +7374,42 @@
    "cli_app/cmd_web.py"
   ]
  },
+ "当前连接为只读打开，无法写入": {
+  "count": 1,
+  "files": [
+   "core/sqlite_manager.py"
+  ]
+ },
+ "当前连接为只读模式；请先切换为读写模式（GUI：编辑连接；CLI：db conn update --access readwrite --yes）": {
+  "count": 1,
+  "files": [
+   "core/db/base.py"
+  ]
+ },
+ "当前连接为只读模式；请先在「编辑连接」中切换为读写模式": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "影响 {n} 行 · ": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "影响行数为 {n}（期望 1）：行可能已被修改或删除，或值未变化": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
+ "影响行数为 {n}（期望 {m}）：部分行可能已不存在": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
  "待同步": {
   "count": 1,
   "files": [
@@ -7332,6 +7651,13 @@
    "ui/plugins/project_launcher_panel.py"
   ]
  },
+ "打开终端安装": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py",
+   "ui/ssh_panel.py"
+  ]
+ },
  "打开编辑器失败": {
   "count": 1,
   "files": [
@@ -7393,6 +7719,12 @@
   "count": 1,
   "files": [
    "ui/redis_panel.py"
+  ]
+ },
+ "执行写入": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "执行失败": {
@@ -7781,7 +8113,7 @@
   ]
  },
  "数据库": {
-  "count": 3,
+  "count": 2,
   "files": [
    "ui/db_panel.py",
    "ui/main_window_layout.py"
@@ -7791,6 +8123,12 @@
   "count": 1,
   "files": [
    "ui/settings_panel.py"
+  ]
+ },
+ "数据库文件": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "数据库文件不存在：{path}": {
@@ -7822,6 +8160,12 @@
   "count": 1,
   "files": [
    "ui/main_window.py"
+  ]
+ },
+ "整表操作": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "文件": {
@@ -7959,6 +8303,12 @@
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
+  ]
+ },
+ "无口令可留空": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "无告警": {
@@ -8255,6 +8605,24 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "是否信任该 SSH 主机指纹并重试连接？": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "是否先信任该 SSH 主机指纹？信任后请重新执行本次操作（写入不会自动重跑）。": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "是否立即打开终端执行安装命令？": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "是（指向 127.0.0.1）": {
   "count": 1,
   "files": [
@@ -8422,6 +8790,12 @@
   "count": 1,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "更新数据": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "更新日志页面结构无法识别": {
@@ -8707,7 +9081,7 @@
    "ui/plugins/git_status_panel.py"
   ]
  },
- "未安装依赖 paramiko，连接与执行不可用；可先用 CLI 管理配置：{cmd}": {
+ "未安装依赖 paramiko，连接与执行不可用：{cmd}": {
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
@@ -8970,6 +9344,12 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "未找到表：{table}": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
  "未找到该 access 日志：{name}": {
   "count": 2,
   "files": [
@@ -9158,6 +9538,12 @@
    "core/quota_hard.py"
   ]
  },
+ "未检测到 paramiko，SSH 隧道需先安装依赖": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "未检测到版本": {
   "count": 1,
   "files": [
@@ -9178,6 +9564,12 @@
    "core/redis_manager.py",
    "core/tuning.py",
    "cli_app/cmd_core.py"
+  ]
+ },
+ "未知列：{col}": {
+  "count": 2,
+  "files": [
+   "core/db/facade.py"
   ]
  },
  "未知文件操作：{op}": {
@@ -10035,8 +10427,10 @@
   ]
  },
  "没有要更新的字段": {
-  "count": 2,
+  "count": 4,
   "files": [
+   "core/db/facade.py",
+   "core/db/writes.py",
    "cli_app/cmd_ssh.py"
   ]
  },
@@ -10072,7 +10466,7 @@
   ]
  },
  "浏览": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/db_panel.py",
    "ui/ssh_panel.py"
@@ -10495,6 +10889,12 @@
    "ui/main_window.py"
   ]
  },
+ "留空不修改": {
+  "count": 2,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "监听地址": {
   "count": 1,
   "files": [
@@ -10597,7 +10997,7 @@
   ]
  },
  "确定": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
    "ui/dialogs.py",
@@ -10708,6 +11108,13 @@
    "ui/redis_panel.py"
   ]
  },
+ "禁止 INTO OUTFILE / DUMPFILE（服务端写文件）": {
+  "count": 2,
+  "files": [
+   "core/db/mysql_cli.py",
+   "core/db/sql_guard.py"
+  ]
+ },
  "禁用后该站点配置不再被 nginx 加载，访问将失败。\n确定禁用 {name}？": {
   "count": 1,
   "files": [
@@ -10721,8 +11128,9 @@
   ]
  },
  "私钥口令": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/db_panel.py",
    "ui/ssh_panel.py"
   ]
  },
@@ -11290,10 +11698,21 @@
    "ui/dialogs.py"
   ]
  },
- "编辑时留空表示不修改": {
-  "count": 2,
+ "编辑所选行": {
+  "count": 1,
   "files": [
-   "ui/db_panel.py",
+   "ui/db_panel.py"
+  ]
+ },
+ "编辑所选行…": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "编辑时留空表示不修改": {
+  "count": 1,
+  "files": [
    "ui/ssh_panel.py"
   ]
  },
@@ -11313,6 +11732,12 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "编辑行 · {table}": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "编辑连接": {
@@ -11349,6 +11774,18 @@
   "count": 1,
   "files": [
    "core/php_installer.py"
+  ]
+ },
+ "缺少主键条件，无法定位行": {
+  "count": 1,
+  "files": [
+   "core/db/writes.py"
+  ]
+ },
+ "缺少依赖 paramiko": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "缺少依赖 paramiko，无法采集": {
@@ -11621,8 +12058,9 @@
   ]
  },
  "认证方式": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/db_panel.py",
    "ui/ssh_panel.py"
   ]
  },
@@ -11679,6 +12117,18 @@
   "count": 1,
   "files": [
    "ui/plugins/access_insights_panel.py"
+  ]
+ },
+ "访问模式": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "访问模式必须是 readonly 或 readwrite": {
+  "count": 1,
+  "files": [
+   "core/db/store.py"
   ]
  },
  "证书": {
@@ -11886,6 +12336,18 @@
    "ui/settings_panel.py"
   ]
  },
+ "该表没有主键，无法按行定位；请改用 SQL 写入并自行加 WHERE": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
+ "该语句将影响整张表": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
+  ]
+ },
  "该项目没有可访问的站点（需在站点映射里配置域名）": {
   "count": 2,
   "files": [
@@ -11968,6 +12430,20 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "请先选中一行再编辑": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "请先选中要删除的行": {
+  "count": 3,
+  "files": [
+   "ui/db_panel.py",
+   "core/db/facade.py",
+   "core/db/writes.py"
   ]
  },
  "请先选择一个 PHP 版本。": {
@@ -12068,10 +12544,12 @@
   ]
  },
  "请指定表名": {
-  "count": 7,
+  "count": 9,
   "files": [
+   "core/db/facade.py",
    "core/db/mysql_cli.py",
-   "core/db/sqlite_file.py"
+   "core/db/sqlite_file.py",
+   "core/db/writes.py"
   ]
  },
  "请指定要续签的域名": {
@@ -12104,6 +12582,18 @@
    "ui/plugins/access_insights_panel.py"
   ]
  },
+ "请用 --pk COL=VAL 指定主键列（须覆盖全部主键列）": {
+  "count": 2,
+  "files": [
+   "cli_app/cmd_data.py"
+  ]
+ },
+ "请用 --set COL=VAL 或 --set-null COL 指定要修改的列": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
+  ]
+ },
  "请等待当前操作完成": {
   "count": 1,
   "files": [
@@ -12120,6 +12610,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_data.py"
+  ]
+ },
+ "请输入 SQL 语句": {
+  "count": 1,
+  "files": [
+   "core/db/sql_guard.py"
   ]
  },
  "请输入 SQL 语句后执行": {
@@ -12144,6 +12640,36 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "读写": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "读写模式 · 写入需确认": {
+  "count": 1,
+  "files": [
+   "ui/db_editor.py"
+  ]
+ },
+ "读写模式下的增删改会记录在这里（只读查询不记录）。": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "读写模式：允许 INSERT / UPDATE / DELETE 直接改库；每次写入先记录审计。": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
+ "读写（可增删改）": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "读取 hosts 备份失败：{err}": {
@@ -12514,6 +13040,12 @@
    "core/ssh_manager.py"
   ]
  },
+ "这是查询语句，请在只读查询中执行": {
+  "count": 1,
+  "files": [
+   "core/db/facade.py"
+  ]
+ },
  "进程": {
   "count": 2,
   "files": [
@@ -12597,6 +13129,12 @@
    "ui/db_panel.py"
   ]
  },
+ "连接「{name}」将允许 INSERT / UPDATE / DELETE 直接修改数据库。\n每次写入都会先记录审计；无 WHERE 的整表删改需二次确认。\n\n确认切换为读写模式？": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
+  ]
+ },
  "连接发布源失败：{err}": {
   "count": 1,
   "files": [
@@ -12659,7 +13197,7 @@
    "cli_app/cmd_data.py"
   ]
  },
- "连接清单与只读浏览（MySQL / SQLite）": {
+ "连接清单与浏览（MySQL / SQLite）；默认只读，可切换为读写模式": {
   "count": 1,
   "files": [
    "ui/db_panel.py"
@@ -12706,6 +13244,12 @@
   "count": 1,
   "files": [
    "ui/sqlite_panel.py"
+  ]
+ },
+ "选择 SSH 私钥": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "选择一个版本查看更新内容": {
@@ -12773,6 +13317,12 @@
   "files": [
    "ui/ssh_panel.py",
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "通过 SSH 隧道连接（访问服务器内网数据库）": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "邮件": {
@@ -13033,6 +13583,12 @@
   "count": 1,
   "files": [
    "core/vhost_manager.py"
+  ]
+ },
+ "重复的列：{col}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_data.py"
   ]
  },
  "重新体检": {
@@ -13442,6 +13998,12 @@
    "core/crash_watchdog.py"
   ]
  },
+ "驱动以只读方式打开，无法写入": {
+  "count": 1,
+  "files": [
+   "core/db/sqlite_file.py"
+  ]
+ },
  "驻留字符串池：框架类名/数组键复用，默认 8M 对 Laravel 一类项目偏小": {
   "count": 1,
   "files": [
@@ -13482,6 +14044,12 @@
   "count": 1,
   "files": [
    "ui/php_panel_metrics.py"
+  ]
+ },
+ "默认数据库": {
+  "count": 1,
+  "files": [
+   "ui/db_panel.py"
   ]
  },
  "（systemd 写操作通常需要 root 或 polkit 授权）": {

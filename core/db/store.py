@@ -15,7 +15,7 @@ import uuid
 from core import app_paths, file_backup
 from core.i18n import t
 
-from .base import ENGINES
+from .base import ACCESS_MODES, ACCESS_READONLY, ENGINES
 
 CONNECTIONS_FILE = "db_connections.json"
 DATA_VERSION = 1
@@ -109,6 +109,7 @@ def public(conn: dict) -> dict:
                 ssh_secret_ok = bool((conn.get("ssh_key_path") or "").strip())
             ready = ready and bool(ssh_host and ssh_user and ssh_secret_ok)
     out["credential_ready"] = ready
+    out["access_mode"] = _access(conn)
     out["has_password"] = bool(conn.get("password"))
     out["has_ssh_password"] = bool(conn.get("ssh_password"))
     out["has_ssh_passphrase"] = bool(conn.get("ssh_passphrase"))
@@ -163,7 +164,17 @@ def validate(fields: dict, *, partial: bool = False) -> list[str]:
             ssh_auth = (fields.get("ssh_auth") or "key").strip().lower()
             if ssh_auth not in _SSH_AUTHS:
                 errs.append(t("SSH 认证方式必须是 key 或 password"))
+    if "access_mode" in fields and fields.get("access_mode") not in (None, ""):
+        mode = str(fields.get("access_mode")).strip().lower()
+        if mode not in ACCESS_MODES:
+            errs.append(t("访问模式必须是 readonly 或 readwrite"))
     return errs
+
+
+def _access(fields: dict) -> str:
+    """规范化访问模式；缺省或非法值一律视为只读（ADR 47：默认只读）。"""
+    mode = str(fields.get("access_mode") or ACCESS_READONLY).strip().lower()
+    return mode if mode in ACCESS_MODES else ACCESS_READONLY
 
 
 def add(fields: dict, *, dry_run: bool = False) -> dict:
@@ -276,6 +287,7 @@ def _normalize_new(fields: dict) -> dict:
         "socket": (fields.get("socket") or "").strip(),
         "path": (fields.get("path") or "").strip(),
         "mysql_cli": (fields.get("mysql_cli") or "").strip(),
+        "access_mode": _access(fields),
         **_normalize_ssh(fields, engine),
         "created_at": now,
         "updated_at": now,
@@ -302,6 +314,7 @@ def _normalize_existing(row: dict) -> dict:
         "socket": (row.get("socket") or "").strip(),
         "path": (row.get("path") or "").strip(),
         "mysql_cli": (row.get("mysql_cli") or "").strip(),
+        "access_mode": _access(row),
         **_normalize_ssh(row, engine),
         "created_at": row.get("created_at") or _now(),
         "updated_at": _now(),

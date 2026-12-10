@@ -60,7 +60,7 @@ class DbFilterComposeTest(unittest.TestCase):
         self.assertNotIn('text=t("加载表")', build)
         self.assertIn("_filter_col_cb", build)
         self.assertIn("EmptyState", build)
-        self.assertIn("写操作的审计会出现在这里", build)
+        self.assertIn("读写模式下的增删改会记录在这里", build)
         # 确认已使用 QueueDrainer 而不是手写轮询
         init_src = inspect.getsource(db_panel.DbPanel.__init__)
         self.assertIn("QueueDrainer", init_src)

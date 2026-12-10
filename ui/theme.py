@@ -223,6 +223,11 @@ def setup_style(root: tk.Misc) -> ttk.Style:
                     background=p["warn_bg"], foreground=p["warn"])
     style.configure("BannerErr.TLabel", font=font(FS_BODY, True),
                     background=p["err_bg"], foreground=p["err"])
+    # 数据库访问模式徽标：读写 = 红色强调（有写入风险）；只读 = 中性胶囊
+    style.configure("ModeRW.TLabel", font=font(FS_SMALL, True),
+                    background=p["err_bg"], foreground=p["err"], padding=(8, 3))
+    style.configure("ModeRO.TLabel", font=font(FS_SMALL, True),
+                    background=p["card_bg"], foreground=p["text_dim"], padding=(8, 3))
 
     # 按钮：常规按钮带细描边，主/危按钮为实心（层级更清楚）
     style.configure("TButton", font=font(FS_BODY), padding=(10, 5),

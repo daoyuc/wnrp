@@ -9,12 +9,15 @@ from typing import Optional
 from core.i18n import t
 from core.sqlite_manager import SqliteManager, format_value
 
+from . import sql_guard
 from .base import (
+    ACCESS_READWRITE,
     ColumnInfo,
     DriverError,
     Filter,
     IndexInfo,
     QueryResult,
+    ReadOnlyError,
     TableInfo,
     build_where,
     clamp_limit,
@@ -23,7 +26,8 @@ from .base import (
 
 
 class SqliteFileDriver:
-    def __init__(self, conn: dict):
+    def __init__(self, conn: dict, *, writable: bool = False):
+        """``writable=True`` 仅用于读写模式连接的写操作（ADR 47）；其余一律只读打开。"""
         self.conn = dict(conn)
         path = os.path.expanduser((conn.get("path") or "").strip())
         if not path:
@@ -33,7 +37,24 @@ class SqliteFileDriver:
         self.path = path
         self._mgr = SqliteManager()  # 不传 config，避免写 settings.sqlite_last_db
         try:
-            self._mgr.open(path)
+            self._mgr.open(path, writable=bool(writable))
+        except Exception as e:  # noqa: BLE001
+            raise DriverError(str(e)) from e
+
+    def close(self) -> None:
+        self._mgr.close()
+
+    def execute_write(self, sql: str, params=(), *, database: str = "",
+                      timeout: float = 30.0) -> int:
+        """执行单条参数化写语句，返回受影响行数（ADR 47）。"""
+        if (self.conn.get("access_mode") or "") != ACCESS_READWRITE:
+            raise ReadOnlyError()
+        if not self._mgr.writable:
+            raise ReadOnlyError(t("驱动以只读方式打开，无法写入"))
+        if not sql_guard.classify_sql(sql).is_write:
+            raise DriverError(t("仅允许 INSERT / UPDATE / DELETE / REPLACE"), kind="invalid_sql")
+        try:
+            return self._mgr.execute_write(sql, params, timeout=timeout)
         except Exception as e:  # noqa: BLE001
             raise DriverError(str(e)) from e
 

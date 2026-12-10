@@ -6,8 +6,6 @@
 """
 from __future__ import annotations
 
-import csv
-import io
 import os
 import shutil
 import subprocess
@@ -18,13 +16,16 @@ from typing import Optional
 from core import file_backup, process_utils
 from core.i18n import t
 
+from . import sql_guard
 from .base import (
+    ACCESS_READWRITE,
     SYSTEM_SCHEMAS_MYSQL,
     ColumnInfo,
     DriverError,
     Filter,
     IndexInfo,
     QueryResult,
+    ReadOnlyError,
     TableInfo,
     build_where,
     clamp_limit,
@@ -188,8 +189,8 @@ class MysqlCliDriver:
         fq = f"{quote_ident(db)}.{quote_ident(tbl)}"
         res = self._exec(f"SHOW CREATE TABLE {fq}", expect_table=True)
         if res.rows and len(res.rows[0]) >= 2:
-            # mysql --batch --raw may return literal \n in SHOW CREATE TABLE
-            return str(res.rows[0][1] or "").replace("\\n", "\n")
+            # --batch 的转义在 _parse_batch 里已还原，这里不再做字符串替换
+            return str(res.rows[0][1] or "")
         return ""
 
     def select_table(self, table: str, *, database: str = "",
@@ -234,6 +235,8 @@ class MysqlCliDriver:
         text = (sql or "").strip().rstrip(";")
         if not text or ";" in text:
             raise DriverError(t("只允许单条只读语句"))
+        if sql_guard.writes_file(text):
+            raise DriverError(t("禁止 INTO OUTFILE / DUMPFILE（服务端写文件）"))
         head = _first_keyword(text)
         if head not in ("select", "show", "describe", "desc", "explain", "with"):
             raise DriverError(t("自由 SQL 仅允许 SELECT / SHOW / DESCRIBE / EXPLAIN / WITH"))
@@ -253,6 +256,34 @@ class MysqlCliDriver:
         return res
 
     # ------------------------------------------------------------------ #
+    def execute_write(self, sql: str, params=(), *, database: str = "",
+                      timeout: float = 120.0) -> int:
+        """执行单条写语句，返回受影响行数（ADR 47）。
+
+        与语句同一次 mysql 调用里追加 ``SELECT ROW_COUNT()``：ROW_COUNT 是会话级的，
+        必须和写语句在同一会话里读取。``params`` 为 MySQL 不支持绑定，必须为空。
+        """
+        if (self.conn.get("access_mode") or "") != ACCESS_READWRITE:
+            raise ReadOnlyError()
+        if params:
+            raise DriverError(t("MySQL 写入不接受绑定参数"), kind="invalid_sql")
+        parts = sql_guard.split_statements(sql or "")
+        if len(parts) != 1:
+            raise DriverError(t("一次只能执行一条写语句（请逐条执行）"), kind="invalid_sql")
+        if not sql_guard.classify_sql(parts[0][2]).is_write:
+            raise DriverError(t("仅允许 INSERT / UPDATE / DELETE / REPLACE"), kind="invalid_sql")
+        # 换行隔开：语句末尾若是 -- 注释，直接拼 ; 会把 SELECT 吃进注释里
+        body = f"{parts[0][2]}\n;\nSELECT ROW_COUNT() AS affected_rows"
+        res = self._exec(body, expect_table=True, timeout=timeout, database=database)
+        try:
+            return int(res.rows[0][0]) if res.rows else 0
+        except (TypeError, ValueError, IndexError):
+            return 0
+
+    def close(self) -> None:
+        """mysql 客户端按调用启停，无常驻连接；保留接口与 SQLite 驱动对齐。"""
+        return None
+
     def _server_version(self) -> str:
         try:
             res = self._exec("SELECT VERSION()", expect_table=True)
@@ -339,20 +370,21 @@ class MysqlCliDriver:
             argv = [
                 self.cli,
                 f"--defaults-extra-file={cnf}",
+                # 不用 --raw：batch 模式会转义单元格内的 \n \t \\ 等，_parse_batch 才能按字面切行列
                 "--batch",
-                "--raw",
                 "--default-character-set=utf8mb4",
+                # 新客户端连老服务端（如 8.x 客户端 → 5.7）时连接字符集会协商成 utf8（mb3），
+                # 4 字节字符（emoji）会被输出为 ?；连接后显式 SET NAMES 才可靠（对同会话所有语句生效）
+                "--init-command=SET NAMES utf8mb4",
                 "-e", sql,
             ]
             db = (database or self.conn.get("database") or "").strip()
             if db:
                 argv.extend(["--database", db])
             try:
+                # 按字节读取、自行解码：text 模式的通用换行会把单元格里的裸 CR 当成换行，导致行错位
                 run_kw: dict = {
                     "capture_output": True,
-                    "text": True,
-                    "encoding": "utf-8",
-                    "errors": "replace",
                     "timeout": timeout,
                     "check": False,
                     "env": _clean_env(),
@@ -373,16 +405,13 @@ class MysqlCliDriver:
                 pass
 
         ms = (time.perf_counter() - t0) * 1000
-        err = (proc.stderr or "").strip()
+        err = _decode_output(proc.stderr).strip()
         if proc.returncode != 0:
             kind = "auth" if "Access denied" in err else "failed"
             raise DriverError(err or t("mysql 执行失败（退出码 {code}）",
                                        code=proc.returncode), kind=kind)
 
-        columns, rows = _parse_batch(proc.stdout or "")
-        if expect_table and not columns and not rows and (proc.stdout or "").strip():
-            # 某些 SHOW 在极老客户端上无表头；尽量兜住
-            pass
+        columns, rows = _parse_batch(_decode_output(proc.stdout))
         return QueryResult(columns=columns, rows=rows, elapsed_ms=round(ms, 1),
                            sql=sql, row_count=len(rows))
 
@@ -442,28 +471,63 @@ def _lit(value: str) -> str:
     return "'" + s + "'"
 
 
+# mysql --batch（非 raw）对单元格做的转义：\0 \b \n \r \t \Z \\（其它反斜杠原样保留）
+_BATCH_UNESCAPE = {"0": "\x00", "b": "\b", "n": "\n", "r": "\r", "t": "\t", "Z": "\x1a", "\\": "\\"}
+
+
+def _unescape_batch(cell: str) -> str:
+    """还原 ``mysql --batch`` 的单元格转义（从左到右扫描，避免 ``\\\\n`` 被误读成换行）。"""
+    if "\\" not in cell:
+        return cell
+    out: list[str] = []
+    i, n = 0, len(cell)
+    while i < n:
+        ch = cell[i]
+        if ch == "\\" and i + 1 < n and cell[i + 1] in _BATCH_UNESCAPE:
+            out.append(_BATCH_UNESCAPE[cell[i + 1]])
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _decode_output(data) -> str:
+    """子进程输出（bytes）按 UTF-8 解码；不做换行归一化，保留单元格里的原始字符。"""
+    if not data:
+        return ""
+    if isinstance(data, str):
+        return data
+    return data.decode("utf-8", errors="replace")
+
+
 def _parse_batch(text: str) -> tuple[list[str], list[list[str]]]:
-    """解析 ``mysql --batch`` 输出（TSV，首行表头）。"""
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    if not text.strip():
+    """解析 ``mysql --batch``（非 raw）输出：首行表头，制表符分列，换行分行，单元格反转义。
+
+    因为单元格内的换行 / 制表符都已被转义，原始输出里的换行只会是行分隔、制表符只会是列分隔，
+    所以按字面切分即可（不用 csv：单元格里的引号会吞掉后续内容）。
+    字段数与表头不一致时直接报错，而不是补空 / 截断：错位的行若被展示或用于写入，
+    行编辑 / 删除会定位到错误的主键（ADR 47）。
+    """
+    if not text or not text.strip():
         return [], []
-    reader = csv.reader(io.StringIO(text), delimiter="\t",
-                        quoting=csv.QUOTE_MINIMAL)
-    rows = list(reader)
-    if not rows:
-        return [], []
-    header = [c for c in rows[0]]
-    data = [list(r) for r in rows[1:]]
-    # 对齐列数
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    # 客户端不转义裸 CR / 退格 / Ctrl-Z，它们原样出现在单元格里；只有 Windows 文本模式下的
+    # CRLF 行尾才需要剥掉。列名不会以 CR 结尾，表头以 CR 结尾即视为 CRLF 输出。
+    if lines and lines[0].endswith("\r"):
+        lines = [ln[:-1] if ln.endswith("\r") else ln for ln in lines]
+    table = [[_unescape_batch(c) for c in line.split("\t")] for line in lines]
+    header = table[0]
     width = len(header)
-    fixed = []
-    for r in data:
-        if len(r) < width:
-            r = r + [""] * (width - len(r))
-        elif len(r) > width:
-            r = r[:width]
-        fixed.append(r)
-    return header, fixed
+    for idx, row in enumerate(table[1:], start=2):
+        if len(row) != width:
+            raise DriverError(
+                t("mysql 输出解析失败：第 {n} 行字段数与表头不一致（{got}/{want}），已中止以避免数据错位",
+                  n=idx, got=len(row), want=width),
+                kind="parse")
+    return header, table[1:]
 
 
 def _clean_env() -> dict:

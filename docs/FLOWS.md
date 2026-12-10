@@ -503,12 +503,29 @@ CLI 可先 `--dry-run`。GUI 嵌在 `SshPanel` Notebook，切主机不自动连�
 读/写连接（core/db/store，凭据在 db_connections.json，0600）
    → Driver：MysqlCliDriver（临时 --defaults-extra-file）或 SqliteFileDriver
    → 只读：databases / tables / columns / select_rows / query_sql
+   → 读写（ADR 47）：execute_sql_write / update_row / delete_rows（唯一写入入口 facade._run_write）
    → 审计浏览：core/db/audit.list_entries（db_audit/YYYY-MM.jsonl）
 ```
 
-**密码**：只经 `--password-stdin` 或（未来）面板输入，绝不进 argv。保存连接不做连通性校验。
-**自由 SQL**：仅单条 `SELECT/SHOW/DESCRIBE/EXPLAIN/WITH`；结构化 `--table` + `--filter` 是默认入口。
-**写路径（未开放）**：必须先 `audit.append` 成功才允许执行（ADR 28）；删除连接需 `--yes`。
+**密码**：只经 `--password-stdin` 或面板输入，绝不进 argv。保存连接不做连通性校验。
+**自由 SQL**：只读查询仅单条 `SELECT/SHOW/DESCRIBE/EXPLAIN/WITH`；结构化 `--table` + `--filter` 是默认入口。
+
+**访问模式（ADR 47）**：每条连接的 `access_mode` 默认 `readonly`，Driver 层对写入直接拒绝（`ReadOnlyError`）。切换为 `readwrite` 需要确认：GUI「编辑连接」弹警告框；CLI `db conn add|update --access readwrite --yes`（缺 `--yes` 不落盘）。读写连接在树上带 `⚠` 与「读写」标签，SQL 编辑器顶栏显示「读写模式 · 写入需确认」徽标。
+
+**写入流程（只有一条路径）**：
+
+```
+语句（sql_guard 分类）或行操作（writes.build_update / build_delete，只按主键）
+   → 门禁：access_mode == readwrite？--yes / 弹窗确认？无 WHERE 的整表需 --allow-full-table / 二次确认？
+   → --dry-run：只返回将执行的 SQL 与分类结果，结束（不触库、不写审计）
+   → audit.append(pending)：失败则中止（audit_failed），不执行
+   → Driver.execute_write：MySQL 为「语句 + SELECT ROW_COUNT()」同一会话；SQLite 为绑定参数 + 事务
+   → audit.append(ok | error)：ok 记录失败只给警告（写已生效）
+```
+
+**边界**：只允许 `INSERT / UPDATE / DELETE / REPLACE`（含 `WITH … DELETE`）；多语句、`INTO OUTFILE / DUMPFILE` 一律拒绝；不开放 DDL。删除连接需 `--yes`。
+
+**MySQL 读路径（ADR 47 ⑦）**：`mysql --batch`（不加 `--raw`）+ `--init-command=SET NAMES utf8mb4`；stdout 按字节读取后由 `core/db/mysql_cli.py::_parse_batch` 按字面切行列并还原转义。每行字段数与表头不一致时抛 `parse` 错误，不静默对齐。行编辑依赖解析出的主键定位行，因此这一层出错就会改错行。
 
 ---
 
@@ -529,4 +546,6 @@ CLI 可先 `--dry-run`。GUI 嵌在 `SshPanel` Notebook，切主机不自动连�
 | SSH 连上但远端执行没输出 | 看 `exit_status` 与 `stderr`（`exit_status=-1` 表示超时被截断）；`truncated=true` 说明超过 256 KB 上限 |
 | 键鼠统计一直显示「后台未运行」 | `<数据目录>/plugins/keymouse/daemon.log`（钩子是否被安全软件拦截）→ `daemon.lock` 的 PID 与 `daemon.heartbeat` 是否新鲜 → 设置页是否启用了「键鼠统计」模块（流程 8） |
 | `db` 提示找不到 mysql 客户端 | 装本机 MySQL/MariaDB 客户端，或给连接指定 `--mysql-cli`；也可用 `db conn suggest` 看本机实例草稿（流程 10） |
-| `db` 连上但查表失败 | MySQL 需 `--database`（或连接上预填 database）；自由 SQL 只允许只读单句；看 `error_kind`（auth / no_tool / timeout） |
+| `db` 连上但查表失败 | MySQL 需 `--database`（或连接上预填 database）；自由 SQL 只允许只读单句；看 `error_kind`（auth / no_tool / timeout / parse） |
+| `db` 读出的数据错位、或报「mysql 输出解析失败：字段数不一致」 | 不要直接改数据：解析层已中止以避免错位（ADR 47 ⑦）；检查 mysql 客户端版本与 `--init-command` 是否生效，再用 `db query` 对照原始值 |
+| `db` 写入报「只读模式」或「需要确认」 | 先看连接的访问模式（`db conn list` 中 `readonly` / `readwrite`）；读写需 `db conn update --access readwrite --yes`；写入需 `--yes`（先 `--dry-run` 预览）；无 WHERE 的 UPDATE / DELETE 还需 `--allow-full-table`；结果与失败原因见 `db audit list` |

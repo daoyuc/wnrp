@@ -429,6 +429,7 @@ def _db_conn_fields(a, *, require_engine: bool = False) -> dict:
         ("ssh_user", "ssh_user"),
         ("ssh_auth", "ssh_auth"),
         ("ssh_key_path", "ssh_key_path"),
+        ("access_mode", "access"),
     ):
         val = getattr(a, attr, None)
         if val is None:
@@ -467,8 +468,9 @@ def cmd_db_conn_list(a, r: Result) -> Result:
     r.data = out
     for c in out.get("connections") or []:
         eng = c.get("engine") or "?"
+        mode = c.get("access_mode") or "readonly"
         if eng == "sqlite":
-            r.say(f"{c.get('name')} · sqlite · {c.get('path') or '—'}")
+            r.say(f"{c.get('name')} · sqlite · {c.get('path') or '—'} · {mode}")
         else:
             ssh_tag = (
                 f" · via {c.get('ssh_user') or '?'}@{c.get('ssh_host')}"
@@ -477,7 +479,7 @@ def cmd_db_conn_list(a, r: Result) -> Result:
             r.say(f"{c.get('name')} · mysql · "
                   f"{c.get('user') or '?'}@{c.get('host')}:{c.get('port')}"
                   + (f"/{c.get('database')}" if c.get("database") else "")
-                  + ssh_tag)
+                  + ssh_tag + f" · {mode}")
     if not out.get("connections"):
         r.say("（无连接）")
     if out.get("mysql_cli"):
@@ -516,6 +518,7 @@ def cmd_db_conn_add(a, r: Result) -> Result:
         ssh_password=read_stdin_secret() if getattr(a, "ssh_password_stdin", False) else "",
         ssh_passphrase=read_stdin_secret() if getattr(a, "ssh_passphrase_stdin", False) else "",
         dry_run=bool(a.dry_run),
+        confirm=bool(getattr(a, "yes", False)),
     )
     if not res.ok:
         return res
@@ -539,6 +542,7 @@ def cmd_db_conn_update(a, r: Result) -> Result:
         r, facade.update_connection, a.target, fields,
         password=pwd, ssh_password=ssh_pwd, ssh_passphrase=ssh_pp,
         dry_run=bool(a.dry_run),
+        confirm=bool(getattr(a, "yes", False)),
     )
     if not res.ok:
         return res
@@ -684,6 +688,106 @@ def cmd_db_query(a, r: Result) -> Result:
     return r
 
 
+def _kv_pairs(items, flag: str) -> dict:
+    """解析重复的 COL=VAL 参数；值可为空串（按 split 第一个 = 切分）。"""
+    out: dict = {}
+    for raw in items or []:
+        if "=" not in raw:
+            raise ValueError(t("{flag} 格式应为 COL=VAL：{raw}", flag=flag, raw=raw))
+        col, val = raw.split("=", 1)
+        col = col.strip()
+        if not col:
+            raise ValueError(t("{flag} 缺少列名：{raw}", flag=flag, raw=raw))
+        if col in out:
+            raise ValueError(t("重复的列：{col}", col=col))
+        out[col] = val
+    return out
+
+
+def _say_write_result(r: Result) -> Result:
+    d = r.data or {}
+    if d.get("dry_run"):
+        r.say(t("[dry-run] 未执行。将执行：{sql}", sql=d.get("sql") or ""))
+        if d.get("full_table"):
+            r.note(t("该语句将影响整张表"))
+        return r
+    r.say(t("已执行 · 影响 {n} 行 · {ms} ms",
+            n=d.get("affected_rows"), ms=d.get("duration_ms")))
+    for w in d.get("warnings") or []:
+        r.note(w)
+    return r
+
+
+def cmd_db_write_sql(a, r: Result) -> Result:
+    from core.db import facade
+    res = _db_call(
+        r, facade.execute_sql_write, a.conn, a.sql,
+        database=a.database or "",
+        password=_db_password(a),
+        confirm=bool(a.yes),
+        dry_run=bool(a.dry_run),
+        allow_full_table=bool(a.allow_full_table),
+        trust_ssh=bool(getattr(a, "trust_ssh_host", False)),
+    )
+    if not res.ok:
+        return res
+    return _say_write_result(r)
+
+
+def cmd_db_row_update(a, r: Result) -> Result:
+    from core.db import facade
+    try:
+        pk = _kv_pairs(a.pk, "--pk")
+        values = _kv_pairs(a.sets, "--set")
+    except ValueError as e:
+        return r.fail(str(e))
+    for col in a.set_null or []:
+        col = (col or "").strip()
+        if not col:
+            return r.fail(t("--set-null 缺少列名"))
+        if col in values:
+            return r.fail(t("同一列不能同时 --set 与 --set-null：{col}", col=col))
+        values[col] = None
+    if not pk:
+        return r.fail(t("请用 --pk COL=VAL 指定主键列（须覆盖全部主键列）"))
+    if not values:
+        return r.fail(t("请用 --set COL=VAL 或 --set-null COL 指定要修改的列"))
+    res = _db_call(
+        r, facade.update_row, a.conn, a.table,
+        database=a.database or "",
+        pk=pk, values=values,
+        password=_db_password(a),
+        confirm=bool(a.yes),
+        dry_run=bool(a.dry_run),
+        trust_ssh=bool(getattr(a, "trust_ssh_host", False)),
+    )
+    if not res.ok:
+        return res
+    return _say_write_result(r)
+
+
+def cmd_db_row_delete(a, r: Result) -> Result:
+    from core.db import facade
+    try:
+        pk = _kv_pairs(a.pk, "--pk")
+    except ValueError as e:
+        return r.fail(str(e))
+    if not pk:
+        return r.fail(t("请用 --pk COL=VAL 指定主键列（须覆盖全部主键列）"))
+    res = _db_call(
+        r, facade.delete_rows, a.conn, a.table,
+        database=a.database or "",
+        pks=[pk],
+        password=_db_password(a),
+        confirm=bool(a.yes),
+        dry_run=bool(a.dry_run),
+        trust_ssh=bool(getattr(a, "trust_ssh_host", False)),
+    )
+    if not res.ok:
+        return res
+    return _say_write_result(r)
+
+
 def cmd_db_audit_list(a, r: Result) -> Result:
     from core.db import facade
     out = facade.list_audit(limit=a.limit, kind=a.kind or "",
@@ -788,7 +892,7 @@ def register_databases(sub) -> None:
     # db（数据库连接 / 只读浏览 / 审计；凭据独立存 db_connections.json，见 ADR 28）
     g = sub.add_parser(
         "db",
-        help="数据库连接与只读浏览（MySQL / SQLite；写路径后续接入审计）",
+        help="数据库连接与浏览（MySQL / SQLite；默认只读，读写模式下可写入，见 ADR 47）",
         parents=[COMMON],
     )
     objs = g.add_subparsers(dest="object", metavar="<object>")
@@ -829,6 +933,10 @@ def register_databases(sub) -> None:
                    action="store_true", help="从 stdin 读取 SSH 密码")
     p.add_argument("--ssh-passphrase-stdin", dest="ssh_passphrase_stdin",
                    action="store_true", help="从 stdin 读取 SSH 私钥口令")
+    p.add_argument("--access", choices=["readonly", "readwrite"], default=None,
+                   help="访问模式（默认 readonly；readwrite 允许写入，需 --yes）")
+    p.add_argument("--yes", action="store_true",
+                   help="确认以读写模式新建连接（非 dry-run 时 readwrite 必需）")
     p.add_argument("--dry-run", action="store_true", help="只校验不写入")
     p = _leaf(cs, "update", cmd_db_conn_update, "db.conn.update", "更新连接字段")
     p.add_argument("target", help="连接名或 id")
@@ -863,6 +971,10 @@ def register_databases(sub) -> None:
                    action="store_true", help="从 stdin 读取新 SSH 密码")
     p.add_argument("--ssh-passphrase-stdin", dest="ssh_passphrase_stdin",
                    action="store_true", help="从 stdin 读取新 SSH 私钥口令")
+    p.add_argument("--access", choices=["readonly", "readwrite"], default=None,
+                   help="访问模式：readonly / readwrite（切到读写需 --yes）")
+    p.add_argument("--yes", action="store_true",
+                   help="确认切换为读写模式（非 dry-run 时切到 readwrite 必需）")
     p.add_argument("--dry-run", action="store_true", help="只报告将改什么")
     p = _leaf(cs, "remove", cmd_db_conn_remove, "db.conn.remove",
               "删除连接（需 --yes）")
@@ -911,6 +1023,56 @@ def register_databases(sub) -> None:
     p.add_argument("--offset", type=int, default=0, help="跳过前 N 行")
     p.add_argument("--password-stdin", action="store_true",
                    help="临时覆盖密码（从 stdin 读）")
+
+    # 写路径（ADR 47）：连接须为读写模式；每条写都先落审计，再执行
+    wg = objs.add_parser("write", help="读写模式：执行单条 INSERT / UPDATE / DELETE（连接须为读写模式）")
+    wsub = wg.add_subparsers(dest="action", metavar="<action>")
+    p = _leaf(wsub, "sql", cmd_db_write_sql, "db.write.sql",
+              "执行单条写语句（每次只能一条；无 WHERE 的 UPDATE/DELETE 需 --allow-full-table）")
+    p.add_argument("--conn", required=True, help="连接名或 id（须为读写模式）")
+    p.add_argument("--sql", required=True, help="单条写语句（建议加引号）")
+    p.add_argument("--database", default="", help="数据库名（mysql）")
+    p.add_argument("--allow-full-table", action="store_true",
+                   help="允许无 WHERE 的 UPDATE / DELETE（会影响整张表）")
+    p.add_argument("--password-stdin", action="store_true",
+                   help="临时覆盖密码（从 stdin 读）")
+    p.add_argument("--trust-ssh-host", dest="trust_ssh_host", action="store_true",
+                   help="首次通过 SSH 隧道连接时确认并保存主机指纹")
+    p.add_argument("--dry-run", action="store_true", help="只报告将执行的语句，不触库")
+    p.add_argument("--yes", action="store_true", help="确认执行写操作")
+
+    rg = objs.add_parser("row", help="行级编辑：按主键定位一行（连接须为读写模式）")
+    rsub = rg.add_subparsers(dest="action", metavar="<action>")
+    p = _leaf(rsub, "update", cmd_db_row_update, "db.row.update",
+              "按主键更新一行（只写 --set / --set-null 指定的列）")
+    p.add_argument("--conn", required=True, help="连接名或 id（须为读写模式）")
+    p.add_argument("--table", required=True, help="表名（须有主键）")
+    p.add_argument("--database", default="", help="数据库名（mysql）")
+    p.add_argument("--pk", action="append", default=[], metavar="COL=VAL",
+                   help="主键列及值（可重复；须覆盖全部主键列）")
+    p.add_argument("--set", dest="sets", action="append", default=[], metavar="COL=VAL",
+                   help="要写入的列及新值（可重复）")
+    p.add_argument("--set-null", dest="set_null", action="append", default=[],
+                   metavar="COL", help="把列设为 NULL（可重复）")
+    p.add_argument("--password-stdin", action="store_true",
+                   help="临时覆盖密码（从 stdin 读）")
+    p.add_argument("--trust-ssh-host", dest="trust_ssh_host", action="store_true",
+                   help="首次通过 SSH 隧道连接时确认并保存主机指纹")
+    p.add_argument("--dry-run", action="store_true", help="只报告将执行的语句，不触库")
+    p.add_argument("--yes", action="store_true", help="确认执行写操作")
+    p = _leaf(rsub, "delete", cmd_db_row_delete, "db.row.delete",
+              "按主键删除一行（多行请用 db write sql 写 WHERE）")
+    p.add_argument("--conn", required=True, help="连接名或 id（须为读写模式）")
+    p.add_argument("--table", required=True, help="表名（须有主键）")
+    p.add_argument("--database", default="", help="数据库名（mysql）")
+    p.add_argument("--pk", action="append", default=[], metavar="COL=VAL",
+                   help="主键列及值（可重复；须覆盖全部主键列）")
+    p.add_argument("--password-stdin", action="store_true",
+                   help="临时覆盖密码（从 stdin 读）")
+    p.add_argument("--trust-ssh-host", dest="trust_ssh_host", action="store_true",
+                   help="首次通过 SSH 隧道连接时确认并保存主机指纹")
+    p.add_argument("--dry-run", action="store_true", help="只报告将执行的语句，不触库")
+    p.add_argument("--yes", action="store_true", help="确认执行写操作")
 
     ag = objs.add_parser("audit", help="写操作审计（只读浏览）")
     aus = ag.add_subparsers(dest="action", metavar="<action>")

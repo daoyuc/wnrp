@@ -99,6 +99,14 @@ def _readonly_uri(path: str) -> str:
     return "file://" + quote(p) + "?mode=ro"
 
 
+def _writable_uri(path: str) -> str:
+    """生成可读写 URI（仅用于读写模式连接的写操作；文件必须已存在）。"""
+    p = os.path.abspath(path).replace("\\", "/")
+    if not p.startswith("/"):
+        p = "/" + p
+    return "file://" + quote(p) + "?mode=rw"
+
+
 def _strip_leading_comments(sql: str) -> str:
     """去掉开头的空白与 ``--`` / ``/* */`` 注释，便于识别语句类型。"""
     s = (sql or "").lstrip()
@@ -134,6 +142,7 @@ class SqliteManager:
         self.roots = list(roots) if roots else [WNRP_ROOT]
         self._conn: sqlite3.Connection | None = None
         self._path = ""
+        self._writable = False
         self._lock = threading.RLock()
 
     # ---- 最近打开的数据库（跨会话记忆） ----
@@ -155,6 +164,11 @@ class SqliteManager:
     @property
     def is_open(self) -> bool:
         return self._conn is not None
+
+    @property
+    def writable(self) -> bool:
+        """当前连接是否以可写方式打开（默认只读；仅读写模式的写操作会打开）。"""
+        return self._conn is not None and self._writable
 
     def _require(self) -> sqlite3.Connection:
         if self._conn is None:
@@ -190,16 +204,24 @@ class SqliteManager:
         return sorted(found)
 
     # ---- 打开 / 关闭 ----
-    def open(self, path: str) -> None:
-        """以只读方式打开数据库；失败抛 sqlite3.Error / FileNotFoundError。"""
+    def open(self, path: str, *, writable: bool = False) -> None:
+        """打开数据库；默认只读（``mode=ro`` + ``query_only``）。
+
+        ``writable=True`` 仅供读写模式连接的写操作使用（ADR 47），失败抛 sqlite3.Error /
+        FileNotFoundError。
+        """
         full = os.path.abspath(path)
         if not os.path.isfile(full):
             raise FileNotFoundError(t("文件不存在：{path}", path=full))
         self.close()
         try:
-            conn = sqlite3.connect(_readonly_uri(full), uri=True, timeout=5.0,
-                                   check_same_thread=False)
-            conn.execute("PRAGMA query_only = 1")
+            if writable:
+                conn = sqlite3.connect(_writable_uri(full), uri=True, timeout=5.0,
+                                       check_same_thread=False)
+            else:
+                conn = sqlite3.connect(_readonly_uri(full), uri=True, timeout=5.0,
+                                       check_same_thread=False)
+                conn.execute("PRAGMA query_only = 1")
             conn.execute("SELECT count(*) FROM sqlite_master")
         except sqlite3.Error as e:
             msg = str(e).lower()
@@ -210,6 +232,7 @@ class SqliteManager:
         with self._lock:
             self._conn = conn
             self._path = full
+            self._writable = writable
         self.remember(full)
 
     def close(self) -> None:
@@ -221,6 +244,7 @@ class SqliteManager:
                     pass
             self._conn = None
             self._path = ""
+            self._writable = False
 
     # ---- 结构 ----
     def tables(self) -> list:
@@ -278,6 +302,30 @@ class SqliteManager:
             raise ValueError(
                 t("仅支持查询语句（SELECT / WITH / PRAGMA / EXPLAIN / VALUES）。"))
         return self._run(sql, limit, timeout, offset)
+
+    def execute_write(self, sql: str, params=(),
+                      timeout: float = QUERY_TIMEOUT) -> int:
+        """执行单条参数化写语句并提交；返回受影响行数。
+
+        只能在以 ``writable=True`` 打开的连接上调用（ADR 47），否则抛
+        ``sqlite3.OperationalError``。语句类型由调用方（facade）先行校验。
+        """
+        with self._lock:
+            conn = self._require()
+            if not self._writable:
+                raise sqlite3.OperationalError(t("当前连接为只读打开，无法写入"))
+            deadline = time.monotonic() + max(0.5, float(timeout))
+            conn.set_progress_handler(
+                lambda: 1 if time.monotonic() > deadline else 0, 20000)
+            try:
+                cur = conn.execute(sql, tuple(params or ()))
+                conn.commit()
+                return max(0, int(cur.rowcount or 0))
+            except sqlite3.Error:
+                conn.rollback()
+                raise
+            finally:
+                conn.set_progress_handler(None, 0)
 
     def _run(self, sql: str, limit: int, timeout: float,
              offset: int = 0) -> QueryResult:

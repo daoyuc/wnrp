@@ -44,7 +44,8 @@ python3 cli.py mcp serve      # stdio + JSON-RPC 2.0，供 Claude / Cursor 等 M
 
 ## 安全约束（必须遵守）
 
-- **写操作先 `--dry-run`**：`site create`、`site remove`、`config set`、`php port --set`、`php ext-set`、`hosts add/remove`、`services *-all` 都支持，只报告将做什么。
+- **写操作先 `--dry-run`**：`site create`、`site remove`、`config set`、`php port --set`、`php ext-set`、`hosts add/remove`、`services *-all`、`db write sql`、`db row update/delete` 都支持，只报告将做什么。
+- **数据库读写模式（ADR 47）**：连接默认 `readonly`，Driver 层拒绝写入。把连接切为 `readwrite`（`db conn add|update --access readwrite --yes`）是**用户的决策**，AI 代理不得擅自执行，除非用户明确要求；写入须 `--yes`，整表操作须 `--allow-full-table`，行级操作只按主键（无主键表拒绝）；每次写入先落审计（`db_audit/`），不要绕过 `core/db/facade.py` 直调 Driver。
 - **删除必须 `--yes`**；Redis `FLUSHALL/FLUSHDB/SHUTDOWN/SLAVEOF/REPLICAOF/DEBUG` 必须 `--force`。
 - **写 hosts 必须显式 `--hosts`**（会触发系统授权弹窗，无 TTY 时可能失败）。
 - **不要编辑 `ui/` 下代码来做自动化**；也不要在脚本里 import `ui/*`（会拉起 tkinter）。
@@ -92,6 +93,11 @@ python3 cli.py db conn add --name app --engine sqlite --path ~/www/app/database.
 python3 cli.py db tables --conn local --database app --json
 python3 cli.py db query --conn local --table users --filter 'status=eq:active' --limit 50 --json
 python3 cli.py db audit list --limit 20 --json
+# 读写模式（ADR 47）：连接默认 readonly；切换读写与写入都要 --yes；写入先 --dry-run；无 WHERE 的 UPDATE/DELETE 需 --allow-full-table
+python3 cli.py db conn update app --access readwrite --dry-run --json
+python3 cli.py db write sql --conn app --database app --sql "UPDATE users SET status='x' WHERE id=1" --dry-run --json
+python3 cli.py db row update --conn app --database app --table users --pk id=1 --set status=x --dry-run --json
+python3 cli.py db row delete --conn app --database app --table users --pk id=1 --dry-run --json
 
 # hosts 写入前会自动备份为 <hosts>.phpvm.bak，可整文件还原
 python3 cli.py hosts restore --dry-run
@@ -190,7 +196,7 @@ python3 cli.py nginx test                # 任何改配置后都建议先跑
   - 建站流程只有一个实现：`core/site_service.py`（证书 → 写 vhost → 补 include → `nginx -t` → hosts → 重载 + 回滚），CLI 与 GUI 向导都调它
   - 文件安全落盘统一走 `core/file_backup.py`（写配置前必 `.bak`，私有文件权限 `set_secret_permissions`，原子 JSON 写 `atomic_write_json`）
   - SSH 管理：`core/ssh_store.py`（主机凭据 + 片段持久化，不碰 paramiko）与 `core/ssh_manager.py`（paramiko 传输，函数内导入），面板 `ui/ssh_panel.py`；凭据在 `ssh_hosts.json`（0600），片段在 `settings.ssh_snippets`
-  - 数据库连接 / 只读浏览：`core/db/`（`store` / `audit` / `mysql_cli` / `sqlite_file` / `facade`），面板 `ui/db_panel.py`（模块 key=`db`，须进 `_refresh_panels()`），CLI `db` 分组；凭据在 `db_connections.json`（0600），审计在 `db_audit/`；写路径必须先 `audit.append`（ADR 28）
+  - 数据库连接 / 只读浏览：`core/db/`（`store` / `audit` / `mysql_cli` / `sqlite_file` / `facade`），面板 `ui/db_panel.py`（模块 key=`db`，须进 `_refresh_panels()`），CLI `db` 分组；凭据在 `db_connections.json`（0600），审计在 `db_audit/`；读写模式按连接开启（`access_mode`，默认 `readonly`，ADR 47）：语句分类在 `sql_guard.py`，行级构造在 `writes.py`，写入唯一入口 `facade._run_write`（先 `audit.append(pending)` 再执行，ADR 28）；面板行编辑 / 写确认在 `db_panel.py`，读写徽标在 `db_editor.py`
   - `core/plugins/` 插件注册表与内置插件（声明式 `MANIFEST`，只声明面板路径、不 import `ui/*`）；运行期数据在 `<数据目录>/plugins/keymouse/`，不入库
 - `ui/plugins/` 插件面板（由主窗口延迟导入）：新增面板必须实现 `auto_refresh()` / `refresh_theme()`，`core` 不得反向依赖它
 - `tests/` 单元测试（标准库 unittest）：`python -m unittest discover -s tests -t .`；其中 `tests/test_architecture.py` 守护分层/无环 DAG/`DEFAULT_SETTINGS`/基础设施单一权威源/UI 与 CLI 契约，`tests/test_docs.py` 守护文档（链接 / 引用的代码路径 / `docs/CLI.md` 与代码一致性 / Markdown 表格列数），`tests/test_main_window_smoke.py` 真建一次主窗口（守 GUI 启动崩溃，无显示环境自动跳过）；`tests/test_regression_guard.py` 字节码级检查所有模块引用的全局名都可解析（守漏导入，如 `IS_WIN`），并含变异自检；`tests/test_plugin_smoke.py` 校验每个插件的 MANIFEST / 面板 / 后台入口可解析；Tk 测试统一用 `tests/tk_support.py`（`has_display` / `new_root` / `destroy_root` / `gc_paused`），新增 Tk 测试不要再手写 root 生命周期

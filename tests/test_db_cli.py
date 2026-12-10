@@ -146,6 +146,137 @@ class DbCliTest(_Lang):
         res = self.run_cli(["db", "conn", "update", "local"])
         self.assertFalse(res.ok)
 
+    # ---- 读写模式（ADR 47）：默认只读，切换与写入都要显式确认 ----
+
+    def _add_sqlite(self, name, access=None):
+        argv = ["db", "conn", "add", "--name", name, "--engine", "sqlite", "--path", self.db]
+        if access:
+            argv += ["--access", access, "--yes"]
+        res = self.run_cli(argv)
+        self.assertTrue(res.ok, res.data)
+        return res
+
+    def _cell(self, row_id):
+        conn = sqlite3.connect(self.db)
+        try:
+            return conn.execute("SELECT name FROM t WHERE id = ?", (row_id,)).fetchone()
+        finally:
+            conn.close()
+
+    def _row_count(self):
+        conn = sqlite3.connect(self.db)
+        try:
+            return conn.execute("SELECT COUNT(*) FROM t").fetchone()[0]
+        finally:
+            conn.close()
+
+    def test_parser_command_ids_readwrite(self):
+        cases = {
+            ("db", "write", "sql"): ("db.write.sql",
+                                     ["--conn", "x", "--sql", "DELETE FROM t WHERE id=1"]),
+            ("db", "row", "update"): ("db.row.update",
+                                      ["--conn", "x", "--table", "t", "--pk", "id=1"]),
+            ("db", "row", "delete"): ("db.row.delete",
+                                      ["--conn", "x", "--table", "t", "--pk", "id=1"]),
+        }
+        for argv, (cmd, extra) in cases.items():
+            ns = cli.build_parser().parse_args(list(argv) + extra)
+            self.assertEqual(ns.command, cmd)
+
+    def test_conn_add_defaults_to_readonly(self):
+        res = self._add_sqlite("app")
+        self.assertEqual(res.data["connection"]["access_mode"], "readonly")
+
+    def test_switch_to_readwrite_requires_yes(self):
+        self._add_sqlite("app")
+        res = self.run_cli(["db", "conn", "update", "app", "--access", "readwrite"])
+        self.assertFalse(res.ok)
+        self.assertEqual(store.get("app")["access_mode"], "readonly")
+
+    def test_switch_to_readwrite_with_yes(self):
+        self._add_sqlite("app")
+        res = self.run_cli(["db", "conn", "update", "app", "--access", "readwrite", "--yes"])
+        self.assertTrue(res.ok)
+        self.assertEqual(store.get("app")["access_mode"], "readwrite")
+
+    def test_write_refused_on_readonly_connection(self):
+        self._add_sqlite("app")
+        res = self.run_cli(["db", "write", "sql", "--conn", "app",
+                            "--sql", "UPDATE t SET name='x' WHERE id=1", "--yes"])
+        self.assertFalse(res.ok)
+        self.assertEqual(res.data.get("error_kind"), "readonly")
+        self.assertEqual(self._cell(1), ("a",))
+
+    def test_write_requires_yes(self):
+        self._add_sqlite("app", access="readwrite")
+        res = self.run_cli(["db", "write", "sql", "--conn", "app",
+                            "--sql", "UPDATE t SET name='x' WHERE id=1"])
+        self.assertFalse(res.ok)
+        self.assertEqual(self._cell(1), ("a",))
+
+    def test_write_dry_run_changes_nothing_and_does_not_audit(self):
+        self._add_sqlite("app", access="readwrite")
+        res = self.run_cli(["db", "write", "sql", "--conn", "app",
+                            "--sql", "UPDATE t SET name='x' WHERE id=1", "--dry-run"])
+        self.assertTrue(res.ok)
+        self.assertTrue(res.data.get("dry_run"))
+        self.assertEqual(self._cell(1), ("a",))
+        self.assertEqual(self.run_cli(["db", "audit", "list"]).data["count"], 0)
+
+    def test_write_with_yes_executes_and_audits(self):
+        self._add_sqlite("app", access="readwrite")
+        res = self.run_cli(["db", "write", "sql", "--conn", "app",
+                            "--sql", "UPDATE t SET name='x' WHERE id=1", "--yes"])
+        self.assertTrue(res.ok, res.data)
+        self.assertEqual(res.data["affected_rows"], 1)
+        self.assertEqual(self._cell(1), ("x",))
+        entries = self.run_cli(["db", "audit", "list"]).data["entries"]
+        self.assertEqual([e["result"] for e in entries[:2]], ["ok", "pending"])
+        self.assertEqual(entries[0]["kind"], "dml.update")
+
+    def test_full_table_delete_needs_allow_flag(self):
+        self._add_sqlite("app", access="readwrite")
+        res = self.run_cli(["db", "write", "sql", "--conn", "app",
+                            "--sql", "DELETE FROM t", "--yes"])
+        self.assertFalse(res.ok)
+        self.assertEqual(self._row_count(), 1)
+        res = self.run_cli(["db", "write", "sql", "--conn", "app", "--sql", "DELETE FROM t",
+                            "--allow-full-table", "--yes"])
+        self.assertTrue(res.ok, res.data)
+        self.assertEqual(self._row_count(), 0)
+
+    def test_row_update_by_primary_key(self):
+        self._add_sqlite("app", access="readwrite")
+        res = self.run_cli(["db", "row", "update", "--conn", "app", "--table", "t",
+                            "--pk", "id=1", "--set", "name=ZZ", "--yes"])
+        self.assertTrue(res.ok, res.data)
+        self.assertEqual(self._cell(1), ("ZZ",))
+
+    def test_row_update_set_null(self):
+        self._add_sqlite("app", access="readwrite")
+        res = self.run_cli(["db", "row", "update", "--conn", "app", "--table", "t",
+                            "--pk", "id=1", "--set-null", "name", "--yes"])
+        self.assertTrue(res.ok, res.data)
+        self.assertEqual(self._cell(1), (None,))
+
+    def test_row_update_refused_on_readonly(self):
+        self._add_sqlite("app")
+        res = self.run_cli(["db", "row", "update", "--conn", "app", "--table", "t",
+                            "--pk", "id=1", "--set", "name=ZZ", "--yes"])
+        self.assertFalse(res.ok)
+        self.assertEqual(self._cell(1), ("a",))
+
+    def test_row_delete_requires_yes_then_deletes(self):
+        self._add_sqlite("app", access="readwrite")
+        res = self.run_cli(["db", "row", "delete", "--conn", "app", "--table", "t",
+                            "--pk", "id=1"])
+        self.assertFalse(res.ok)
+        self.assertEqual(self._row_count(), 1)
+        res = self.run_cli(["db", "row", "delete", "--conn", "app", "--table", "t",
+                            "--pk", "id=1", "--yes"])
+        self.assertTrue(res.ok, res.data)
+        self.assertEqual(self._row_count(), 0)
+
 
 class CredentialBoundaryTest(unittest.TestCase):
     def test_backup_bundle_never_touches_db_credentials(self):

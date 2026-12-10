@@ -16,6 +16,8 @@ import re
 from typing import Any, Sequence
 
 from core.db.base import quote_ident
+# 语句切分只保留 core 一份实现（读写判定与 SQL 切分必须一致，ADR 47）
+from core.db.sql_guard import split_statements  # noqa: F401  (re-export for ui.db_editor)
 
 SQL_KEYWORDS: frozenset[str] = frozenset({
     "SELECT", "FROM", "WHERE", "AND", "OR", "NOT", "IN", "IS", "NULL",
@@ -55,61 +57,6 @@ _CLAUSE_RE = re.compile(
     r"SELECT|FROM|WHERE|HAVING|LIMIT|OFFSET|JOIN|UNION|SET|VALUES)\b",
     re.IGNORECASE,
 )
-
-
-def split_statements(sql: str) -> list[tuple[int, int, str]]:
-    """按顶层分号切分 SQL，返回 ``[(start, end, stripped_sql), ...]``。
-
-    正确忽略单/双引号字符串、反引号标识符、``--`` / ``#`` 单行注释与 ``/* */`` 块注释。
-    """
-    text = sql or ""
-    n = len(text)
-    out: list[tuple[int, int, str]] = []
-    stmt_start = 0
-    i = 0
-    while i < n:
-        ch = text[i]
-        # 单行注释 -- 或 #
-        if (ch == "-" and i + 1 < n and text[i + 1] == "-") or ch == "#":
-            nl = text.find("\n", i)
-            i = n if nl < 0 else nl + 1
-            continue
-        # 块注释 /* ... */
-        if ch == "/" and i + 1 < n and text[i + 1] == "*":
-            end = text.find("*/", i + 2)
-            i = n if end < 0 else end + 2
-            continue
-        # 字符串 / 反引号标识符
-        if ch in ("'", '"', "`"):
-            quote = ch
-            i += 1
-            while i < n:
-                c = text[i]
-                if c == "\\" and quote != "`" and i + 1 < n:
-                    i += 2
-                    continue
-                if c == quote:
-                    if i + 1 < n and text[i + 1] == quote:
-                        i += 2
-                        continue
-                    i += 1
-                    break
-                i += 1
-            continue
-        # 顶层分号
-        if ch == ";":
-            piece = text[stmt_start:i].strip()
-            if piece:
-                out.append((stmt_start, i, piece))
-            stmt_start = i + 1
-            i += 1
-            continue
-        i += 1
-
-    tail = text[stmt_start:].strip()
-    if tail:
-        out.append((stmt_start, n, tail))
-    return out
 
 
 def extract_statement_at(sql: str, cursor_offset: int) -> str:
@@ -230,8 +177,8 @@ def generate_sql(kind: str, table: str, *, database: str = "",
         if col_list:
             cols = ", ".join(col_list)
             vals = ", ".join(["''"] * len(col_list))
-            return f"-- 提示：当前面板为只读模式，此模板仅供复制使用\nINSERT INTO {fq} ({cols})\nVALUES ({vals});"
-        return f"-- 提示：当前面板为只读模式，此模板仅供复制使用\nINSERT INTO {fq} ()\nVALUES ();"
+            return f"-- 提示：只读连接不会执行写入；读写连接执行前请替换占位值\nINSERT INTO {fq} ({cols})\nVALUES ({vals});"
+        return f"-- 提示：只读连接不会执行写入；读写连接执行前请替换占位值\nINSERT INTO {fq} ()\nVALUES ();"
     if kind == "explain":
         return f"EXPLAIN SELECT *\nFROM {fq}\nLIMIT 100;"
     if kind == "ddl":

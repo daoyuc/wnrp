@@ -29,7 +29,7 @@
 | **SQLite 面板** | 自动发现库文件（含各站点 root）、表/视图与结构浏览、只读查询（mode=ro + query_only + 关键字白名单，500 行上限、10s 超时）、记忆上次库 | `core/sqlite_manager.py`、`ui/sqlite_panel.py` |
 | Redis | 多实例发现与启停、信息卡与日志、**命令执行**（DB 0–15、6 个危险命令确认）、**DB 键空间柱状图** | `core/redis_manager.py`、`ui/redis_panel.py` |
 | **MySQL** | 实例发现（my.ini 解析端口/数据目录）；**Windows 服务优先**控制（`sc`/`net`，非管理员禁用启停并提示，进程模式兜底）；状态卡、错误日志 tail、配置与数据目录直达 | `core/mysql_manager.py`、`ui/mysql_panel.py` |
-| **数据库连接 / 只读浏览** | 连接清单（MySQL / SQLite，凭据独立 `db_connections.json` 0600）；库 / 表 / 列浏览、列筛选分页、受控自由只读 SQL；审计浏览；CLI `db` 分组 + GUI `ui/db_panel.py`（模块 `db`）；受控写后续 | `core/db/`、`ui/db_panel.py`、`cli.py` 的 `db` 分组（ADR 28） |
+| **数据库连接 / 只读浏览** | 连接清单（MySQL / SQLite，凭据独立 `db_connections.json` 0600）；库 / 表 / 列浏览、列筛选分页、受控自由只读 SQL；审计浏览；CLI `db` 分组 + GUI `ui/db_panel.py`（模块 `db`）；按连接的读写模式（默认只读，DML only，先审计再执行，ADR 47） | `core/db/`、`ui/db_panel.py`、`cli_app/cmd_data.py` 的 `db` 分组（ADR 28、ADR 47） |
 | **HTTPS 证书** | 探测 openssl / mkcert → 为站点生成证书（`<nginx>/SSL/`）+ 443 模板变体；未检测到工具时禁用选项并给安装指引 | `core/cert_manager.py`、`core/site_templates.py`、`ui/site_wizard.py` |
 | **服务编排** | 一键全启停（PHP → Redis → MySQL → Nginx，反向停止）+ **自动启动时的 PHP 范围可选**（仅最新 / 站点引用+最新 / 跟随 cmd / 全部，默认仅最新）+ 「打开终端」（PATH 前置所选 PHP 版本） | `core/service_group.py`、`pu.open_terminal`、`ui/php_panel.py`、`ui/main_window.py` |
 | **模块开关** | 功能模块可勾选（设置页「功能模块」）：停用的模块不创建页签、不实例化 manager、不导入其代码；PHP/Nginx/站点映射 为刚需不可取消 | `core/modules.py`、`main.py`、`ui/main_window.py` |
@@ -167,7 +167,7 @@
 - hosts 分节管理 UI（按项目分组、一键 on/off 某段）
 - 服务化 `sc create`（Windows 把 php-cgi 注册成系统服务）
 - SQLite SQL 导出（面板当前只支持 CSV，见 P2-4）
-- 受控数据库写（DML / DDL；必须先落审计，ADR 28；面板目前只读）
+- 数据库 DDL（建表 / 改表 / 删表）：未开放；DML 已按连接启用读写模式（ADR 47），DDL 需另行设计审计与补偿提示（ADR 28 ⑤）
 - macOS 菜单栏托盘（纯标准库实现成本高，倾向「不做」，或改用状态栏入口替代）
 
 > 已移出候选：轻量资源监控（`core/resource_monitor.py` + 总览面板已实现）、配置迁移 / 备份导出（`backup export/restore` 已实现）。

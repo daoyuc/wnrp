@@ -34,7 +34,7 @@
 | `backup` | 环境备份与迁移（仅配置，不含数据库数据） | `export` · `restore` |
 | `certs` | 站点证书：到期查询（只读）与托管证书续签 | `list` · `renew` |
 | `config` | 配置读写（config.json） | `get` · `list` · `set` |
-| `db` | 数据库连接与只读浏览（MySQL / SQLite；写路径后续接入审计） | `audit`（`list`） · `columns` · `conn`（`add` · `list` · `remove` · `suggest` · `test` · `update`） · `databases` · `query` · `tables` |
+| `db` | 数据库连接与浏览（MySQL / SQLite；默认只读，读写模式下可写入，见 ADR 47） | `audit`（`list`） · `columns` · `conn`（`add` · `list` · `remove` · `suggest` · `test` · `update`） · `databases` · `query` · `row`（`delete` · `update`） · `tables` · `write`（`sql`） |
 | `diag` | 一键体检 / 502 诊断（只读） | `all` · `site` |
 | `env` | 输出全部服务快照（nginx / PHP / Redis / MySQL） | — |
 | `errors` | PHP 错误日志（只读尾部） | `report` |
@@ -140,7 +140,7 @@
 | `<value>` | 是 |  | 新值（true/false/null/整数/JSON 数组/字符串） |
 | `--dry-run` |  |  | 只报告将做什么 |
 
-## `db` — 数据库连接与只读浏览（MySQL / SQLite；写路径后续接入审计）
+## `db` — 数据库连接与浏览（MySQL / SQLite；默认只读，读写模式下可写入，见 ADR 47）
 
 ### `db audit` — 写操作审计（只读浏览）
 
@@ -169,12 +169,12 @@
 
 | 子动作 | 说明 | 参数 |
 |---|---|---|
-| `add` | 新增连接（密码从 stdin 读，不进命令行历史） | `--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--ssh`、`--ssh-host`、`--ssh-port`、`--ssh-user`、`--ssh-auth`、`--ssh-key-path`、`--ssh-password-stdin`、`--ssh-passphrase-stdin`、`--dry-run` |
+| `add` | 新增连接（密码从 stdin 读，不进命令行历史） | `--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--ssh`、`--ssh-host`、`--ssh-port`、`--ssh-user`、`--ssh-auth`、`--ssh-key-path`、`--ssh-password-stdin`、`--ssh-passphrase-stdin`、`--access`、`--yes`、`--dry-run` |
 | `list` | 列出已保存连接 | — |
 | `remove` | 删除连接（需 --yes） | `<target>`、`--yes`、`--dry-run` |
 | `suggest` | 根据本机 MySQL 实例给出可添加的连接草稿 | — |
 | `test` | 测试连接 | `<target>`、`--password-stdin`、`--trust-ssh-host` |
-| `update` | 更新连接字段 | `<target>`、`--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--ssh`、`--no-ssh`、`--ssh-host`、`--ssh-port`、`--ssh-user`、`--ssh-auth`、`--ssh-key-path`、`--ssh-password-stdin`、`--ssh-passphrase-stdin`、`--dry-run` |
+| `update` | 更新连接字段 | `<target>`、`--name`、`--engine`、`--host`、`--port`、`--user`、`--database`、`--socket`、`--path`、`--mysql-cli`、`--password-stdin`、`--ssh`、`--no-ssh`、`--ssh-host`、`--ssh-port`、`--ssh-user`、`--ssh-auth`、`--ssh-key-path`、`--ssh-password-stdin`、`--ssh-passphrase-stdin`、`--access`、`--yes`、`--dry-run` |
 
 ### `db databases` — 列出数据库（mysql；sqlite 固定为 main）
 
@@ -198,6 +198,17 @@
 | `--offset` |  |  | 跳过前 N 行 |
 | `--password-stdin` |  |  | 临时覆盖密码（从 stdin 读） |
 
+### `db row` — 行级编辑：按主键定位一行（连接须为读写模式）
+
+（无参数）
+
+**子动作**（用法：`python3 cli.py db row <子动作> [options]`）：
+
+| 子动作 | 说明 | 参数 |
+|---|---|---|
+| `delete` | 按主键删除一行（多行请用 db write sql 写 WHERE） | `--conn`、`--table`、`--database`、`--pk`、`--password-stdin`、`--trust-ssh-host`、`--dry-run`、`--yes` |
+| `update` | 按主键更新一行（只写 --set / --set-null 指定的列） | `--conn`、`--table`、`--database`、`--pk`、`--set`、`--set-null`、`--password-stdin`、`--trust-ssh-host`、`--dry-run`、`--yes` |
+
 ### `db tables` — 列出表 / 视图
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -205,6 +216,16 @@
 | `--conn` | 是 |  | 连接名或 id |
 | `--database` |  |  | 数据库名（mysql 必填，除非连接已带） |
 | `--password-stdin` |  |  | 临时覆盖密码（从 stdin 读） |
+
+### `db write` — 读写模式：执行单条 INSERT / UPDATE / DELETE（连接须为读写模式）
+
+（无参数）
+
+**子动作**（用法：`python3 cli.py db write <子动作> [options]`）：
+
+| 子动作 | 说明 | 参数 |
+|---|---|---|
+| `sql` | 执行单条写语句（每次只能一条；无 WHERE 的 UPDATE/DELETE 需 --allow-full-table） | `--conn`、`--sql`、`--database`、`--allow-full-table`、`--password-stdin`、`--trust-ssh-host`、`--dry-run`、`--yes` |
 
 ## `diag` — 一键体检 / 502 诊断（只读）
 

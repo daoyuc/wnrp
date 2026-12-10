@@ -98,6 +98,7 @@ class SqlEditorPane(ttk.Frame):
         self._hl_jobs: dict[str, str] = {}
         self._history: list[str] = []
         self._context_var = tk.StringVar(value=t("未选择连接"))
+        self._readwrite = False
         self._build()
 
     # ------------------------------------------------------------------ #
@@ -159,6 +160,9 @@ class SqlEditorPane(ttk.Frame):
         ttk.Label(
             bar, textvariable=self._context_var, style="PageSub.TLabel",
         ).pack(side="right", padx=(theme.PAD_SM, 0))
+        # 访问模式徽标（只读 / 读写）：放在上下文标签左侧，读写时红色强调
+        self._mode_label = ttk.Label(bar, text=t("只读模式"), style="ModeRO.TLabel")
+        self._mode_label.pack(side="right", padx=(theme.PAD_SM, 0))
 
         # 多标签 Notebook
         self._nb = ttk.Notebook(self)
@@ -172,7 +176,7 @@ class SqlEditorPane(ttk.Frame):
 
         # 默认打开第一个查询标签
         self.new_tab(
-            initial_sql="-- " + t("在此输入只读 SQL，按 F9 / Ctrl+Enter 执行当前语句，Shift+F9 执行全部") + "\n",
+            initial_sql="-- " + t("在此输入 SQL，按 F9 / Ctrl+Enter 执行当前语句，Shift+F9 执行全部；只读模式仅允许查询") + "\n",
         )
 
     # ------------------------------------------------------------------ #
@@ -214,6 +218,7 @@ class SqlEditorPane(ttk.Frame):
         self._nb.select(frame)
 
         configure_sql_text_theme(txt)
+        self._apply_access_border(txt)
         if initial_sql:
             txt.insert("1.0", initial_sql)
             apply_sql_highlight(txt)
@@ -359,7 +364,26 @@ class SqlEditorPane(ttk.Frame):
     def refresh_theme(self) -> None:
         for txt in self._tabs.values():
             configure_sql_text_theme(txt)
+            self._apply_access_border(txt)
             apply_sql_highlight(txt)
+
+    def set_access(self, readwrite: bool) -> None:
+        """切换编辑区的访问模式提示：读写模式下徽标变红、编辑区描红边（ADR 47）。"""
+        self._readwrite = bool(readwrite)
+        if self._readwrite:
+            self._mode_label.configure(text=t("读写模式 · 写入需确认"), style="ModeRW.TLabel")
+        else:
+            self._mode_label.configure(text=t("只读模式"), style="ModeRO.TLabel")
+        for txt in self._tabs.values():
+            self._apply_access_border(txt)
+
+    def _apply_access_border(self, txt: tk.Text) -> None:
+        if self._readwrite:
+            txt.configure(highlightbackground=theme.ERR, highlightcolor=theme.ERR,
+                          highlightthickness=2)
+        else:
+            txt.configure(highlightbackground=theme.BORDER,
+                          highlightcolor=theme.PRIMARY, highlightthickness=1)
 
     # ------------------------------------------------------------------ #
     def _rebuild_history_menu(self) -> None:

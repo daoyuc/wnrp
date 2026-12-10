@@ -5,8 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional, Protocol
 
+from core.i18n import t
+
 
 ENGINES = ("mysql", "sqlite")
+# 连接级访问模式（ADR 47）：默认只读；读写模式才允许 INSERT / UPDATE / DELETE
+ACCESS_READONLY = "readonly"
+ACCESS_READWRITE = "readwrite"
+ACCESS_MODES = (ACCESS_READONLY, ACCESS_READWRITE)
 SYSTEM_SCHEMAS_MYSQL = frozenset({
     "information_schema", "mysql", "performance_schema", "sys",
 })
@@ -65,7 +71,17 @@ class DriverError(RuntimeError):
 
     def __init__(self, message: str, *, kind: str = "failed"):
         super().__init__(message)
-        self.kind = kind  # failed / no_tool / auth / timeout
+        self.kind = kind  # failed / no_tool / auth / timeout / readonly / ...
+
+
+class ReadOnlyError(DriverError):
+    """连接处于只读模式，拒绝写操作（ADR 47）。是 DriverError 的子类，旧的 except 仍生效。"""
+
+    def __init__(self, message: str | None = None):
+        super().__init__(
+            message or t("当前连接为只读模式；请先切换为读写模式（GUI：编辑连接；CLI：db conn update --access readwrite --yes）"),
+            kind="readonly",
+        )
 
 
 class Driver(Protocol):
