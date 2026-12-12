@@ -185,6 +185,14 @@ python3 cli.py site pool-set app.test --php php82
 python3 cli.py certs renew app.test --dry-run
 python3 cli.py certs renew app.test --yes
 
+# 弱网模拟（站点模式默认；系统模式先 --dry-run，真正启用需 --yes，会改整机网络）
+python3 cli.py netsim presets --json
+python3 cli.py netsim start --mode sites --preset cable-fault --dry-run --json
+python3 cli.py netsim start --mode system --preset cable-fault --dry-run --json
+python3 cli.py netsim status --json
+python3 cli.py netsim stop --json
+python3 cli.py netsim restore --json
+
 python3 cli.py nginx test                # 任何改配置后都建议先跑
 ```
 

@@ -49,6 +49,7 @@
 | `module` | 功能模块开关 | `disable` · `enable` · `list` |
 | `monitor` | 轻量资源监控（CPU / 内存，仅 phpvm 管理进程） | `snapshot` |
 | `mysql` | MySQL 管理 | `list` · `log` · `restart` · `start` · `status` · `stop` |
+| `netsim` | 弱网模拟（站点模式或需确认的系统模式） | `presets` · `restore` · `start` · `status` · `stop` |
 | `nginx` | Nginx 管理 | `logs` · `reload` · `start` · `status` · `stop` · `test` |
 | `overview` | 首页总览仪表盘（只读快照） | `summary` |
 | `php` | PHP 版本管理 | `changelog` · `check` · `ext-list` · `ext-set` · `ini` · `list` · `port` · `restart` · `start` · `status` · `stop` · `xdebug-disable` · `xdebug-enable` · `xdebug-status` |
@@ -557,6 +558,43 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `<name>` | 是 |  | 实例名（默认第一个） |
+
+## `netsim` — 弱网模拟（站点模式或需确认的系统模式）
+
+### `netsim presets` — 列出弱网预设
+
+（无参数）
+
+### `netsim restore` — 恢复网络并撤销弱网模拟
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只报告将做什么 |
+
+### `netsim start` — 启动弱网模拟
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--mode` |  | sites | sites = 只影响模拟端口上的本机站点；system = 整机出口 |
+| `--preset` |  | cable-fault | 预设：cable-fault / 3g / high-latency / lossy / custom |
+| `--duration` |  |  | 持续秒数（默认 600，最长 3600） |
+| `--bandwidth` |  |  | 带宽，单位 Kbit/s |
+| `--latency` |  |  | 延迟，单位毫秒 |
+| `--jitter` |  |  | 抖动，单位毫秒 |
+| `--loss` |  |  | 丢包率，0–100 |
+| `--domain` |  |  | 站点模式只列出该域名的访问地址 |
+| `--dry-run` |  |  | 只报告将做什么 |
+| `--yes` |  |  | 确认系统模式会影响整机网络 |
+
+### `netsim status` — 查看弱网模拟状态
+
+（无参数）
+
+### `netsim stop` — 停止弱网模拟
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只报告将做什么 |
 
 ## `nginx` — Nginx 管理
 

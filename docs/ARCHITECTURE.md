@@ -141,6 +141,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 | `run_log.log` / `.1` | phpvm 自身运行轨迹（启停结果、异常、环境快照） | `core/run_log.py` | 内存保留最近 2000 条；`PHPVM_RUN_LOG=0` 可整体关闭 |
 | `recover_history.json` | 自愈决策历史（判定与结果） | `core/recover_history.py` | GUI「崩溃详情 → 自愈历史」可查 |
 | `crash_watchdog.json` / `.lock` / `.log` | 守护进程看护清单、单例锁、守护自身日志 | `core/crash_watchdog.py` | 均为运行期文件，不入库 |
+| `net_sim.json` / `net_sim.stop` / `net_sim_pf_*.txt` | 弱网模拟的进程、到期时间与系统模式规则快照 | `core/net_sim.py`、`core/net_sim_system.py` | 运行期文件，不入库（ADR 48） |
 | `autostart_services.log` | 每次 `--start-all` 的逐项结果（含 `php_scope=`） | `main.py` | 排查「登录后服务没起来」的第一现场 |
 | `updates/` | 升级包下载缓存（`.part` 原子改名 + SHA-256 校验） | `core/updater.py` | 可从设置页直达 |
 | `ssh_hosts.json` / `.bak` | SSH 主机清单（含密码 / 私钥口令） | `core/ssh_store.py` | POSIX `0600`、Windows `icacls` 仅当前用户；**不进 `config.json`、不进备份导出包**（ADR 24） |
@@ -166,7 +167,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 配套约定：
 
 - **CLI 写操作先 `--dry-run`**，删除类操作要 `--yes`，危险 Redis 命令要 `--force`。
-- **提权只用于 hosts**：Windows PowerShell RunAs / macOS osascript，失败即中止并提示。
+- **提权只用于 hosts**：Windows PowerShell RunAs / macOS osascript，失败即中止并提示。例外：macOS 系统级弱网模拟在用户确认后，用同一授权方式执行本功能生成的整形与恢复命令（ADR 48）。
 - **只操作自己的托管块/文件**：hosts 只动 `# >>> phpvm-managed >>>` 块；站点禁用用改名
   `.conf.disabled`，不删文件。
 - **界面与日志文案一律 `t()`**；新增文案后跑 `python _i18n_scan.py --report` 补词条。

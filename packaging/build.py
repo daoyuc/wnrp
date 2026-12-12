@@ -70,6 +70,8 @@ EXCLUDE_NAMES = {
     # 数据库连接凭据与审计目录（ADR 28）
     "db_connections.json", "db_connections.json.bak", "db_audit",
     "phpvm.ico", "phpvm.icns", "build", "dist",
+    "net_sim.json", "net_sim.json.tmp", "net_sim.stop",
+    "net_sim_pf_rules.txt", "net_sim_anchor.conf", "net_sim_pf_combined.conf",
 }
 
 

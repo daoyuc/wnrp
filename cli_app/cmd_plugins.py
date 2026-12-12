@@ -921,3 +921,116 @@ def register_manage(sub) -> None:
     p.add_argument("--id", required=True, help="命令 id（见 launcher commands）")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
 
+    register_netsim(sub)
+
+
+def cmd_netsim_presets(a, r: Result) -> Result:
+    from core import net_sim
+    items = net_sim.list_presets()
+    r.data = {"presets": items}
+    for item in items:
+        r.say("{name}  {bw} Kbit/s  {delay} ms  loss {loss}%".format(
+            name=item["name"], bw=item["bandwidth_kbps"],
+            delay=item["latency_ms"], loss=item["loss_percent"]))
+    return r
+
+
+def cmd_netsim_status(a, r: Result) -> Result:
+    from core import net_sim
+    data = net_sim.status()
+    r.data = data
+    if not data.get("active"):
+        r.say(t("当前没有弱网模拟"))
+        return r
+    r.say(t("模拟中 · {mode} · 剩余 {sec} 秒",
+            mode=data.get("mode") or "", sec=data.get("remaining_sec") or 0))
+    if data.get("loss_note"):
+        r.say(t("站点模式的丢包是延迟近似，不是真实的 IP 丢包"))
+    for url in data.get("urls") or []:
+        r.say(url)
+    return r
+
+
+def _netsim_overrides(a) -> dict:
+    return {
+        "bandwidth_kbps": getattr(a, "bandwidth", None),
+        "latency_ms": getattr(a, "latency", None),
+        "jitter_ms": getattr(a, "jitter", None),
+        "loss_percent": getattr(a, "loss", None),
+    }
+
+
+def cmd_netsim_start(a, r: Result) -> Result:
+    from core import net_sim
+    mode = a.mode or "sites"
+    if mode == "system" and not a.dry_run and not a.yes:
+        return r.fail(t("系统级弱网模拟会影响整机网络，需要 --yes"),
+                      needs_confirm=True)
+    domains = [a.domain] if getattr(a, "domain", "") else None
+    result = net_sim.start(
+        mode=mode, preset=a.preset, duration=a.duration,
+        domains=domains, dry_run=bool(a.dry_run),
+        confirm=bool(a.yes) or bool(a.dry_run),
+        config=c.new_config(), **_netsim_overrides(a))
+    r.data = result
+    if not result.get("ok"):
+        return r.fail(str(result.get("error") or t("操作失败")))
+    if result.get("dry_run"):
+        r.say(t("预览：不会启动弱网模拟"))
+    else:
+        r.say(t("弱网模拟已启动"))
+    for url in result.get("urls") or []:
+        r.say(url)
+    for cmd in result.get("commands") or []:
+        r.say(cmd)
+    if result.get("loss_note"):
+        r.note(t("站点模式的丢包是延迟近似，不是真实的 IP 丢包"))
+    return r
+
+
+def cmd_netsim_stop(a, r: Result) -> Result:
+    from core import net_sim
+    result = net_sim.stop(dry_run=bool(a.dry_run))
+    r.data = result
+    if not result.get("ok"):
+        return r.fail(str(result.get("error") or t("操作失败")))
+    r.say(result.get("message") or t("弱网模拟已停止"))
+    return r
+
+
+def cmd_netsim_restore(a, r: Result) -> Result:
+    from core import net_sim
+    result = net_sim.restore(dry_run=bool(a.dry_run))
+    r.data = result
+    if not result.get("ok"):
+        return r.fail(str(result.get("error") or t("操作失败")))
+    r.say(result.get("message") or t("网络已恢复"))
+    return r
+
+
+def register_netsim(sub) -> None:
+    g = sub.add_parser("netsim", help="弱网模拟（站点模式或需确认的系统模式）",
+                       parents=[COMMON])
+    gs = g.add_subparsers(dest="action", metavar="<action>")
+    _leaf(gs, "presets", cmd_netsim_presets, "netsim.presets", "列出弱网预设")
+    _leaf(gs, "status", cmd_netsim_status, "netsim.status", "查看弱网模拟状态")
+    p = _leaf(gs, "start", cmd_netsim_start, "netsim.start", "启动弱网模拟")
+    p.add_argument("--mode", choices=("sites", "system"), default="sites",
+                   help="sites = 只影响模拟端口上的本机站点；system = 整机出口")
+    p.add_argument("--preset", default="cable-fault",
+                   help="预设：cable-fault / 3g / high-latency / lossy / custom")
+    p.add_argument("--duration", type=int, default=None,
+                   help="持续秒数（默认 600，最长 3600）")
+    p.add_argument("--bandwidth", type=int, default=None, help="带宽，单位 Kbit/s")
+    p.add_argument("--latency", type=int, default=None, help="延迟，单位毫秒")
+    p.add_argument("--jitter", type=int, default=None, help="抖动，单位毫秒")
+    p.add_argument("--loss", type=int, default=None, help="丢包率，0–100")
+    p.add_argument("--domain", default="", help="站点模式只列出该域名的访问地址")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p.add_argument("--yes", action="store_true", help="确认系统模式会影响整机网络")
+    p = _leaf(gs, "stop", cmd_netsim_stop, "netsim.stop", "停止弱网模拟")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p = _leaf(gs, "restore", cmd_netsim_restore, "netsim.restore",
+              "恢复网络并撤销弱网模拟")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+

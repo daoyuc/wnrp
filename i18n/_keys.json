@@ -1941,6 +1941,12 @@
    "core/php_installer.py"
   ]
  },
+ "{name} 必须是整数": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
+  ]
+ },
  "{name} 是刚需模块，不能停用": {
   "count": 1,
   "files": [
@@ -1951,6 +1957,12 @@
   "count": 1,
   "files": [
    "core/php_installer.py"
+  ]
+ },
+ "{name} 超出范围（{lo}–{hi}）": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
   ]
  },
  "{name}（FPM {sock}）": {
@@ -2556,6 +2568,12 @@
    "core/tuning.py"
   ]
  },
+ "丢包 %": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
  "为该站点指定 PHP 版本（站点 → 切换 PHP 版本）": {
   "count": 1,
   "files": [
@@ -2954,11 +2972,12 @@
   ]
  },
  "停止": {
-  "count": 12,
+  "count": 13,
   "files": [
    "ui/nginx_panel.py",
    "ui/php_panel.py",
    "ui/tray_menu.py",
+   "ui/plugins/net_sim_panel.py",
    "cli_app/cmd_core.py"
   ]
  },
@@ -3845,7 +3864,7 @@
   ]
  },
  "刷新": {
-  "count": 20,
+  "count": 21,
   "files": [
    "ui/db_panel.py",
    "ui/mail_panel.py",
@@ -3861,6 +3880,7 @@
    "ui/plugins/access_insights_panel.py",
    "ui/plugins/cert_watch_panel.py",
    "ui/plugins/git_status_panel.py",
+   "ui/plugins/net_sim_panel.py",
    "ui/plugins/php_errors_panel.py",
    "ui/plugins/port_scan_panel.py",
    "ui/plugins/project_launcher_panel.py",
@@ -3917,6 +3937,12 @@
   "count": 1,
   "files": [
    "ui/nginx_panel.py"
+  ]
+ },
+ "剩余 {sec} 秒": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "剩余天数": {
@@ -4490,11 +4516,12 @@
   ]
  },
  "启动": {
-  "count": 7,
+  "count": 8,
   "files": [
    "ui/nginx_panel.py",
    "ui/php_panel.py",
-   "ui/tray_menu.py"
+   "ui/tray_menu.py",
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "启动 Nginx": {
@@ -4850,6 +4877,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "域名不在当前站点列表中：{name}": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
   ]
  },
  "域名解析": {
@@ -5428,6 +5461,12 @@
    "ui/db_panel.py"
   ]
  },
+ "将停止弱网模拟并恢复网络": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
+  ]
+ },
  "将写入 FPM pool {path} 并把站点切到 {sock}": {
   "count": 1,
   "files": [
@@ -5540,6 +5579,12 @@
   "count": 1,
   "files": [
    "core/backup_bundle.py"
+  ]
+ },
+ "将恢复网络并停止弱网模拟": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
   ]
  },
  "将打开浏览器：{url}": {
@@ -5687,7 +5732,7 @@
   ]
  },
  "就绪": {
-  "count": 17,
+  "count": 19,
   "files": [
    "ui/db_panel.py",
    "ui/main_window.py",
@@ -5695,6 +5740,7 @@
    "ui/plugins/access_insights_panel.py",
    "ui/plugins/cert_watch_panel.py",
    "ui/plugins/git_status_panel.py",
+   "ui/plugins/net_sim_panel.py",
    "ui/plugins/php_errors_panel.py",
    "ui/plugins/port_scan_panel.py",
    "ui/plugins/project_launcher_panel.py",
@@ -6634,6 +6680,12 @@
    "core/crash_watchdog.py"
   ]
  },
+ "已有弱网模拟在运行，请先停止": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
+  ]
+ },
  "已检测到 Composer：{path}": {
   "count": 1,
   "files": [
@@ -6911,6 +6963,12 @@
    "ui/ssh_files_pane.py"
   ]
  },
+ "带宽 Kbit/s": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
  "帮助": {
   "count": 1,
   "files": [
@@ -7018,6 +7076,12 @@
   "count": 1,
   "files": [
    "ui/tuning_dialog.py"
+  ]
+ },
+ "延迟 ms": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "延长路径缓存有效期，减少重复磁盘查询": {
@@ -7262,6 +7326,32 @@
    "core/db/store.py"
   ]
  },
+ "弱网中继启动失败，端口可能已被占用": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
+  ]
+ },
+ "弱网模拟": {
+  "count": 4,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
+ "弱网模拟已停止": {
+  "count": 2,
+  "files": [
+   "ui/plugins/net_sim_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "弱网模拟已启动": {
+  "count": 2,
+  "files": [
+   "ui/plugins/net_sim_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "归属": {
   "count": 2,
   "files": [
@@ -7298,6 +7388,13 @@
    "ui/plugins/project_launcher_panel.py"
   ]
  },
+ "当前平台不支持系统级弱网模拟，请使用站点模式": {
+  "count": 4,
+  "files": [
+   "ui/plugins/net_sim_panel.py",
+   "core/net_sim_system.py"
+  ]
+ },
  "当前平台不支持采集": {
   "count": 2,
   "files": [
@@ -7332,6 +7429,14 @@
   "count": 1,
   "files": [
    "ui/sqlite_panel.py"
+  ]
+ },
+ "当前没有弱网模拟": {
+  "count": 3,
+  "files": [
+   "ui/plugins/net_sim_panel.py",
+   "core/net_sim.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "当前没有捕获到的邮件。": {
@@ -7478,6 +7583,24 @@
   "count": 1,
   "files": [
    "cli_app/cmd_web.py"
+  ]
+ },
+ "恢复系统网络失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
+  ]
+ },
+ "恢复系统网络需要 root 权限，请使用 sudo 运行": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
+  ]
+ },
+ "恢复网络": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "成功": {
@@ -7803,6 +7926,12 @@
    "core/diag.py"
   ]
  },
+ "抖动 ms": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
  "报告全部错误等级，提前暴露废弃与隐患写法": {
   "count": 1,
   "files": [
@@ -7837,6 +7966,12 @@
   "count": 1,
   "files": [
    "core/ssh_files.py"
+  ]
+ },
+ "持续秒数": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "指纹：{fp}": {
@@ -8044,13 +8179,15 @@
   ]
  },
  "操作失败": {
-  "count": 7,
+  "count": 12,
   "files": [
    "ui/mail_panel.py",
    "ui/main_window_tools.py",
    "ui/php_panel.py",
    "ui/vhost_panel.py",
-   "core/service_group.py"
+   "ui/plugins/net_sim_panel.py",
+   "core/service_group.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "操作失败：{err}": {
@@ -8356,6 +8493,12 @@
    "ui/ssh_panel.py"
   ]
  },
+ "无法保存当前防火墙规则：{err}": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
+  ]
+ },
  "无法创建 pool 目录 {path}：{err}": {
   "count": 1,
   "files": [
@@ -8461,6 +8604,12 @@
    "core/mail_sink.py"
   ]
  },
+ "无法确定默认路由网卡": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
+  ]
+ },
  "无法获取版本": {
   "count": 1,
   "files": [
@@ -8483,6 +8632,12 @@
   "count": 1,
   "files": [
    "core/diag.py"
+  ]
+ },
+ "无法读取默认路由": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
   ]
  },
  "无法连接 {target}：{err}": {
@@ -9037,6 +9192,12 @@
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
+  ]
+ },
+ "未在模拟": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "未在生效 nginx.conf 中找到 http 块，无法自动补 include": {
@@ -9595,6 +9756,12 @@
    "cli_app/cmd_ssh.py"
   ]
  },
+ "未知预设：{name}": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
+  ]
+ },
  "未能启动终端程序": {
   "count": 1,
   "files": [
@@ -9896,6 +10063,25 @@
    "ui/settings_panel.py"
   ]
  },
+ "模式": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
+ "模式只能是 sites 或 system": {
+  "count": 1,
+  "files": [
+   "core/net_sim.py"
+  ]
+ },
+ "模拟中 · {mode} · 剩余 {sec} 秒": {
+  "count": 2,
+  "files": [
+   "ui/plugins/net_sim_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "模板": {
   "count": 1,
   "files": [
@@ -10046,6 +10232,12 @@
   "count": 1,
   "files": [
    "ui/update_dialog.py"
+  ]
+ },
+ "正在启动…": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "正在启动全部服务…": {
@@ -11229,6 +11421,12 @@
    "ui/plugins/project_launcher_panel.py"
   ]
  },
+ "站点域名": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
  "站点多了 MIME 哈希表容易撞默认 1024，日志里会出现 types_hash 告警": {
   "count": 1,
   "files": [
@@ -11306,6 +11504,25 @@
   "count": 1,
   "files": [
    "core/quota_hard.py"
+  ]
+ },
+ "站点模式": {
+  "count": 2,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
+ "站点模式只影响通过模拟端口访问的本机站点，不改系统网络。请用面板列出的地址访问。丢包以额外延迟近似。系统模式会改变整机出口，需确认，并在到期后自动恢复。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
+ "站点模式的丢包是延迟近似，不是真实的 IP 丢包": {
+  "count": 3,
+  "files": [
+   "ui/plugins/net_sim_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "站点目录已被主配置 include，无需修复": {
@@ -11493,10 +11710,46 @@
    "ui/main_window_monitor.py"
   ]
  },
+ "系统弱网模拟启用失败：{err}": {
+  "count": 2,
+  "files": [
+   "core/net_sim_system.py"
+  ]
+ },
  "系统概览": {
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
+  ]
+ },
+ "系统模式": {
+  "count": 3,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
+ "系统模式会限制整机出口带宽并增加延迟和丢包，可能让本机暂时无法正常上网。到期后会自动恢复。是否继续？": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
+  ]
+ },
+ "系统级弱网模拟会影响整机网络，需要 --yes": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "系统级弱网模拟会影响整机网络，需要确认": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
+  ]
+ },
+ "系统级弱网模拟需要 root 权限，请使用 sudo 运行": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
   ]
  },
  "系统负载与运行时长": {
@@ -11820,6 +12073,19 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "网卡名不合法": {
+  "count": 1,
+  "files": [
+   "core/net_sim_system.py"
+  ]
+ },
+ "网络已恢复": {
+  "count": 2,
+  "files": [
+   "ui/plugins/net_sim_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "网络请求失败（HTTP {code}）": {
@@ -13970,6 +14236,18 @@
   "count": 2,
   "files": [
    "ui/ssh_files_pane.py"
+  ]
+ },
+ "预览：不会启动弱网模拟": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "预设": {
+  "count": 1,
+  "files": [
+   "ui/plugins/net_sim_panel.py"
   ]
  },
  "领先": {

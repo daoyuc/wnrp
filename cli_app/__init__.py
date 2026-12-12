@@ -123,6 +123,12 @@ def main(argv: list | None = None) -> int:
         parser.print_help()
         return 2
 
+    try:
+        from core.net_sim import recover_on_startup
+        recover_on_startup()
+    except Exception:  # noqa: BLE001 - 恢复失败不影响本次命令
+        pass
+
     res = Result()
     command = getattr(args, "command", args.group or "")
     started = time.time()

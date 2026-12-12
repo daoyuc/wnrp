@@ -259,6 +259,11 @@ def main() -> None:
     from core.config import Config
 
     config = Config()
+    try:
+        from core.net_sim import recover_on_startup
+        recover_on_startup()
+    except Exception:  # noqa: BLE001 - 弱网模拟残留恢复失败不影响启动
+        pass
 
     # 国际化：按配置/系统 locale 设定界面语言（须先于任何界面文本创建/模块级翻译常量）
     from core.i18n import set_language, t

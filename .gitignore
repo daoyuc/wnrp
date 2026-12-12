@@ -33,6 +33,14 @@ recover_history.json
 /db_connections.json.bak
 /db_audit/
 
+# 弱网模拟运行期状态（进程号、到期时间、防火墙规则快照）
+/net_sim.json
+/net_sim.json.tmp
+/net_sim.stop
+/net_sim_pf_rules.txt
+/net_sim_anchor.conf
+/net_sim_pf_combined.conf
+
 # 崩溃自愈守护进程运行时状态
 crash_watchdog.json
 crash_watchdog.lock
