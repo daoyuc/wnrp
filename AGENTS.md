@@ -185,6 +185,13 @@ python3 cli.py site pool-set app.test --php php82
 python3 cli.py certs renew app.test --dry-run
 python3 cli.py certs renew app.test --yes
 
+# 入侵检测（扫描与日志检查只读；隔离 / 删除 / 封禁先 --dry-run，执行需 --yes）
+python3 cli.py guard scan --json
+python3 cli.py guard logs --file access.log --json
+python3 cli.py guard blocks --json
+python3 cli.py guard quarantine --path <扫描结果路径> --sha256 <哈希> --dry-run --json
+python3 cli.py guard block --ip <检测结果中的地址> --dry-run --json
+
 # 弱网模拟（站点模式默认；系统模式先 --dry-run，真正启用需 --yes，会改整机网络）
 python3 cli.py netsim presets --json
 python3 cli.py netsim start --mode sites --preset cable-fault --dry-run --json

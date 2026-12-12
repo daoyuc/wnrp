@@ -922,6 +922,139 @@ def register_manage(sub) -> None:
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
 
     register_netsim(sub)
+    register_guard(sub)
+
+
+def _guard_fail(r: Result, result: dict) -> Result:
+    return r.fail(str(result.get("error") or t("操作失败")))
+
+
+def cmd_guard_scan(a, r: Result) -> Result:
+    from core import site_guard
+    data = site_guard.scan(c.new_config(), site=a.site or "")
+    r.data = data
+    r.say(t("扫描完成 · {n} 个可疑文件", n=len(data.get("findings") or [])))
+    for item in data.get("findings") or []:
+        r.say(f"{item.get('level')}  {item.get('rule')}  {item.get('path')}  {item.get('sha256')}")
+    if data.get("truncated"):
+        r.note(t("未扫完"))
+    return r
+
+
+def cmd_guard_quarantine(a, r: Result) -> Result:
+    from core import site_guard
+    if not a.dry_run and not a.yes:
+        return r.fail(t("隔离文件需要确认"))
+    result = site_guard.quarantine(a.path, a.sha256, confirm=bool(a.yes),
+                                   dry_run=bool(a.dry_run), config=c.new_config())
+    r.data = result
+    if not result.get("ok"):
+        return _guard_fail(r, result)
+    r.say(t("文件已隔离") if not result.get("dry_run") else t("预览：不会移动文件"))
+    return r
+
+
+def cmd_guard_restore(a, r: Result) -> Result:
+    from core import site_guard
+    if not a.dry_run and not a.yes:
+        return r.fail(t("恢复文件需要确认"))
+    result = site_guard.restore(a.id, confirm=bool(a.yes), dry_run=bool(a.dry_run))
+    r.data = result
+    if not result.get("ok"):
+        return _guard_fail(r, result)
+    r.say(t("文件已恢复") if not result.get("dry_run") else t("预览：不会移动文件"))
+    return r
+
+
+def cmd_guard_purge(a, r: Result) -> Result:
+    from core import site_guard
+    if not a.dry_run and not a.yes:
+        return r.fail(t("删除隔离文件需要确认"))
+    result = site_guard.purge(a.id, confirm=bool(a.yes), dry_run=bool(a.dry_run))
+    r.data = result
+    if not result.get("ok"):
+        return _guard_fail(r, result)
+    r.say(t("隔离文件已删除") if not result.get("dry_run") else t("预览：不会删除文件"))
+    return r
+
+
+def cmd_guard_logs(a, r: Result) -> Result:
+    from core import site_guard
+    data = site_guard.inspect_logs(a.file or "access.log")
+    r.data = data
+    if not data.get("ok"):
+        return r.fail(str(data.get("error") or t("操作失败")),
+                      available=data.get("available") or [])
+    r.say(t("日志检查完成 · {n} 个来源", n=len(data.get("hits") or [])))
+    for item in data.get("hits") or []:
+        r.say(f"{item.get('ip')}  {item.get('count')}  {','.join(item.get('kinds') or [])}")
+    return r
+
+
+def cmd_guard_blocks(a, r: Result) -> Result:
+    from core import site_guard
+    items = site_guard.list_blocks()
+    r.data = {"blocks": items, "quarantine": site_guard.list_quarantine()}
+    r.say(t("当前封禁：{items}", items=", ".join(items) or t("无")))
+    return r
+
+
+def cmd_guard_block(a, r: Result) -> Result:
+    from core import site_guard
+    if not a.dry_run and not a.yes:
+        return r.fail(t("封禁地址需要确认"))
+    result = site_guard.block_ip(a.ip, confirm=bool(a.yes), dry_run=bool(a.dry_run),
+                                 config=c.new_config())
+    r.data = result
+    if not result.get("ok"):
+        return _guard_fail(r, result)
+    r.say(t("地址已封禁") if not result.get("dry_run") else t("预览：不会修改 nginx 配置"))
+    return r
+
+
+def cmd_guard_unblock(a, r: Result) -> Result:
+    from core import site_guard
+    if not a.dry_run and not a.yes:
+        return r.fail(t("解除封禁需要确认"))
+    result = site_guard.unblock_ip(a.ip, confirm=bool(a.yes), dry_run=bool(a.dry_run),
+                                   config=c.new_config())
+    r.data = result
+    if not result.get("ok"):
+        return _guard_fail(r, result)
+    r.say(t("已解除封禁") if not result.get("dry_run") else t("预览：不会修改 nginx 配置"))
+    return r
+
+
+def register_guard(sub) -> None:
+    g = sub.add_parser("guard", help="网站入侵检测与防范", parents=[COMMON])
+    gs = g.add_subparsers(dest="action", metavar="<action>")
+    p = _leaf(gs, "scan", cmd_guard_scan, "guard.scan", "扫描站点目录中的可疑脚本")
+    p.add_argument("--site", default="", help="按域名或配置文件名过滤站点")
+    p = _leaf(gs, "quarantine", cmd_guard_quarantine, "guard.quarantine",
+              "把扫描命中的文件移入隔离区")
+    p.add_argument("--path", required=True, help="扫描结果中的文件路径")
+    p.add_argument("--sha256", required=True, help="扫描结果中的内容哈希")
+    p.add_argument("--yes", action="store_true", help="确认隔离")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p = _leaf(gs, "restore", cmd_guard_restore, "guard.restore", "把隔离文件放回原路径")
+    p.add_argument("--id", required=True, help="隔离记录编号")
+    p.add_argument("--yes", action="store_true", help="确认恢复")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p = _leaf(gs, "purge", cmd_guard_purge, "guard.purge", "彻底删除已隔离的文件")
+    p.add_argument("--id", required=True, help="隔离记录编号")
+    p.add_argument("--yes", action="store_true", help="确认删除")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p = _leaf(gs, "logs", cmd_guard_logs, "guard.logs", "检查访问日志中的攻击特征")
+    p.add_argument("--file", default="access.log", help="nginx 日志目录中的日志文件名")
+    _leaf(gs, "blocks", cmd_guard_blocks, "guard.blocks", "列出当前封禁地址和隔离记录")
+    p = _leaf(gs, "block", cmd_guard_block, "guard.block", "封禁日志检测中出现的来源地址")
+    p.add_argument("--ip", required=True, help="要封禁的来源地址")
+    p.add_argument("--yes", action="store_true", help="确认封禁")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
+    p = _leaf(gs, "unblock", cmd_guard_unblock, "guard.unblock", "解除地址封禁")
+    p.add_argument("--ip", required=True, help="要解除封禁的地址")
+    p.add_argument("--yes", action="store_true", help="确认解除")
+    p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
 
 
 def cmd_netsim_presets(a, r: Result) -> Result:

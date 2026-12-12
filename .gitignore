@@ -33,6 +33,9 @@ recover_history.json
 /db_connections.json.bak
 /db_audit/
 
+# 入侵检测隔离区与封禁状态
+/site_guard/
+
 # 弱网模拟运行期状态（进程号、到期时间、防火墙规则快照）
 /net_sim.json
 /net_sim.json.tmp

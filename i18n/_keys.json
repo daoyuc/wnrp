@@ -1655,6 +1655,12 @@
    "core/site_service.py"
   ]
  },
+ "nginx 配置校验失败，已回滚：{err}": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
  "nginx.conf 已经符合开发环境推荐值，无需改动。": {
   "count": 1,
   "files": [
@@ -2538,6 +2544,12 @@
    "core/site_service.py"
   ]
  },
+ "不能封禁回环地址或未指定地址：{ip}": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
  "不适用": {
   "count": 1,
   "files": [
@@ -3095,6 +3107,12 @@
   "count": 1,
   "files": [
    "ui/ssh_files_pane.py"
+  ]
+ },
+ "入侵检测": {
+  "count": 10,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "全不选": {
@@ -3851,6 +3869,19 @@
    "core/db/store.py"
   ]
  },
+ "删除隔离": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "删除隔离文件需要确认": {
+  "count": 2,
+  "files": [
+   "core/site_guard.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "删除需要 --yes": {
   "count": 1,
   "files": [
@@ -3864,7 +3895,7 @@
   ]
  },
  "刷新": {
-  "count": 21,
+  "count": 22,
   "files": [
    "ui/db_panel.py",
    "ui/mail_panel.py",
@@ -3884,6 +3915,7 @@
    "ui/plugins/php_errors_panel.py",
    "ui/plugins/port_scan_panel.py",
    "ui/plugins/project_launcher_panel.py",
+   "ui/plugins/site_guard_panel.py",
    "ui/plugins/site_health_panel.py"
   ]
  },
@@ -4096,6 +4128,18 @@
    "ui/dialogs.py"
   ]
  },
+ "原路径": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "原路径已有文件，拒绝覆盖：{path}": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
  "去授权": {
   "count": 2,
   "files": [
@@ -4229,6 +4273,12 @@
   "count": 1,
   "files": [
    "core/ini_editor.py"
+  ]
+ },
+ "只能封禁最近一次日志检测中出现的地址：{ip}": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
   ]
  },
  "只读": {
@@ -4780,6 +4830,12 @@
    "ui/redis_panel.py"
   ]
  },
+ "哈希": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "响应缓冲区按档位放大，避免大响应落临时文件": {
   "count": 1,
   "files": [
@@ -4864,6 +4920,19 @@
    "ui/ssh_panel.py"
   ]
  },
+ "地址不合法：{ip}": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
+ "地址已封禁": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "域名": {
   "count": 4,
   "files": [
@@ -4919,6 +4988,12 @@
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
+  ]
+ },
+ "处理中…": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "备份 hosts 失败：{err}": {
@@ -5406,6 +5481,25 @@
    "ui/main_window_nav.py"
   ]
  },
+ "封禁地址": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "封禁地址需要确认": {
+  "count": 2,
+  "files": [
+   "core/site_guard.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "封禁所选": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "将 PHP 放进环境根目录，或使用「更多 → 下载新版本」": {
   "count": 2,
   "files": [
@@ -5575,6 +5669,12 @@
    "ui/download_dialog.py"
   ]
  },
+ "将彻底删除该隔离文件，是否继续？": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "将恢复 {n} 个配置文件，并执行 nginx -t 校验。": {
   "count": 1,
   "files": [
@@ -5621,6 +5721,18 @@
   "count": 1,
   "files": [
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "将把该文件移入隔离区，是否继续？": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "将把隔离文件放回原路径，是否继续？": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "将按 {path} 对齐：\n  PHP 版本：{php}\n  域名：{doms}\n\n会把匹配站点的 fastcgi_pass 切到该 PHP 端口（改前自动备份）。\n确定继续？": {
@@ -5701,6 +5813,18 @@
    "ui/site_wizard.py"
   ]
  },
+ "将解除对该地址的封禁，是否继续？": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "将通过 nginx 拒绝该来源地址访问站点，是否继续？": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "将重签托管证书：{path}": {
   "count": 1,
   "files": [
@@ -5732,7 +5856,7 @@
   ]
  },
  "就绪": {
-  "count": 19,
+  "count": 22,
   "files": [
    "ui/db_panel.py",
    "ui/main_window.py",
@@ -5744,6 +5868,7 @@
    "ui/plugins/php_errors_panel.py",
    "ui/plugins/port_scan_panel.py",
    "ui/plugins/project_launcher_panel.py",
+   "ui/plugins/site_guard_panel.py",
    "ui/plugins/site_health_panel.py"
   ]
  },
@@ -6841,6 +6966,13 @@
    "ui/diag_dialog.py"
   ]
  },
+ "已解除封禁": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "已设置站点配额：{site} · {quota}": {
   "count": 1,
   "files": [
@@ -7376,6 +7508,13 @@
    "ui/tuning_dialog.py"
   ]
  },
+ "当前封禁：{items}": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "当前已是最新版本（{ver}）": {
   "count": 1,
   "files": [
@@ -7429,6 +7568,12 @@
   "count": 1,
   "files": [
    "ui/sqlite_panel.py"
+  ]
+ },
+ "当前没有封禁地址": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "当前没有弱网模拟": {
@@ -7583,6 +7728,25 @@
   "count": 1,
   "files": [
    "cli_app/cmd_web.py"
+  ]
+ },
+ "恢复所选": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "恢复文件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "恢复文件需要确认": {
+  "count": 2,
+  "files": [
+   "core/site_guard.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "恢复系统网络失败：{err}": {
@@ -7900,6 +8064,12 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "扫描和日志检查只读。隔离、恢复、删除和封禁都需要确认。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "扫描失败": {
   "count": 4,
   "files": [
@@ -7914,10 +8084,23 @@
    "ui/php_panel.py"
   ]
  },
+ "扫描完成 · {n} 个可疑文件": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "扫描完成 · {ports} 个端口 · {n} 条记录": {
   "count": 1,
   "files": [
    "ui/plugins/port_scan_panel.py"
+  ]
+ },
+ "扫描文件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "把缺失域名写入 hosts 指向 127.0.0.1": {
@@ -8179,13 +8362,14 @@
   ]
  },
  "操作失败": {
-  "count": 12,
+  "count": 17,
   "files": [
    "ui/mail_panel.py",
    "ui/main_window_tools.py",
    "ui/php_panel.py",
    "ui/vhost_panel.py",
    "ui/plugins/net_sim_panel.py",
+   "ui/plugins/site_guard_panel.py",
    "core/service_group.py",
    "cli_app/cmd_plugins.py"
   ]
@@ -8309,6 +8493,12 @@
    "core/ssh_files.py"
   ]
  },
+ "文件不在站点目录内：{path}": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
  "文件不存在": {
   "count": 2,
   "files": [
@@ -8320,6 +8510,26 @@
   "count": 1,
   "files": [
    "core/sqlite_manager.py"
+  ]
+ },
+ "文件内容已变化，请重新扫描": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
+ "文件已恢复": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "文件已隔离": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "文件操作完成": {
@@ -8414,11 +8624,13 @@
   ]
  },
  "无": {
-  "count": 3,
+  "count": 5,
   "files": [
    "ui/main_window.py",
    "ui/main_window_services.py",
-   "core/crash_watchdog.py"
+   "ui/plugins/site_guard_panel.py",
+   "core/crash_watchdog.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "无 PHP 版本关联，跳过运行检查": {
@@ -8702,6 +8914,12 @@
    "ui/plugins/access_insights_panel.py"
   ]
  },
+ "日志命中": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "日志文件": {
   "count": 3,
   "files": [
@@ -8726,6 +8944,13 @@
   "count": 1,
   "files": [
    "ui/run_log_panel.py"
+  ]
+ },
+ "日志检查完成 · {n} 个来源": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "时区": {
@@ -9252,6 +9477,13 @@
    "cli_app/cmd_data.py"
   ]
  },
+ "未扫完": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "未扫描到可用 PHP 版本（可先到「PHP 版本管理」页确认）。\nLaravel / WordPress / ThinkPHP 等模板需要 PHP，可先选「静态站点 / SPA」模板。": {
   "count": 1,
   "files": [
@@ -9509,9 +9741,10 @@
   ]
  },
  "未找到该 access 日志：{name}": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/plugins/access_insights_panel.py",
+   "core/site_guard.py",
    "cli_app/cmd_plugins.py"
   ]
  },
@@ -9550,6 +9783,12 @@
   "count": 1,
   "files": [
    "core/mysql_manager.py"
+  ]
+ },
+ "未找到隔离记录：{id}": {
+  "count": 2,
+  "files": [
+   "core/site_guard.py"
   ]
  },
  "未找到项目配置：{path}": {
@@ -9877,11 +10116,12 @@
   ]
  },
  "来源": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/run_log_panel.py",
    "ui/plugins/php_errors_panel.py",
-   "ui/plugins/project_launcher_panel.py"
+   "ui/plugins/project_launcher_panel.py",
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "来源：": {
@@ -9974,6 +10214,12 @@
    "ui/dialogs.py"
   ]
  },
+ "样例": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "根目录下未找到入口文件（index.php / public/index.php 等）：{root}": {
   "count": 1,
   "files": [
@@ -9990,6 +10236,12 @@
   "count": 1,
   "files": [
    "ui/db_editor.py"
+  ]
+ },
+ "检查日志": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "检查更新": {
@@ -10101,10 +10353,11 @@
   ]
  },
  "次数": {
-  "count": 4,
+  "count": 5,
   "files": [
    "ui/plugins/access_insights_panel.py",
-   "ui/plugins/php_errors_panel.py"
+   "ui/plugins/php_errors_panel.py",
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "正在{action} [{name}] …": {
@@ -10337,6 +10590,12 @@
    "ui/vhost_panel.py"
   ]
  },
+ "正在扫描…": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "正在扫描引用旧端口 {port} 的配置文件…": {
   "count": 1,
   "files": [
@@ -10377,6 +10636,12 @@
   "count": 1,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "正在检查日志…": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "正在检查更新…": {
@@ -11385,10 +11650,11 @@
   ]
  },
  "站点": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/nav.py",
-   "ui/plugins/cert_watch_panel.py"
+   "ui/plugins/cert_watch_panel.py",
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "站点 / 路径过滤": {
@@ -11691,11 +11957,12 @@
   ]
  },
  "类型": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
    "ui/sqlite_panel.py",
-   "ui/ssh_files_pane.py"
+   "ui/ssh_files_pane.py",
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "系统与发行版信息": {
@@ -11783,10 +12050,11 @@
   ]
  },
  "级别": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/run_log_panel.py",
-   "ui/plugins/php_errors_panel.py"
+   "ui/plugins/php_errors_panel.py",
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "级别：": {
@@ -11892,6 +12160,12 @@
   "count": 1,
   "files": [
    "core/cert_manager.py"
+  ]
+ },
+ "编号": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "编译器": {
@@ -12283,6 +12557,12 @@
    "ui/ssh_files_pane.py"
   ]
  },
+ "规则": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "视图": {
   "count": 2,
   "files": [
@@ -12300,6 +12580,19 @@
   "count": 1,
   "files": [
    "core/php_installer.py"
+  ]
+ },
+ "解除封禁": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "解除封禁需要确认": {
+  "count": 2,
+  "files": [
+   "core/site_guard.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "警告": {
@@ -12510,6 +12803,18 @@
    "core/diag.py"
   ]
  },
+ "该地址不在封禁列表中：{ip}": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
+ "该地址已在封禁列表中": {
+  "count": 1,
+  "files": [
+   "core/site_guard.py"
+  ]
+ },
  "该实例为 Windows 服务，启停需要管理员权限。\n请以「管理员身份运行」phpvm 后再操作（当前仅可查看状态）。": {
   "count": 1,
   "files": [
@@ -12639,12 +12944,13 @@
   ]
  },
  "说明": {
-  "count": 5,
+  "count": 6,
   "files": [
    "ui/extension_dialog.py",
    "ui/vhost_panel.py",
    "ui/plugins/git_status_panel.py",
    "ui/plugins/port_scan_panel.py",
+   "ui/plugins/site_guard_panel.py",
    "ui/plugins/site_health_panel.py"
   ]
  },
@@ -12722,10 +13028,22 @@
    "ui/ssh_panel.py"
   ]
  },
+ "请先选择一个扫描结果": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "请先选择一个文件": {
   "count": 2,
   "files": [
    "ui/ssh_files_pane.py"
+  ]
+ },
+ "请先选择一个日志来源": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "请先选择一个连接": {
@@ -12745,6 +13063,12 @@
   "count": 3,
   "files": [
    "ui/run_log_panel.py"
+  ]
+ },
+ "请先选择一条隔离记录": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "请先选择要删除的项": {
@@ -12906,6 +13230,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "请选择要解除封禁的来源，或先只保留一个封禁地址": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
  "读写": {
   "count": 1,
   "files": [
@@ -13065,9 +13395,10 @@
   ]
  },
  "路径": {
-  "count": 2,
+  "count": 3,
   "files": [
-   "ui/plugins/access_insights_panel.py"
+   "ui/plugins/access_insights_panel.py",
+   "ui/plugins/site_guard_panel.py"
   ]
  },
  "路径含非法字符": {
@@ -14048,6 +14379,38 @@
    "ui/about_panel.py"
   ]
  },
+ "隔离区": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "隔离所选": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "隔离文件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/site_guard_panel.py"
+  ]
+ },
+ "隔离文件已删除": {
+  "count": 2,
+  "files": [
+   "ui/plugins/site_guard_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "隔离文件需要确认": {
+  "count": 2,
+  "files": [
+   "core/site_guard.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "需要平滑重载 nginx 才会加载站点目录。\n是否立即重载？": {
   "count": 1,
   "files": [
@@ -14238,8 +14601,26 @@
    "ui/ssh_files_pane.py"
   ]
  },
+ "预览：不会修改 nginx 配置": {
+  "count": 2,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "预览：不会删除文件": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "预览：不会启动弱网模拟": {
   "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "预览：不会移动文件": {
+  "count": 2,
   "files": [
    "cli_app/cmd_plugins.py"
   ]
