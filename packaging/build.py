@@ -51,9 +51,10 @@ from core.version import APP_ID, APP_NAME, APP_VERSION, SUMS_ASSET, asset_name  
 # 运行所需源码
 ENTRY_FILES = ["main.py"]
 PACKAGES = ["core", "ui", "i18n"]
-# README 与 requirements.txt 一并附上：vendor 安装失败时可按提示就地补装
-POSIX_EXTRA = ["phpvm.command", "README.md", "requirements.txt"]
-WIN_EXTRA = ["phpvm.bat", "README.md", "requirements.txt"]
+# README / LICENSE / requirements.txt 一并附上：vendor 安装失败时可按提示就地补装，
+# 分发源码的包里也带上许可证全文（MIT 要求保留声明）。
+POSIX_EXTRA = ["phpvm.command", "README.md", "LICENSE", "requirements.txt"]
+WIN_EXTRA = ["phpvm.bat", "README.md", "LICENSE", "requirements.txt"]
 
 # 第三方运行依赖：清单 + 安装包内的落点（打包进 sys.path，见 main.py）
 REQUIREMENTS = "requirements.txt"

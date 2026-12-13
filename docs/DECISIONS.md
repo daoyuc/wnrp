@@ -336,3 +336,15 @@
 - **背景**：本机站点目录可能被写入 WebShell，访问日志里也会留下扫描和注入痕迹。自动删除或自动封禁容易误伤正常文件和本机访问。
 - **决策**：① **扫描只读**：`core/site_guard.py` 只扫描 vhost `root` 下的脚本文件，不接受任意路径；跳过 `.git`、`node_modules`、`vendor`；符号链接解析后必须仍在站点根目录内；每个文件最多读取 256 KB，不执行文件内容。② **隔离可恢复**：确认后且内容哈希仍与扫描结果一致时，才把文件移到数据目录 `site_guard/quarantine/`。恢复时若原路径已有文件则拒绝覆盖。彻底删除只作用于隔离区文件，并且需要确认。③ **日志检测只读**：只读取 nginx 日志目录中的访问日志尾部，按来源汇总路径穿越、敏感文件探测、注入特征、扫描器标识和异常高频失败。④ **封禁需确认**：只允许封禁最近一次日志检测中出现的地址，拒绝回环地址和未指定地址。规则写入 phpvm 自己的 nginx 片段，并在站点配置中加入受管 include；写入前备份，`nginx -t` 失败则回滚。不自动封禁，也不在启动时自动扫描。CLI 支持 `--dry-run`，隔离、恢复、删除和封禁需要 `--yes`。
 - **影响**：面板 `ui/plugins/site_guard_panel.py` 与 CLI `guard scan|quarantine|restore|purge|logs|blocks|block|unblock` 共用上述入口。`site_guard/` 不入库。`tests/test_site_guard.py` 覆盖规则命中、越界拒绝、哈希变化、恢复不覆盖，以及未确认时不写配置。
+
+## 50. 开源许可证选定 MIT
+
+- **背景**：仓库公开但根目录没有 `LICENSE`，无任何版权声明，外部无法合规使用或二次分发；调研（`local/开源许可证调研.md`，2026-10-08）已确认按「允许闭源二次分发、不需要专利与商标条款」拍板 MIT，且项目零第三方运行时依赖、无 vendored 代码、源码随包分发，不存在许可兼容包袱。作者为单人（提交全部为 `mouc`），存在外部贡献后再改许可需全体同意，公开发布第一个 Release 前是定许可的最低成本窗口。
+- **决策**：① 根目录新增 `LICENSE`（MIT 全文，`Copyright (c) 2026 mouc`）。② `README.md` 与 `README.en.md` 各加一节许可证说明并链到该文件。③ **不**给源文件加 SPDX 头：40+ 文件的噪音与「可生成的部分不手写」原则（ADR 12）相悖。④ 不引入 `NOTICE`（MIT 无此义务）。
+- **影响**：他人可自由使用、修改、再分发与闭源商用，只需保留版权与许可声明；MIT 不含专利明示授权与商标条款，将来在意「改名换皮」应另走商标而不是换 copyleft。许可证不改变任何代码、依赖与打包流程（`packaging/build.py` 分发源码，MIT 的「提供源码」义务天然满足）。
+
+## 51. 磁盘配额可用性只看 helper，不再要求 cgroup v2
+
+- **背景**：`core/disk_quota.py::available()` 原先直接委托 `quota_hard.available()`，而后者把「Linux + cgroup v2 + helper」三件事绑在一起作为可用性前提。磁盘 project quota 只依赖 helper 跑 `xfs_quota`（`disk-probe` / `disk-show`），与 cgroup 无关；结果是纯 XFS/ext4 或没有 cgroup v2 的 Linux 服务器上，只读探测被误判成「不可用」，磁盘配额 P2a 的能力被 cgroup 前提绑架。治理台账（`docs/GOVERNANCE.md` §7）已将此项列为待确认的语义变更。
+- **决策**：① 在 `core/quota_hard.py` 拆出两个内部前提：`cgroup_available()`（Linux + `/sys/fs/cgroup/cgroup.controllers`）与 `helper_available()`（helper 存在且可执行），`available()` 保持原契约（两者都满足）不变。② `core/disk_quota.py::available()` 改为「Linux + `helper_available()`」，**不检查 cgroup v2**。③ helper 调用入口不变：`disk_quota._invoke()` 仍通过 `quota_hard.invoke_helper(..., available_fn=available)` 走 `sudo -n`，白名单与动作集不变。
+- **影响**：无 cgroup v2 的 Linux 也能做磁盘配额的只读探测；cgroup 硬限制（`site quota-hard-status`、`settings.quota_backend=hard`）语义不变，仍要求 cgroup v2 + 显式 unit。`tests/test_disk_quota.py` 的补丁点从 `quota_hard.available` 改为 `quota_hard.helper_available`，并新增「无 cgroup v2 仍可用」「缺 helper 不可用」「非 Linux 不可用」三条用例；同时把既有断言改成语言无关，避免英文 locale 下误红。

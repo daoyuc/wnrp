@@ -30,12 +30,12 @@ class DiskQuotaTest(unittest.TestCase):
     def test_probe_requires_backend_enabled(self):
         ok, data = disk_quota.probe(self._cfg(enabled=False), "/www/app.test")
         self.assertFalse(ok)
-        self.assertIn("未启用", data["error"])
+        self.assertIn("disk_quota_backend", data["error"])
 
     def test_probe_calls_helper_with_whitelisted_docroot(self):
         cfg = self._cfg()
         payload = json.dumps({"ok": True, "supported": True, "fs_type": "xfs"})
-        with mock.patch.object(disk_quota.quota_hard, "available",
+        with mock.patch.object(disk_quota.quota_hard, "helper_available",
                                return_value=(True, "")), \
                 mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")) as run:
@@ -48,7 +48,7 @@ class DiskQuotaTest(unittest.TestCase):
 
     def test_probe_reports_helper_unavailable(self):
         cfg = self._cfg()
-        with mock.patch.object(disk_quota.quota_hard, "available",
+        with mock.patch.object(disk_quota.quota_hard, "helper_available",
                                return_value=(False, "no cgroup v2")):
             ok, data = disk_quota.probe(cfg, "/www/app.test")
         self.assertFalse(ok)
@@ -57,7 +57,7 @@ class DiskQuotaTest(unittest.TestCase):
     def test_status_reads_report(self):
         cfg = self._cfg()
         payload = json.dumps({"ok": True, "report": "Project Used\n10001 2G"})
-        with mock.patch.object(disk_quota.quota_hard, "available",
+        with mock.patch.object(disk_quota.quota_hard, "helper_available",
                                return_value=(True, "")), \
                 mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")) as run:
@@ -70,7 +70,7 @@ class DiskQuotaTest(unittest.TestCase):
         cfg = self._cfg()
         payload = json.dumps({"ok": True, "supported": False,
                               "reason": "需 prjquota"})
-        with mock.patch.object(disk_quota.quota_hard, "available",
+        with mock.patch.object(disk_quota.quota_hard, "helper_available",
                                return_value=(True, "")), \
                 mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")):
@@ -83,7 +83,7 @@ class DiskQuotaTest(unittest.TestCase):
         """核心模块只调用 disk-probe / disk-show，绝不disk-set。"""
         cfg = self._cfg()
         payload = json.dumps({"ok": True})
-        with mock.patch.object(disk_quota.quota_hard, "available",
+        with mock.patch.object(disk_quota.quota_hard, "helper_available",
                                return_value=(True, "")), \
                 mock.patch.object(disk_quota.quota_hard.pu, "run_cmd",
                                   return_value=(0, payload, "")) as run:
@@ -91,6 +91,40 @@ class DiskQuotaTest(unittest.TestCase):
             disk_quota.status(cfg, "/www/app.test")
         for call in run.call_args_list:
             self.assertNotIn("disk-set", call.args[0])
+
+
+class DiskQuotaAvailabilityTest(unittest.TestCase):
+    """磁盘 project quota 只看 helper，不要求 cgroup v2（ADR 51）。"""
+
+    HELPER = "/usr/local/bin/phpvm-quota-helper"
+
+    def _cfg(self):
+        return FakeConfig(settings={"disk_quota_backend": "project",
+                                    "disk_quota_root": "/www",
+                                    "quota_helper": self.HELPER})
+
+    def test_available_without_cgroup_v2(self):
+        with mock.patch("sys.platform", "linux"), \
+                mock.patch.object(disk_quota.quota_hard.os.path, "exists",
+                                  side_effect=lambda p: p == self.HELPER), \
+                mock.patch.object(disk_quota.quota_hard.os, "access",
+                                  return_value=True):
+            ok, reason = disk_quota.available(self._cfg())
+        self.assertTrue(ok, reason)
+
+    def test_available_requires_helper(self):
+        with mock.patch("sys.platform", "linux"), \
+                mock.patch.object(disk_quota.quota_hard.os.path, "exists",
+                                  return_value=False):
+            ok, reason = disk_quota.available(self._cfg())
+        self.assertFalse(ok)
+        self.assertIn(self.HELPER, reason)
+
+    def test_available_rejects_non_linux(self):
+        with mock.patch("sys.platform", "darwin"):
+            ok, reason = disk_quota.available(self._cfg())
+        self.assertFalse(ok)
+        self.assertIn("Linux", reason)
 
 
 if __name__ == "__main__":

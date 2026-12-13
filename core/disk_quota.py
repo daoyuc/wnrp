@@ -42,13 +42,14 @@ def quota_root(config=None) -> str:
 
 
 def available(config=None) -> tuple[bool, str]:
-    """探测前提：Linux + helper 可执行（与 cgroup 硬限制共用同一 helper）。"""
+    """探测前提：Linux + helper 可执行。
+
+    磁盘 project quota 只依赖 helper（``xfs_quota``），**不要求 cgroup v2**：
+    纯 XFS/ext4 的服务器也该能做只读探测（ADR 51）。
+    """
     if not sys.platform.startswith("linux"):
         return False, t("磁盘配额仅 Linux 支持")
-    ok, reason = quota_hard.available(config)
-    if not ok:
-        return False, reason
-    return True, ""
+    return quota_hard.helper_available(config)
 
 
 def _invoke(config, action: str, docroot: str) -> tuple[bool, dict]:

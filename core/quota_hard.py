@@ -28,12 +28,21 @@ DEFAULT_HELPER = "/usr/local/bin/phpvm-quota-helper"
 _IS_LINUX = sys.platform.startswith("linux")
 
 
-def available(config=None) -> tuple[bool, str]:
-    """返回 ``(是否可用, 原因)``：Linux + cgroup v2 + helper 可执行。"""
+def cgroup_available() -> tuple[bool, str]:
+    """``(是否可用, 原因)``：Linux + cgroup v2，不检查 helper。
+
+    磁盘 project quota 只需要 helper（跑 ``xfs_quota``），与 cgroup v2 无关，
+    因此把这两个前提拆开供 ``disk_quota.available()`` 复用（ADR 51）。
+    """
     if not _IS_LINUX:
         return False, t("仅 Linux 支持 cgroup 硬限制")
     if not os.path.exists("/sys/fs/cgroup/cgroup.controllers"):
         return False, t("未检测到 cgroup v2（/sys/fs/cgroup/cgroup.controllers 不存在）")
+    return True, ""
+
+
+def helper_available(config=None) -> tuple[bool, str]:
+    """``(是否可用, 原因)``：helper 存在且可执行（不检查 cgroup）。"""
     helper = helper_path(config)
     if not os.path.exists(helper):
         return False, t("未找到配额 helper：{path}（见 tools/phpvm_quota_helper.py）",
@@ -41,6 +50,14 @@ def available(config=None) -> tuple[bool, str]:
     if not os.access(helper, os.X_OK):
         return False, t("配额 helper 不可执行：{path}", path=helper)
     return True, ""
+
+
+def available(config=None) -> tuple[bool, str]:
+    """返回 ``(是否可用, 原因)``：Linux + cgroup v2 + helper 可执行。"""
+    ok, reason = cgroup_available()
+    if not ok:
+        return False, reason
+    return helper_available(config)
 
 
 def helper_path(config=None) -> str:

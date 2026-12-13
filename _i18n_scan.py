@@ -116,7 +116,9 @@ def main():
     keys = collect()
     _keys_path = os.path.join(I18N, "_keys.json")
     os.makedirs(I18N, exist_ok=True)
-    with open(_keys_path, "w", encoding="utf-8") as fp:
+    # newline="\n"：Windows 的文本模式会把 \n 翻成 \r\n，让整份 _keys.json
+    # 出现全量 diff；仓库里的 i18n 资源一律 LF，这里显式锁定。
+    with open(_keys_path, "w", encoding="utf-8", newline="\n") as fp:
         json.dump(keys, fp, ensure_ascii=False, indent=1, sort_keys=True)
     print(f"msgid 总数：{len(keys)}")
     has_fail_under = any(

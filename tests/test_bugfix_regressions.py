@@ -391,6 +391,18 @@ class CoreRegressionFixesTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("[en]", proc.stdout)
 
+    def test_i18n_scan_writes_lf_keys_file(self):
+        """生成物一律 LF：Windows 文本模式会把 \n 翻成 \r\n，造成整份 _keys.json diff。"""
+        proc = subprocess.run(
+            [sys.executable, "_i18n_scan.py"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "i18n", "_keys.json"), "rb") as f:
+            data = f.read()
+        self.assertNotIn(b"\r\n", data)
+
 
 if __name__ == "__main__":
     unittest.main()

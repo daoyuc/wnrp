@@ -161,7 +161,7 @@ vhost 里的 `fastcgi_pass 127.0.0.1:<端口>` 决定站点由哪个 PHP 版本�
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层、并发模型、数据落点、写操作铁律 |
 | [docs/FLOWS.md](docs/FLOWS.md) | 启动 / 建站 / 同步端口 / 自动启动 / 自愈 / 升级流程 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键取舍记录 |
-| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | 架构治理台账：基线测绘、分批进度、待产品确认事项 |
+| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | 架构治理台账：基线测绘、分批进度、已收口事项与剩余待确认项 |
 | [ROADMAP.md](ROADMAP.md) | 功能缺口调研与开发路线 |
 
 ## 常见问题
@@ -177,3 +177,7 @@ vhost 里的 `fastcgi_pass 127.0.0.1:<端口>` 决定站点由哪个 PHP 版本�
 - hosts 写入经 `osascript` 请求系统授权；崩溃检测解析 `~/Library/Logs/DiagnosticReports` 下的 `php-cgi-*.ips`
 - 安装包：`python3 packaging/build.py macos` 产出 `.dmg`；用户数据落 `~/.phpvm`，升级不丢配置
 - 尚未支持：macOS 菜单栏托盘；在线安装 PHP / 扩展在 mac 改为 brew / pecl 引导
+
+## 开源许可证
+
+本项目以 [MIT 许可证](LICENSE) 发布：可自由使用、修改、再分发，也可闭源商用；唯一要求是保留版权与许可声明。选型背景见 [ADR 50](docs/DECISIONS.md)。

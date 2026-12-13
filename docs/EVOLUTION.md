@@ -138,6 +138,7 @@
 | 6 | **F8 项目级配置深化** | 已落地基础版（`.phpvm.json` 读取 + apply），等真实诉求再扩展 | M | 调研 P2 | 出现「多项目切换 / 团队一致」诉求时再加环境变量与服务编排 |
 | 7 | **Windows 多 worker（多监听 + nginx upstream 池）** | posix 已用 `PHP_FCGI_CHILDREN` 解决（ADR 41，实测 4 并发 1.224s → 0.307s）；Windows php-cgi 不支持 fork，是目前唯一的平台能力差 | M–L | 本轮**仅登记，未启动** | 先做单版本双监听 + `upstream` 的只读解析，再改 `site sync-port` 与建站模板 |
 | 8 | **AI 工具通道（MCP）** | CLI 已是稳定 JSON 契约，主流 AI 客户端走 MCP；只读工具可直接复用现有处理器 | S–M | ✅ **已落地（2026-12-03）**：`mcp serve` + 8 个只读工具，ADR 42 | 只读优先，写操作不进 MCP；stdout 只允许协议消息 |
+| 9 | **开源许可证落地** | 仓库公开却无 LICENSE，外部无法合规使用；MIT 已于 2026-10-08 拍板，作者单人是定许可的最低成本窗口 | S | ✅ **已落地（2026-12-13）**：根目录 MIT `LICENSE` + README 中英小节，打包一并分发（ADR 50） | 根目录存在 `LICENSE`，README 链到它；源文件不加 SPDX 头 |
 
 **暂不建议**：macOS 菜单栏托盘（纯标准库实现成本高，已有「重启 / 状态栏」入口替代）；邮件捕获改为常驻服务（当前随 phpvm 进程运行，界面已明确提示，若需常驻可参照 `core/crash_watchdog.py` 的独立守护模式）。
 

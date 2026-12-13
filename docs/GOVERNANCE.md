@@ -1,6 +1,6 @@
 # 架构治理与降熵台账
 
-本文件记录 phpvm 代码库系统性架构降熵、规范归一、模块解耦与复杂度治理的基线测绘、任务池、待确认事项与分批演进进度。
+本文件记录 phpvm 代码库系统性架构降熵、规范归一、模块解耦与复杂度治理的基线测绘、任务池、收口事项与分批演进进度。
 架构原则与横切铁律见 [`ARCHITECTURE.md`](ARCHITECTURE.md)，重大技术取舍同步沉淀到 [`DECISIONS.md`](DECISIONS.md)。
 
 ## 1. 基线测绘（起点 `d30e082`）
@@ -73,11 +73,13 @@
 | Batch 5 | 解耦 `ui/main_window.py`（抽离设置页、关于页与托盘菜单构建） | `ui/main_window.py`、`ui/settings_panel.py`、`ui/about_panel.py`、`ui/tray_menu.py` | 已完成 | 主窗口 1,946→1,355 行，清零全部 `after` 销毁噪音（ADR 38） |
 | Batch 6 | 机器可执行架构门禁（AST / 契约单测）+ 最终验收审计 | `tests/test_architecture.py`、`cli_app/cmd_data.py`、`docs/*`、`AGENTS.md` | 已完成 | 11 项架构守卫纳入 CI，顺带修复 `redis cmd --command` 覆盖 `Result.command` 缺陷（ADR 39） |
 
-## 7. 待确认事项（需产品决策或破坏性迁移，暂不擅自改动）
+## 7. 已收口事项（2026-12-13）
 
-- **旧 `sqlite` 独立面板的彻底退场时机**：`ui/sqlite_panel.py` 已标记为 legacy 并默认停用，能力已并入 `ui/db_panel.py`，但是否彻底删除旧面板与 `sqlite` CLI 命令组属于对外兼容性/产品决策，保留现状待确认。
-- **`disk_quota.available()` 是否应与 cgroup v2 解耦**：当前 `core/disk_quota.py::available()` 直接委托 `quota_hard.available()`（后者检查 `/sys/fs/cgroup/cgroup.controllers`），`tests/test_disk_quota.py` 也以此作为既有契约；若需支持无 cgroup v2 的纯 XFS/ext4 磁盘探测，需先确认语义变更。
-- **根目录遗留静态快照 `phpvm-structure.html` 与 `_e2e_update.py` 的去留**：属人工开发辅助文件，不擅自删除，待确认是否归档或清理。
+以下三项原先挂在「待产品确认」，本轮凭现有证据收口：
+
+- **旧 `sqlite` 独立面板：保留，不删**。`ui/sqlite_panel.py` 仍以 `legacy` 标记注册（`core/modules.py`），**新装默认写入 `disabled_modules`**、升级用户保持原配置，设置页名称标注「已并入「数据库」，建议关闭」。删除面板与 `sqlite` CLI 命令组会破坏升级用户的既有页签，**不再作为待决项**；真要退场须另立 ADR 并先给迁移提示。
+- **`disk_quota.available()` 与 cgroup v2 解耦：已实施**。`core/quota_hard.py` 拆出 `cgroup_available()` / `helper_available()`，`core/disk_quota.py::available()` 改为「Linux + helper」，磁盘只读探测不再被 cgroup v2 挡住（ADR 51）；cgroup 硬限制的契约不变。
+- **根目录遗留文件：删一留一**。`phpvm-structure.html`（2026-10-03 的目录树快照，全仓库无引用、内容已过期）删除；`_e2e_update.py` 保留 —— 它是可运行的升级链路自测脚本，README 的目录说明仍引用它。
 
 ## 8. 批次执行进度记录
 
@@ -89,3 +91,4 @@
 - **Batch 4（完成）**：将 4,847 行 `cli.py` 巨石按领域拆解为 `cli_app/`（`common` + `cmd_{core,php,web,data,ssh,plugins}` + `__init__`），处理器与参数注册就近共置，清理死代码 `_set_path`、合并 `human_size` 与 `read_stdin_secret`、纳入 `_i18n_scan.py`；验证 `schema --json` 与基线 100% 一致、`_docs_cli.py --check` 与全部 116 个 CLI/文档测试通过；沉淀 ADR 37。
 - **Batch 5（完成）**：从 `ui/main_window.py` 拆离 `ui/settings_panel.py`、`ui/about_panel.py` 与平台无关的 `ui/tray_menu.py`，将主窗口队列迁入 `QueueDrainer` 并在 `destroy()` 统一取消挂起 `after` 定时器，彻底消除主窗口销毁期全部 `invalid command name` Tcl 噪音；新增 `tests/test_tray_menu.py` 并沉淀 ADR 38。
 - **Batch 6（完成）**：新增 `tests/test_architecture.py`（11 项 AST/依赖/契约防回归守卫，自动纳入 CI），扩展 `tests/test_docs.py` 校验 `cli_app/` 引用；守卫首次运行即检出并修复 `redis cmd --command` 覆盖 `Result.command` 的既有缺陷并同步 `docs/CLI.md`；沉淀 ADR 39。
+- **治理收口（2026-12-13）**：§7 三项全部收口 —— legacy `sqlite` 面板保留并明确「新装默认关、删除需另立 ADR」；磁盘配额可用性解耦（ADR 51）；删除过期的 `phpvm-structure.html`、保留 `_e2e_update.py`。同轮落地 MIT `LICENSE`（ADR 50）与 `_i18n_scan.py` 生成物强制 LF。

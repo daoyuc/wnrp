@@ -134,7 +134,7 @@ Exposes read-only capabilities (environment snapshot / site list and details / 5
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layering, concurrency, data locations, write rules |
 | [docs/FLOWS.md](docs/FLOWS.md) | Startup / site creation / port sync / autostart / self-healing / update flows |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Key trade-off records |
-| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | Architecture governance ledger: baseline mapping, batch progress, pending product decisions |
+| [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | Architecture governance ledger: baseline mapping, batch progress, closed items and any remaining product decisions |
 | [ROADMAP.md](ROADMAP.md) | Gap analysis and development roadmap |
 
 ## FAQ
@@ -150,3 +150,7 @@ Exposes read-only capabilities (environment snapshot / site list and details / 5
 - hosts writes request system authorization via `osascript`; crash detection parses `php-cgi-*.ips` under `~/Library/Logs/DiagnosticReports`
 - Packaging: `python3 packaging/build.py macos` produces a `.dmg`; user data lives in `~/.phpvm`, so upgrades keep your config
 - Not yet supported: macOS menu-bar tray; online PHP / extension installs fall back to brew / pecl guidance on mac
+
+## License
+
+Released under the [MIT License](LICENSE): free to use, modify and redistribute, including in closed-source commercial products; the only requirement is to keep the copyright and permission notice. See [ADR 50](docs/DECISIONS.md) for the rationale.
