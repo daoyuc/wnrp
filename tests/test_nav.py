@@ -9,6 +9,8 @@
 - ``restore`` 对失效 key 回落首页（模块被停用后不能出现空白内容区）；
 - ``set_state`` 幂等（每 8 秒 tick 调用一次，状态不变不能重绘）。
 """
+import sys
+import types
 import unittest
 
 from tests import tk_support
@@ -182,6 +184,104 @@ class SideNavTest(unittest.TestCase):
             self.nav.canvas.itemcget(
                 self.nav.canvas.find_withtag("dot:redis")[0], "fill"),
             theme.GRAY)
+
+    def _add_overflow_pages(self) -> None:
+        for i in range(24):
+            self.nav.add(
+                ttk.Frame(self.nav.content), text=f"extra {i}",
+                key=f"extra{i}", group=("service", "site", "diag", "other")[i % 4])
+        self.root.update()
+        self.addCleanup(self.nav.canvas.yview_moveto, 0.0)
+
+    def _wheel_event(self, delta: float = 0.0, num=None):
+        return types.SimpleNamespace(delta=delta, num=num)
+
+    def test_mouse_wheel_scrolls_smoothly_and_clamps(self):
+        self._add_overflow_pages()
+        c = self.nav.canvas
+        ch, total = self.nav._scroll_metrics()
+        self.assertGreater(total, ch + 1, "用例需要侧栏内容溢出")
+        self.assertEqual(c.yview()[0], 0.0)
+
+        down = self._wheel_event(-1 if sys.platform == "darwin" else -120)
+        self.assertEqual(self.nav._on_wheel(down), "break")
+        self.root.update()
+        first = c.yview()[0]
+        self.assertGreater(first, 0.0, "滚轮向下应滚动内容")
+        self.assertLess(first * total, ch * 0.5,
+                        "单次滚轮不应跳过大半屏（触控板应平滑）")
+
+        # Linux 传统滚轮按钮也能滚动
+        c.yview_moveto(0.0)
+        self.root.update()
+        self.assertEqual(self.nav._on_wheel(self._wheel_event(num=5)), "break")
+        self.root.update()
+        self.assertGreater(c.yview()[0], 0.0)
+
+        # 向上滚回顶部并夹紧
+        up = self._wheel_event(1 if sys.platform == "darwin" else 120)
+        for _ in range(60):
+            self.nav._on_wheel(up)
+        self.root.update()
+        self.assertAlmostEqual(c.yview()[0], 0.0, places=4)
+
+        # 滚到底部并夹紧，内容尾行可达
+        for _ in range(120):
+            self.nav._on_wheel(down)
+        self.root.update()
+        _first, last = c.yview()
+        self.assertAlmostEqual(last, 1.0, places=3)
+
+    def test_wheel_is_noop_when_content_fits(self):
+        self.root.update()
+        _ch, total = self.nav._scroll_metrics()
+        self.assertEqual(total, _ch)
+        self.assertEqual(self.nav._on_wheel(self._wheel_event(delta=-120)), "break")
+        self.root.update()
+        self.assertEqual(self.nav.canvas.yview()[0], 0.0)
+        self.assertIsNone(self.nav._thumb_hit)
+
+    def test_thumb_drag_and_track_click_scroll(self):
+        self._add_overflow_pages()
+        c = self.nav.canvas
+        hit = self.nav._thumb_hit
+        self.assertIsNotNone(hit, "内容溢出时应绘制可拖拽滑块")
+        xmid = int((hit[0] + hit[2]) / 2)
+        ymid = (hit[1] + hit[3]) / 2
+        c.event_generate("<Button-1>", x=xmid, y=int(ymid))
+        c.event_generate("<B1-Motion>", x=xmid, y=int(ymid + 30))
+        c.event_generate("<ButtonRelease-1>", x=xmid, y=int(ymid + 30))
+        self.root.update()
+        self.assertGreater(c.yview()[0], 0.0, "拖动滑块应滚动内容")
+
+        c.yview_moveto(0.0)
+        self.root.update()
+        track = self.nav._track_hit
+        self.assertIsNotNone(track, "内容溢出时应绘制滚动轨道")
+        xmid = int((track[0] + track[2]) / 2)
+        ylow = int(track[3] - 6)
+        c.event_generate("<Button-1>", x=xmid, y=ylow)
+        c.event_generate("<ButtonRelease-1>", x=xmid, y=ylow)
+        self.root.update()
+        self.assertGreater(c.yview()[0], 0.0, "点击轨道下半区应向下翻页")
+
+    def test_hover_and_theme_keep_scroll_position(self):
+        self._add_overflow_pages()
+        c = self.nav.canvas
+        down = self._wheel_event(-1 if sys.platform == "darwin" else -120)
+        for _ in range(4):
+            self.nav._on_wheel(down)
+        self.root.update()
+        first = c.yview()[0]
+        self.assertGreater(first, 0.0)
+        self.nav._on_motion(types.SimpleNamespace(x=60, y=220))
+        self.root.update()
+        self.assertAlmostEqual(c.yview()[0], first, places=4,
+                               msg="悬停重绘不应重置滚动位置")
+        theme.apply_mode(self.root, "aurora")
+        self.root.update()
+        self.assertAlmostEqual(c.yview()[0], first, places=4,
+                               msg="主题切换重绘不应重置滚动位置")
 
     def test_group_titles_are_translated(self):
         """分组标题走 t()，保证四语 JSON 里能扫到（漏包裹会显示中文原文）。"""

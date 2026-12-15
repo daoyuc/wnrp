@@ -23,6 +23,7 @@
   主窗口与既有冒烟测试只需替换对象名。
 - 键盘：侧栏可聚焦（``takefocus``），↑/↓/Home/End 切页；鼠标滚轮滚动。
 """
+import sys
 import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk
@@ -175,7 +176,7 @@ class SideNav(ttk.Frame):
         # 自绘侧栏：固定宽度（内容再长也不撑宽导航栏）
         self.canvas = tk.Canvas(
             self, width=self._width, highlightthickness=0, bd=0,
-            bg=theme.BG, yscrollincrement=24, takefocus=1,
+            bg=theme.BG, takefocus=1,
         )
         self.canvas.pack(side="left", fill="y")
         self.canvas.configure(yscrollcommand=self._on_yscroll)
@@ -198,13 +199,22 @@ class SideNav(ttk.Frame):
         self._dot_items: dict[str, list[int]] = {}
         self._dot_ok = True
         self._yview: tuple[float, float] = (0.0, 1.0)
-        self._thumb_h = 0
+        # 滚动条（滑块 / 轨道）命中区，统一用控件坐标；拖拽时记录起始状态
+        self._thumb_hit: tuple[float, float, float, float] | None = None
+        self._track_hit: tuple[float, float, float, float] | None = None
+        self._dragging = False
+        self._drag_start_y = 0.0
+        self._drag_start_top = 0.0
+        self._drag_scale = 1.0
+        self._thumb_hover = False
 
         c = self.canvas
         c.bind("<Button-1>", self._on_click)
         c.bind("<Motion>", self._on_motion)
         c.bind("<Leave>", self._on_leave)
         c.bind("<Configure>", self._on_configure)
+        c.bind("<B1-Motion>", self._on_drag)
+        c.bind("<ButtonRelease-1>", self._on_release)
         c.bind("<MouseWheel>", self._on_wheel)
         c.bind("<Button-4>", self._on_wheel)
         c.bind("<Button-5>", self._on_wheel)
@@ -438,7 +448,6 @@ class SideNav(ttk.Frame):
             self._yview = tuple(c.yview())[:2]  # type: ignore[assignment]
         except tk.TclError:  # pragma: no cover
             pass
-        self._thumb_h = max(0, total_h - (ch if total_h > ch + 1 else total_h))
         self._draw_thumb(total_h)
 
     # ------------------------------------------------------------------ #
@@ -597,10 +606,14 @@ class SideNav(ttk.Frame):
         return None
 
     def _on_click(self, event) -> None:
+        c = self.canvas
         try:
-            self.canvas.focus_set()
-            cy = self.canvas.canvasy(event.y)
+            c.focus_set()
+            cy = c.canvasy(event.y)
         except tk.TclError:  # pragma: no cover
+            return
+        # 1) 自绘滚动条：滑块拖拽 / 轨道翻页（优先于行点击，避免误切页）
+        if self._handle_scroll_press(event, cy):
             return
         row = self._row_at(cy)
         if row is None:
@@ -615,14 +628,86 @@ class SideNav(ttk.Frame):
             return
         self._select_key(key)
 
+    def _handle_scroll_press(self, event, cy_canvas: float) -> bool:
+        m = self._scroll_metrics()
+        if m is None:
+            return False
+        ch, total = m
+        if total <= ch + 1:
+            return False
+        x, y = float(event.x), float(event.y)
+        hit = self._thumb_hit
+        if hit and hit[0] <= x <= hit[2] and hit[1] <= y <= hit[3]:
+            track = self._track_hit
+            thumb_h = max(1.0, hit[3] - hit[1])
+            view_h = max(1.0, (track[3] - track[1]) if track else thumb_h)
+            self._dragging = True
+            self._drag_start_y = y
+            self._drag_start_top = self._yview[0] * total
+            self._drag_scale = max(1.0, total - ch) / max(1.0, view_h - thumb_h)
+            self._thumb_hover = True
+            self._draw_thumb(total)
+            return True
+        track = self._track_hit
+        if track and track[0] <= x <= track[2] and track[1] <= y <= track[3]:
+            # 点轨道：按点击在轨道上下半区翻一屏（居中移动，避免只挪一点点）
+            cur_top = self._yview[0] * total
+            step = ch * 0.85
+            mid = (track[1] + track[3]) / 2
+            target = cur_top + step if y > mid else cur_top - step
+            self._scroll_to(target)
+            return True
+        return False
+
+    def _on_drag(self, event) -> str | None:
+        if not self._dragging:
+            return None
+        m = self._scroll_metrics()
+        if m is None:
+            self._dragging = False
+            return "break"
+        _ch, total = m
+        dy = float(event.y) - self._drag_start_y
+        self._scroll_to(self._drag_start_top + dy * self._drag_scale)
+        return "break"
+
+    def _on_release(self, _event=None) -> None:
+        if self._dragging:
+            self._dragging = False
+            self._draw_thumb()
+
     def _on_motion(self, event) -> None:
         try:
-            row = self._row_at(self.canvas.canvasy(event.y))
+            cy = self.canvas.canvasy(event.y)
         except tk.TclError:  # pragma: no cover
             return
-        key = row["key"] if row and row["kind"] == "page" else ""
+        if self._dragging:
+            return
+        # 滚动条悬停：只重画滑块，不做整栏重绘
+        m = self._scroll_metrics()
+        over_thumb = over_track = False
+        if m is not None and m[1] > m[0] + 1:
+            x, y = float(event.x), float(event.y)
+            hit, track = self._thumb_hit, self._track_hit
+            over_thumb = bool(hit and hit[0] <= x <= hit[2]
+                              and hit[1] <= y <= hit[3])
+            over_track = over_thumb or bool(
+                track and track[0] <= x <= track[2]
+                and track[1] <= y <= track[3])
+        if over_thumb != self._thumb_hover:
+            self._thumb_hover = over_thumb
+            self._draw_thumb()
+        row = self._row_at(cy)
+        key = "" if over_track else (row["key"]
+                                     if row and row["kind"] == "page" else "")
+        if over_thumb:
+            cursor = "fleur"
+        elif row and row["kind"] == "page" and not over_track:
+            cursor = "hand2"
+        else:
+            cursor = ""
         try:
-            self.canvas.configure(cursor="hand2" if key else "")
+            self.canvas.configure(cursor=cursor)
         except tk.TclError:
             pass
         if key != self._hover:
@@ -630,25 +715,77 @@ class SideNav(ttk.Frame):
             self._redraw()
 
     def _on_leave(self, _event=None) -> None:
-        if self._hover:
-            self._hover = ""
+        if self._dragging:
+            return
+        changed = bool(self._hover) or self._thumb_hover
+        self._hover = ""
+        self._thumb_hover = False
+        try:
+            self.canvas.configure(cursor="")
+        except tk.TclError:
+            pass
+        if changed:
             self._redraw()
 
-    def _on_wheel(self, event) -> None:
+    def _scroll_metrics(self) -> tuple[int, int] | None:
+        """返回 ``(可视高度, 滚动内容总高)``；控件销毁返回 ``None``。"""
         try:
-            h = max(1, int(self.canvas.winfo_height()))
+            ch = max(1, int(self.canvas.winfo_height()))
         except tk.TclError:  # pragma: no cover
+            return None
+        total = max(ch, int(self._content_h))
+        return ch, total
+
+    def _scroll_to(self, top_px: float) -> None:
+        """把内容顶部滚到 ``top_px``（按像素平滑滚动并夹紧边界）。"""
+        m = self._scroll_metrics()
+        if m is None:
             return
-        if self._content_h <= h + 1:
+        ch, total = m
+        if total <= ch + 1:
             return
+        top_px = max(0.0, min(float(total - ch), float(top_px)))
+        try:
+            self.canvas.yview_moveto(top_px / total)
+        except tk.TclError:  # pragma: no cover
+            pass
+
+    def _on_wheel(self, event) -> str:
+        m = self._scroll_metrics()
+        if m is None or m[1] <= m[0] + 1:
+            return "break"
         num = getattr(event, "num", None)
         if num == 4:
-            delta = -1
+            dy = -64.0
         elif num == 5:
-            delta = 1
+            dy = 64.0
         else:
-            delta = -1 if getattr(event, "delta", 0) > 0 else 1
-        self.canvas.yview_scroll(delta * 2, "units")
+            delta = float(getattr(event, "delta", 0) or 0)
+            if not delta:
+                return "break"
+            if sys.platform == "darwin":
+                # macOS 触控板 delta 为细粒度小整数：按像素平滑滚动，
+                # 并限制单事件步长，避免一滑到底或来回抖。
+                dy = -delta * 24.0
+                dy = max(-96.0, min(96.0, dy))
+            else:
+                # Windows: 120 = 一格（约一行）；高精度触控板 delta < 120 连续累积
+                dy = -(delta / 120.0) * 72.0
+                if dy == 0:
+                    dy = -1.0 if delta > 0 else 1.0
+                dy = max(-144.0, min(144.0, dy))
+        self._scroll_px(dy)
+        return "break"
+
+    def _scroll_px(self, dy: float) -> None:
+        m = self._scroll_metrics()
+        if m is None or not dy:
+            return
+        ch, total = m
+        if total <= ch + 1:
+            return
+        first = self.canvas.yview()[0]
+        self._scroll_to(first * total + dy)
 
     def _on_configure(self, _event=None) -> None:
         # 尺寸变化：重排面板高度并保持滚动位置
@@ -697,40 +834,58 @@ class SideNav(ttk.Frame):
             new_top = row["y2"] - h + 8
         else:
             return
-        new_top = max(0, min(self._content_h - h, new_top))
-        try:
-            self.canvas.yview_moveto(new_top / max(1, self._content_h))
-        except tk.TclError:  # pragma: no cover
-            pass
+        self._scroll_to(new_top)
 
     def _on_yscroll(self, first, last) -> None:
         self._yview = (float(first), float(last))
         self._draw_thumb()
 
     def _draw_thumb(self, total_h: int | None = None) -> None:
-        """侧栏滚动条：画在 Canvas 内的一条细圆角滑块（不用原生 Scrollbar）。"""
+        """侧栏滚动条：细圆角轨道 + 按比例缩放的滑块（Canvas 自绘，可拖拽/点轨道）。"""
         c = self.canvas
         try:
             c.delete("thumb")
+            c.delete("thumb_track")
             ch = max(1, int(c.winfo_height()))
             cw = max(self._width, int(c.winfo_width()))
         except tk.TclError:  # pragma: no cover
             return
         total = int(total_h) if total_h is not None else max(ch, self._content_h)
+        self._thumb_hit = None
+        self._track_hit = None
         if total <= ch + 1:
             return
-        first, last = self._yview
-        top = _PANEL_PAD + first * total
-        bottom = _PANEL_PAD + last * total
-        if bottom - top < 24:
-            bottom = top + 24
-        bottom = min(total - _PANEL_PAD, bottom)
+        try:
+            first, last = c.yview()
+        except tk.TclError:  # pragma: no cover
+            return
+        first = max(0.0, min(1.0, float(first)))
+        view_top_canvas = first * total
         x1, x2 = cw - 14, cw - 10
+        track_top, track_bottom = _PANEL_PAD + 4, ch - _PANEL_PAD - 4
+        view_h = max(1, track_bottom - track_top)
+        self._track_hit = (cw - 22, track_top - 4, cw - 2, track_bottom + 4)
         theme.rounded_rect(
-            c, x1, top + 6, x2, bottom - 6, 2,
-            fill=theme.mix(theme.SIDEBAR_BG, theme.SIDEBAR_TEXT, 0.30),
-            outline="", tags=("thumb",),
+            c, x1, view_top_canvas + track_top, x2,
+            view_top_canvas + track_bottom, 2,
+            fill=theme.mix(theme.SIDEBAR_BG, theme.SIDEBAR_TEXT, 0.12),
+            outline="", tags=("thumb_track",),
         )
+        thumb_h = max(28, int(round(view_h * ch / total)))
+        thumb_h = min(view_h, thumb_h)
+        max_top = max(1, view_h - thumb_h)
+        span = max(1e-9, 1.0 - ch / total)
+        frac = max(0.0, min(1.0, first / span))
+        wy1 = track_top + frac * max_top
+        wy2 = wy1 + thumb_h
+        active = self._dragging or self._thumb_hover
+        fill = theme.mix(theme.SIDEBAR_BG, theme.SIDEBAR_TEXT,
+                         0.62 if active else 0.38)
+        theme.rounded_rect(
+            c, x1, view_top_canvas + wy1, x2, view_top_canvas + wy2, 2,
+            fill=fill, outline="", tags=("thumb",),
+        )
+        self._thumb_hit = (x1 - 3, wy1 - 3, x2 + 3, wy2 + 3)
 
     # ------------------------------------------------------------------ #
     # 内部重建 / 主题
