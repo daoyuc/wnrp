@@ -55,6 +55,303 @@ _BANNER_LABEL = {
 }
 
 
+class AppBar(tk.Canvas):
+    """主窗口顶部应用栏（渐变底 + 产品名 / 根目录 + cmd php 状态与切换按钮）。
+
+    自绘 Canvas：鼠标悬停/点击用命中区判断，主题切换由 :meth:`refresh_theme`
+    按当前调色板重绘。macOS 透明标题栏启用时顶部多留 ``titlebar_inset()``
+    像素给红绿灯；Windows / Linux 仍保留原生标题栏（观感分叉是已接受的取舍）。
+    """
+
+    BASE_HEIGHT = 46
+
+    def __init__(self, master, *, title: str, subtitle: str = "",
+                 prefix: str = "php", on_switch: Callable | None = None):
+        super().__init__(master, height=self.BASE_HEIGHT,
+                         highlightthickness=0, bd=0, bg=theme.BG)
+        self._title = title
+        self._subtitle = subtitle
+        self._prefix = prefix
+        self._on_switch = on_switch
+        self._cli_color = theme.GRAY
+        self._cli_text = t("{prefix}：检测中…", prefix=prefix)
+        self._switch_box: tuple[float, float, float, float] | None = None
+        self._hover_switch = False
+        self._sync_height()
+        self.bind("<Configure>", lambda e: self._redraw())
+        self.bind("<Button-1>", self._on_click)
+        self.bind("<Motion>", self._on_motion)
+
+    def _sync_height(self) -> None:
+        try:
+            self.configure(height=self.BASE_HEIGHT + theme.window_inset(self))
+        except tk.TclError:  # pragma: no cover
+            pass
+
+    def set_cli(self, color: str, text: str) -> None:
+        """更新 cmd php 状态点颜色与文案。"""
+        self._cli_color = color or theme.GRAY
+        self._cli_text = text or ""
+        self._redraw()
+
+    def _redraw(self) -> None:
+        try:
+            w = max(1, int(self.winfo_width() or self.winfo_reqwidth()))
+            h = int(float(self.cget("height")))
+        except (tk.TclError, ValueError):  # pragma: no cover
+            return
+        self.delete("all")
+        inset = theme.window_inset(self)
+        theme.draw_gradient(self, 0, 0, w, h, theme.GRADIENT_TOP, theme.BG)
+        cy = inset + self.BASE_HEIGHT / 2
+
+        # 左：产品名 + 环境根目录
+        title_item = self.create_text(
+            18, cy, text=self._title, anchor="w",
+            fill=theme.TEXT, font=theme.font(12, True),
+        )
+        bbox = self.bbox(title_item)
+        sub_x = (bbox[2] + 12) if bbox else 150
+        if self._subtitle and sub_x < w - 260:
+            self.create_text(
+                sub_x, cy + 1, text=self._subtitle, anchor="w",
+                fill=theme.TEXT_DIM, font=theme.font(theme.FS_SMALL),
+            )
+
+        # 右：圆角「切换」按钮
+        bw, bh = 58, 26
+        bx2 = w - 18
+        bx1 = bx2 - bw
+        by1, by2 = cy - bh / 2, cy + bh / 2
+        self._switch_box = (bx1, by1, bx2, by2)
+        btn_fill = theme.BTN_ACTIVE if self._hover_switch else theme.BTN_BG
+        theme.rounded_rect(
+            self, bx1, by1, bx2, by2, 8,
+            fill=btn_fill, outline=theme.BORDER_STRONG, width=1,
+            tags=("switch",),
+        )
+        self.create_text(
+            (bx1 + bx2) / 2, cy, text=t("切换"), fill=theme.TEXT,
+            font=theme.font(theme.FS_BODY), tags=("switch",),
+        )
+
+        # 状态点 + 文案（紧贴按钮左侧，右对齐）
+        text_item = self.create_text(
+            bx1 - 16, cy, text=self._cli_text, anchor="e",
+            fill=theme.TEXT_DIM, font=theme.font(theme.FS_SMALL),
+        )
+        tbox = self.bbox(text_item)
+        if tbox:
+            dot_x = tbox[0] - 10
+            r = 4
+            self.create_oval(
+                dot_x - r, cy - r, dot_x + r, cy + r,
+                fill=self._cli_color, outline="",
+            )
+
+    def _in_switch(self, x: float, y: float) -> bool:
+        box = self._switch_box
+        if not box:
+            return False
+        return box[0] <= x <= box[2] and box[1] <= y <= box[3]
+
+    def _on_click(self, event) -> None:
+        if self._in_switch(event.x, event.y) and callable(self._on_switch):
+            self._on_switch()
+
+    def _on_motion(self, event) -> None:
+        hover = self._in_switch(event.x, event.y)
+        try:
+            self.configure(cursor="hand2" if hover else "")
+        except tk.TclError:
+            pass
+        if hover != self._hover_switch:
+            self._hover_switch = hover
+            self._redraw()
+
+    def refresh_theme(self) -> None:
+        self._sync_height()
+        try:
+            self.configure(bg=theme.BG)
+        except tk.TclError:  # pragma: no cover
+            pass
+        self._redraw()
+
+
+class HeroBanner(tk.Canvas):
+    """总览欢迎区：大标题 + 副标题 + 矢量显示器插画 + 带光晕的圆形主操作按钮。
+
+    全部在 Canvas 上自绘（无图片资源）；主题切换由 ``refresh_theme()`` 重绘，
+    点击圆形按钮触发 ``command``（总览的「全部启动」）。
+    """
+
+    HEIGHT = 200
+
+    def __init__(self, master, *, title: str, subtitle: str = "",
+                 action_text: str = "", command: Callable | None = None):
+        super().__init__(master, height=self.HEIGHT, highlightthickness=0, bd=0,
+                         bg=theme.BG)
+        self._title = title
+        self._subtitle = subtitle
+        self._action_text = action_text
+        self._command = command
+        self._busy = False
+        self._hover_btn = False
+        self._action_box: tuple[float, float, float] | None = None
+        self.bind("<Configure>", lambda e: self._redraw())
+        self.bind("<Button-1>", self._on_click)
+        self.bind("<Motion>", self._on_motion)
+
+    def set_busy(self, busy: bool) -> None:
+        busy = bool(busy)
+        if busy == self._busy:
+            return
+        self._busy = busy
+        self._redraw()
+
+    def refresh_theme(self) -> None:
+        try:
+            self.configure(bg=theme.BG)
+        except tk.TclError:  # pragma: no cover
+            pass
+        self._redraw()
+
+    def _redraw(self) -> None:
+        try:
+            w = max(1, int(self.winfo_width() or self.winfo_reqwidth()))
+            h = int(float(self.cget("height")))
+        except (tk.TclError, ValueError):  # pragma: no cover
+            return
+        self.delete("all")
+        # 背景圆角卡片：渐变顶色与页面底色之间的柔和紫/蓝调
+        card_bg = theme.mix(theme.GRADIENT_TOP, theme.BG, 0.35)
+        card_line = theme.mix(theme.GRADIENT_TOP, theme.TEXT, 0.22)
+        theme.rounded_rect(
+            self, 0, 0, w, h - 1, 18,
+            fill=card_bg, outline=card_line, width=1, tags=("card",),
+        )
+        # 卡片内的柔和装饰圆（低对比混色，完全留在圆角卡片范围内）
+        decor = [
+            (w - 170, 64, 78, theme.mix(card_bg, theme.HERO_GLOW, 0.20)),
+            (w - 250, 142, 58, theme.mix(card_bg, theme.HERO_MONITOR, 0.14)),
+        ]
+        for cx, cy, rr, color in decor:
+            self.create_oval(
+                cx - rr, cy - rr, cx + rr, cy + rr,
+                outline="", fill=color, tags=("decor",),
+            )
+
+        # 左：欢迎标题 + 说明
+        pad = 34
+        self.create_text(
+            pad, 70, text=self._title, anchor="w",
+            fill=theme.TEXT, font=theme.font(theme.FS_HERO, True),
+        )
+        if self._subtitle:
+            self.create_text(
+                pad, 110, text=self._subtitle, anchor="w",
+                fill=theme.TEXT_DIM, font=theme.font(10),
+            )
+        # 细分隔线
+        self.create_line(pad, 132, pad + 180, 132,
+                         fill=theme.mix(card_bg, theme.TEXT_DIM, 0.35), width=1)
+
+        # 右：显示器插画 + 圆形发光按钮
+        cx = w - 190
+        if cx < pad + 240:  # 极窄窗口：插画跟着右移并避免压住标题
+            cx = pad + 240
+        mon_w, mon_h = 156, 94
+        my1 = 18
+        # 屏体光晕
+        for k in range(10, 0, -1):
+            col = theme.mix(card_bg, theme.HERO_MONITOR, (1 - k / 10) * 0.55)
+            self.create_oval(
+                cx - mon_w / 2 - k * 2, my1 - k * 2,
+                cx + mon_w / 2 + k * 2, my1 + mon_h + k * 2,
+                outline=col, width=2,
+            )
+        # 显示器外框
+        theme.rounded_rect(
+            self, cx - mon_w / 2, my1, cx + mon_w / 2, my1 + mon_h, 14,
+            fill=theme.HERO_MONITOR,
+            outline=theme.mix(theme.HERO_MONITOR, "#FFFFFF", 0.45), width=2,
+        )
+        # 屏幕内屏
+        theme.rounded_rect(
+            self, cx - mon_w / 2 + 12, my1 + 12,
+            cx + mon_w / 2 - 12, my1 + mon_h - 14, 8,
+            fill=theme.HERO_MONITOR_INNER, outline="",
+        )
+        # 屏幕内的代码线条
+        line_col = theme.mix(theme.HERO_MONITOR_INNER, "#FFFFFF", 0.55)
+        for i, frac in enumerate((0.55, 0.40, 0.65)):
+            ly = my1 + 26 + i * 13
+            self.create_line(
+                cx - mon_w / 2 + 24, ly,
+                cx - mon_w / 2 + 24 + (mon_w - 48) * frac, ly,
+                fill=line_col, width=3, capstyle="round",
+            )
+        # 底座支架
+        stand_top = my1 + mon_h
+        self.create_polygon(
+            cx - 10, stand_top, cx + 10, stand_top,
+            cx + 26, stand_top + 20, cx - 26, stand_top + 20,
+            fill=theme.mix(theme.HERO_GLOW, theme.TEXT, 0.4),
+            outline="", smooth=True,
+        )
+
+        # 圆形主操作按钮（光晕 + 实心圆）
+        bx, by = cx, 148
+        br = 29
+        self._action_box = (bx, by, br)
+        if not self._busy:
+            for k in range(22, 0, -1):
+                col = theme.mix(card_bg, theme.HERO_GLOW,
+                                (1 - k / 22) * 0.70)
+                rr = br + k * 1.5
+                self.create_oval(
+                    bx - rr, by - rr, bx + rr, by + rr,
+                    outline=col, width=2, tags=("glow",),
+                )
+        fill = theme.BTN_PRESSED if self._busy else (
+            theme.PRIMARY_DARK if self._hover_btn else theme.PRIMARY)
+        text_fg = theme.TEXT_DIM if self._busy else "#FFFFFF"
+        self.create_oval(
+            bx - br, by - br, bx + br, by + br,
+            fill=fill,
+            outline=theme.mix(theme.PRIMARY, "#FFFFFF", 0.55), width=2,
+            tags=("action",),
+        )
+        self.create_text(
+            bx, by, text=self._action_text, fill=text_fg,
+            font=theme.font(theme.FS_BODY, True), width=br * 2 - 2,
+            justify="center", tags=("action", "action_text"),
+        )
+
+    def _in_action(self, x: float, y: float) -> bool:
+        box = self._action_box
+        if not box:
+            return False
+        cx, cy, r = box
+        return (x - cx) ** 2 + (y - cy) ** 2 <= r ** 2
+
+    def _on_click(self, event) -> None:
+        if self._busy or not callable(self._command):
+            return
+        if self._in_action(event.x, event.y):
+            self._command()
+
+    def _on_motion(self, event) -> None:
+        hover = (not self._busy) and self._in_action(event.x, event.y)
+        try:
+            self.configure(cursor="hand2" if hover else "")
+        except tk.TclError:
+            pass
+        if hover != self._hover_btn:
+            self._hover_btn = hover
+            self._redraw()
+
+
 class PageHeader:
     """页顶：左侧标题/副标题，右侧动作按钮容器。
 
@@ -151,7 +448,7 @@ class EmptyState:
 
     # 内容用 place 居中，不参与几何请求（req 只有 1px）。给它一个最小高度，
     # 否则在没有兄弟控件撑高的容器里（总览的空列表）会塌成一条线、文字被裁掉。
-    MIN_HEIGHT = 110
+    MIN_HEIGHT = 150
 
     def __init__(self, master, *, title: str, hint: str = "",
                  action_text: str = "", command: Callable | None = None,
@@ -164,6 +461,12 @@ class EmptyState:
         # 变量挂到 frame 上（理由同 PageHeader）：调用方丢弃本对象时标签不会变空
         self.frame.title_var = self.title_var
         self.frame.hint_var = self.hint_var
+        # 空态徽标：柔和的圆角圆环 + 短横线，所有页面的空态视觉统一
+        self._badge = tk.Canvas(inner, width=48, height=48, highlightthickness=0,
+                                bd=0, bg=theme.BG)
+        self._badge.pack(pady=(0, theme.PAD_SM))
+        self._badge.refresh_theme = self._draw_badge
+        self._draw_badge()
         ttk.Label(inner, textvariable=self.title_var,
                   style="EmptyTitle.TLabel").pack()
         self.hint_lbl = ttk.Label(inner, textvariable=self.hint_var,
@@ -176,6 +479,23 @@ class EmptyState:
             self._btn = ttk.Button(inner, text=action_text, command=command,
                                    style=action_style)
             self._btn.pack(pady=(theme.PAD_MD, 0))
+
+    def _draw_badge(self) -> None:
+        try:
+            self._badge.configure(bg=theme.BG)
+            self._badge.delete("all")
+        except tk.TclError:  # pragma: no cover
+            return
+        c = self._badge
+        c.create_oval(4, 4, 44, 44, fill=theme.PANEL_ALT,
+                      outline=theme.BORDER_STRONG, width=1)
+        # 小卡片 / 空文档图标：圆角页 + 两条内容线
+        theme.rounded_rect(c, 17, 13, 31, 35, 4, fill=theme.CARD_BG,
+                           outline=theme.BORDER_STRONG, width=1)
+        c.create_line(21, 21, 27, 21, fill=theme.PRIMARY, width=2,
+                      capstyle="round")
+        c.create_line(21, 27, 26, 27, fill=theme.TEXT_DIM, width=2,
+                      capstyle="round")
 
     def show(self) -> None:
         self.frame.pack(fill="both", expand=True)

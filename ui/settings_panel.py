@@ -12,7 +12,7 @@ from . import theme
 from . import widgets as w
 from .layout import auto_wrap
 
-THEME_MODES = (theme_prefs.LIGHT, theme_prefs.DARK, theme_prefs.SYSTEM)
+THEME_MODES = (theme_prefs.LIGHT, theme_prefs.DARK, theme_prefs.AURORA, theme_prefs.SYSTEM)
 WRAP_PAD_PAGE = 44
 WRAP_PAD_HALF = 56
 
@@ -321,7 +321,7 @@ class SettingsPanel(ttk.Frame):
         auto_wrap(
             ttk.Label(
                 left,
-                text=t("深色/浅色切换立即生效；「跟随系统」会随系统外观自动切换。"),
+                text=t("浅色、深色、暗紫切换立即生效；「跟随系统」会随系统外观自动切换。"),
                 style="SubTitle.TLabel",
             ),
             host, **half,

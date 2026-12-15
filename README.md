@@ -8,7 +8,7 @@
 
 - 仅本机使用，无需登录；纯 Python 标准库（tkinter），核心**无第三方依赖**（仅 SSH 管理可选 `paramiko`）
 - GUI 与命令行（`cli.py`）共用同一套 `core/*` 能力
-- 界面支持 5 种语言（简中 / 繁中 / English / 日本語 / 한국어），浅色 / 深色 / 跟随系统
+- 界面支持 5 种语言（简中 / 繁中 / English / 日本語 / 한국어），浅色 / 深色 / 暗紫 / 跟随系统
 - 环境根目录：Windows `C:\wnrp`，其它平台 `~/wnrp`（可用 `WNRP_ROOT` 覆盖）
 
 > 本文只描述**已实现**的功能。开发路线见 [ROADMAP.md](ROADMAP.md)，架构与流程见 [docs/](docs/README.md)，

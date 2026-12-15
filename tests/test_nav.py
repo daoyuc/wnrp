@@ -105,17 +105,44 @@ class SideNavTest(unittest.TestCase):
         self.assertFalse(self.nav.select_key("nope"), "未知 key 不应切页")
         self.assertEqual(self.nav.current_key(), "log")
 
+    def _click_row(self, row_key: str) -> None:
+        """在 Canvas 侧栏上真实点一下某一行（页面 key 或 ``g:<group>``）。"""
+        self.root.update()
+        center = self.nav._row_center(row_key)
+        self.assertIsNotNone(center, f"侧栏里找不到行 {row_key}")
+        cx, cy = center
+        offset = self.nav.canvas.canvasy(0)
+        self.nav.canvas.event_generate(
+            "<Button-1>", x=int(cx), y=int(cy - offset))
+
     def test_group_rows_are_not_pages(self):
         """点分组行不能把内容区清空，应还原到当前页。"""
         self.nav.select_key("redis")
         self.root.update()
-        group_iid = self.nav._group_iids["service"]
-        self.assertIn(group_iid, self.nav.tree.get_children(""))
-        self.nav.tree.selection_set(group_iid)
+        self.assertIn("service", self.nav._group_iids)
+        self._click_row("g:service")
         for _ in range(3):
             self.root.update()
         self.assertEqual(self.nav.current_key(), "redis")
         self.assertTrue(self.pages["redis"].winfo_ismapped())
+
+    def test_click_page_row_switches(self):
+        self.root.update()
+        self._click_row("vhost")
+        for _ in range(3):
+            self.root.update()
+        self.assertEqual(self.nav.current_key(), "vhost")
+        self.assertTrue(self.pages["vhost"].winfo_ismapped())
+        self.assertEqual(
+            [k for k, p in self.pages.items() if p.winfo_ismapped()], ["vhost"])
+
+    def test_keyboard_down_moves_selection(self):
+        self.nav.select_key("php")
+        self.root.update()
+        self.nav.canvas.focus_set()
+        self.nav.canvas.event_generate("<Down>")
+        self.root.update()
+        self.assertEqual(self.nav.current_key(), "redis")
 
     def test_restore_falls_back_to_first_page(self):
         self.nav.restore("disabled-page")
@@ -127,30 +154,42 @@ class SideNavTest(unittest.TestCase):
 
     def test_set_state_is_idempotent(self):
         self.nav.set_state("php", "on")
-        item = self.nav.tree.item("php")
-        first_image = item["image"]
-        self.assertTrue(first_image, "开启状态应挂上圆点图片")
-        self.nav.set_state("php", "on")   # 状态未变：不应重设
-        self.assertEqual(self.nav.tree.item("php")["image"], first_image)
+        first_ids = list(self.nav._dot_items.get("php", []))
+        self.assertTrue(first_ids, "开启状态应在画布上画出圆点")
+        self.assertTrue(self.nav.canvas.find_withtag("dot:php"))
+        self.nav.set_state("php", "on")   # 状态未变：不应重画
+        self.assertEqual(self.nav._dot_items.get("php"), first_ids)
         self.nav.set_state("php", "")
-        self.assertFalse(self.nav.tree.item("php")["image"], "空状态应清掉圆点")
+        self.assertFalse(self.nav._dot_items.get("php"), "空状态应清掉圆点")
+        self.assertFalse(self.nav.canvas.find_withtag("dot:php"))
 
     def test_theme_refresh_keeps_dots(self):
-        self.nav.set_state("nginx", "warn") if "nginx" in self.nav._pages else None
         self.nav.set_state("redis", "off")
         self.root.update()
         theme.apply_mode(self.root, "dark")
         self.root.update()
-        self.assertTrue(self.nav._dots, "主题切换后圆点图片应重建")
-        if self.nav._dot_ok:
-            self.assertTrue(self.nav.tree.item("redis")["image"],
-                            "深色主题下圆点应仍然存在")
+        self.assertTrue(self.nav._dot_items.get("redis"),
+                        "主题切换后圆点应仍然存在")
+        items = self.nav.canvas.find_withtag("dot:redis")
+        self.assertTrue(items)
+        self.assertEqual(
+            self.nav.canvas.itemcget(items[0], "fill"), theme.GRAY)
+        # 切到第三套主题也不丢点、且按新调色板重绘
+        theme.apply_mode(self.root, "aurora")
+        self.root.update()
+        self.assertTrue(self.nav.canvas.find_withtag("dot:redis"))
+        self.assertEqual(
+            self.nav.canvas.itemcget(
+                self.nav.canvas.find_withtag("dot:redis")[0], "fill"),
+            theme.GRAY)
 
     def test_group_titles_are_translated(self):
         """分组标题走 t()，保证四语 JSON 里能扫到（漏包裹会显示中文原文）。"""
-        service_iid = self.nav._group_iids["service"]
-        self.assertIn(t(modules.GROUP_NAMES["service"]),
-                      str(self.nav.tree.item(service_iid)["text"]))
+        texts = [
+            str(self.nav.canvas.itemcget(i, "text"))
+            for i in self.nav.canvas.find_withtag("group_title")
+        ]
+        self.assertIn(t(modules.GROUP_NAMES["service"]), texts)
 
 
 if __name__ == "__main__":

@@ -32,6 +32,7 @@ FONT: str = prefs.FONT
 MONO_FONT: str = prefs.MONO_FONT
 
 # 字号层级（同一处定义，改这里即可整体放大/缩小）
+FS_HERO = 24      # 总览欢迎区大标题
 FS_DISPLAY = 20   # 仪表盘大数字（仅总览等少数位置）
 FS_TITLE = 15     # 页签内主标题
 FS_SECTION = 10   # 分组标题 / 表格表头
@@ -49,6 +50,8 @@ PAD_XL = 18
 _current: str = prefs.LIGHT
 _pal: dict[str, str] = {}
 _listeners: list = []
+# macOS 透明标题栏（fullsizecontent）是否已启用；需在 geometry() 之前设置
+_FULLSIZE: bool = False
 
 # 需要随主题改写的控件选项（不存在该选项的控件会抛 TclError，跳过即可）
 _COLOR_OPTS = (
@@ -96,7 +99,95 @@ def current_mode() -> str:
 
 
 def is_dark() -> bool:
-    return _current == prefs.DARK
+    return _current in (prefs.DARK, prefs.AURORA)
+
+
+def is_aurora() -> bool:
+    return _current == prefs.AURORA
+
+
+def is_fullsize() -> bool:
+    """macOS 透明标题栏是否生效（Windows 保留原生标题栏，恒为 False）。"""
+    return _FULLSIZE
+
+
+def titlebar_inset() -> int:
+    """窗口顶部需要为透明标题栏红绿灯让出的高度（非 macOS 为 0）。"""
+    return 28 if _FULLSIZE else 0
+
+
+def window_inset(win: tk.Misc) -> int:
+    """按控件所在顶层窗口判断是否需要透明标题栏留白（避免全局状态串窗口）。"""
+    try:
+        top = win.winfo_toplevel()
+    except tk.TclError:  # pragma: no cover
+        return 0
+    return 28 if getattr(top, "_fullsize", False) else 0
+
+
+def enable_fullsize(win: tk.Misc) -> bool:
+    """macOS：透明标题栏、内容延伸到标题栏下方、保留系统圆角。
+
+    必须在 ``geometry()`` 之前调用（否则窗口会被 Tk 重置成 200x200）。
+    只在 macOS + Tk 9+ 且属性可用时启用；Windows / Linux 与旧版 Tk 静默跳过，
+    保留原生标题栏（观感分叉是已接受的取舍）。
+    """
+    global _FULLSIZE
+    _FULLSIZE = False
+    if sys.platform != "darwin":
+        return False
+    try:
+        major = int(str(win.tk.eval("info patchlevel")).split(".")[0])
+    except Exception:  # noqa: BLE001
+        major = 0
+    if major < 9:
+        return False
+    try:
+        win.wm_attributes(
+            "-stylemask",
+            "titled fullsizecontent closable miniaturizable resizable",
+        )
+    except tk.TclError:
+        return False
+    _FULLSIZE = True
+    return True
+
+
+def mix(color_a: str, color_b: str, ratio: float) -> str:
+    """线性混合两个 ``#RRGGBB`` 颜色（ratio=0 取 a，1 取 b）。"""
+    f = max(0.0, min(1.0, float(ratio)))
+    try:
+        a = (int(color_a[1:3], 16), int(color_a[3:5], 16), int(color_a[5:7], 16))
+        b = (int(color_b[1:3], 16), int(color_b[3:5], 16), int(color_b[5:7], 16))
+    except (ValueError, TypeError):
+        return color_a
+    return "#%02x%02x%02x" % (
+        int(round(a[0] + (b[0] - a[0]) * f)),
+        int(round(a[1] + (b[1] - a[1]) * f)),
+        int(round(a[2] + (b[2] - a[2]) * f)),
+    )
+
+
+def rounded_rect(canvas: tk.Canvas, x1: float, y1: float, x2: float, y2: float,
+                 r: float, **kw):
+    """Canvas 圆角矩形（光滑多边形近似；无描边时 outline="")。"""
+    r = max(0.0, min(r, abs(x2 - x1) / 2, abs(y2 - y1) / 2))
+    pts = [
+        x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r,
+        x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,
+        x1, y2, x1, y2 - r, x1, y1 + r, x1, y1, x1 + r, y1,
+    ]
+    return canvas.create_polygon(pts, smooth=True, splinesteps=24, **kw)
+
+
+def draw_gradient(canvas: tk.Canvas, x1: float, y1: float, x2: float, y2: float,
+                  top: str, bottom: str, *, tags=("gradient",)) -> None:
+    """在 Canvas 上画竖直线性渐变（逐像素线段，实测量级 ~20ms/860px）。"""
+    height = max(1, int(round(y2 - y1)))
+    for i in range(height):
+        f = i / max(1, height - 1)
+        canvas.create_line(x1, y1 + i, x2, y1 + i, tags=tags,
+                           fill=mix(top, bottom, f))
 
 
 def palette() -> dict[str, str]:
@@ -149,16 +240,16 @@ def setup_style(root: tk.Misc) -> ttk.Style:
     style.configure("Section.TLabel", font=font(FS_SECTION, True),
                     foreground=p["text"], background=p["bg"])
     style.configure("Status.TLabel", font=font(FS_BODY),
-                    foreground=p["text"], background=p["panel_alt"])
-    style.configure("Status.TFrame", background=p["panel_alt"])
+                    foreground=p["text_dim"], background=p["bg"])
+    style.configure("Status.TFrame", background=p["bg"])
     # 状态栏内的可点击徽标（崩溃告警 / 新版本提示）
     style.configure("Alert.Status.TLabel", font=font(FS_BODY, True),
-                    foreground=p["err"], background=p["panel_alt"])
+                    foreground=p["err"], background=p["bg"])
     style.configure("Link.Status.TLabel", font=font(FS_BODY, True),
-                    foreground=p["primary"], background=p["panel_alt"])
+                    foreground=p["primary"], background=p["bg"])
     # 状态栏整机内存槽位：等宽字体避免数值跳动时抖动，弱化色不抢告警徽标
     style.configure("Memory.Status.TLabel", font=mono(FS_SMALL),
-                    foreground=p["text_dim"], background=p["panel_alt"])
+                    foreground=p["text_dim"], background=p["bg"])
     # 卡片上的强调/弱化文本（标题区、分组内）
     style.configure("Card.TLabel", background=p["card_bg"], foreground=p["text"])
     style.configure("CardBold.TLabel", font=font(FS_BODY, True),
@@ -230,7 +321,7 @@ def setup_style(root: tk.Misc) -> ttk.Style:
                     background=p["card_bg"], foreground=p["text_dim"], padding=(8, 3))
 
     # 按钮：常规按钮带细描边，主/危按钮为实心（层级更清楚）
-    style.configure("TButton", font=font(FS_BODY), padding=(10, 5),
+    style.configure("TButton", font=font(FS_BODY), padding=(12, 6),
                     background=p["btn_bg"], foreground=p["text"],
                     borderwidth=1, bordercolor=p["border_strong"],
                     focuscolor=p["primary_light"])
@@ -240,12 +331,12 @@ def setup_style(root: tk.Misc) -> ttk.Style:
               foreground=[("disabled", p["text_dim"])],
               bordercolor=[("focus", p["primary"])])
     # 密集工具栏（按钮超过 8 个的操作条）用更紧凑的内边距
-    style.configure("Toolbar.TButton", padding=(8, 4))
+    style.configure("Toolbar.TButton", padding=(9, 4))
 
     # 实心按钮的禁用态：必须同时指定背景与前景色。此前只把背景映射成 gray，
     # 前景落到 clam 默认 #999999 —— 灰底灰字（对比度 1.1:1），PHP 页未选中版本时
     # 「启动/停止/重启」看起来就是三个没有文字的空灰块。
-    style.configure("Accent.TButton", font=font(FS_BODY, True), padding=(16, 7),
+    style.configure("Accent.TButton", font=font(FS_BODY, True), padding=(18, 8),
                     background=p["primary"], foreground="#FFFFFF", borderwidth=0,
                     focuscolor=p["primary_light"])
     style.map("Accent.TButton",
@@ -254,7 +345,7 @@ def setup_style(root: tk.Misc) -> ttk.Style:
                           ("disabled", p["btn_pressed"])],
               foreground=[("disabled", p["text_dim"])])
 
-    style.configure("Danger.TButton", font=font(FS_BODY, True), padding=(16, 7),
+    style.configure("Danger.TButton", font=font(FS_BODY, True), padding=(18, 8),
                     background=p["err"], foreground="#FFFFFF", borderwidth=0,
                     focuscolor=p["primary_light"])
     style.map("Danger.TButton",
@@ -264,7 +355,7 @@ def setup_style(root: tk.Misc) -> ttk.Style:
 
     # 影响面大但不必常驻抢眼的危险操作（总览「全部停止」）：描边红字，
     # 不给它和主操作（「全部启动」实心）同等的视觉权重，hover 才出淡红底。
-    style.configure("DangerOutline.TButton", font=font(FS_BODY, True), padding=(16, 7),
+    style.configure("DangerOutline.TButton", font=font(FS_BODY, True), padding=(18, 8),
                     background=p["btn_bg"], foreground=p["err"],
                     borderwidth=1, bordercolor=p["err"], focuscolor=p["err_bg"])
     style.map("DangerOutline.TButton",
@@ -287,23 +378,23 @@ def setup_style(root: tk.Misc) -> ttk.Style:
               bordercolor=[("selected", p["primary"])],
               lightcolor=[("selected", p["card_bg"])])
 
-    # 左侧竖向导航（见 ui/nav.py）：侧栏用 panel_alt 与右侧页面分层，
-    # 行高比表格（30）略窄；选中项用 select_bg 底色 + 强调色文字。
-    style.configure("Nav.TFrame", background=p["panel_alt"])
-    style.configure("Nav.TLabel", font=font(FS_SMALL), background=p["panel_alt"],
+    # 左侧竖向导航（自绘侧栏见 ui/nav.py）：保留 Nav.* 样式供兼容与未迁移控件使用，
+    # 颜色统一走调色板的 sidebar_* 角色。
+    style.configure("Nav.TFrame", background=p["sidebar_bg"])
+    style.configure("Nav.TLabel", font=font(FS_SMALL), background=p["sidebar_bg"],
                     foreground=p["text_dim"])
     style.configure("NavGroup.TLabel", font=font(FS_SMALL, True),
-                    background=p["panel_alt"], foreground=p["text_dim"])
+                    background=p["sidebar_bg"], foreground=p["sidebar_group"])
     style.configure("Nav.Treeview", font=font(FS_BODY), rowheight=30,
-                    background=p["panel_alt"], fieldbackground=p["panel_alt"],
-                    foreground=p["text"], borderwidth=0, relief="flat")
+                    background=p["sidebar_bg"], fieldbackground=p["sidebar_bg"],
+                    foreground=p["sidebar_text"], borderwidth=0, relief="flat")
     style.map("Nav.Treeview",
-              background=[("selected", p["select_bg"])],
-              foreground=[("selected", p["primary"])])
+              background=[("selected", p["sidebar_item"])],
+              foreground=[("selected", p["sidebar_text_active"])])
     # 分组行更弱：小字 + 弱化色，让页面项成为视觉主体
     style.configure("NavGroup.Treeview", font=font(FS_SMALL, True),
-                    rowheight=26, background=p["panel_alt"],
-                    fieldbackground=p["panel_alt"], foreground=p["text_dim"],
+                    rowheight=26, background=p["sidebar_bg"],
+                    fieldbackground=p["sidebar_bg"], foreground=p["sidebar_group"],
                     borderwidth=0, relief="flat")
 
     # 表格：表头独立底色 + 底部描边，行高略放宽；斑马纹由各面板用 odd/even tag 实现
@@ -331,7 +422,7 @@ def setup_style(root: tk.Misc) -> ttk.Style:
 
     # 输入类：统一描边 + 聚焦时强调色
     style.configure("TEntry", fieldbackground=p["card_bg"], foreground=p["text"],
-                    padding=(8, 5), insertcolor=p["text"],
+                    padding=(10, 6), insertcolor=p["text"],
                     bordercolor=p["border_strong"], lightcolor=p["card_bg"], borderwidth=1)
     style.map("TEntry", bordercolor=[("focus", p["primary"])],
               lightcolor=[("focus", p["card_bg"])])

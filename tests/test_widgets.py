@@ -9,7 +9,7 @@ from ui.widgets import parse_metric_number
 
 class ThemeRolesForWidgetsTest(unittest.TestCase):
     def test_success_warn_err_bg_roles_exist(self):
-        for mode in (core_theme.LIGHT, core_theme.DARK):
+        for mode in (core_theme.LIGHT, core_theme.DARK, core_theme.AURORA):
             keys = set(core_theme.PALETTES[mode])
             self.assertIn("success_bg", keys)
             self.assertIn("warn_bg", keys)

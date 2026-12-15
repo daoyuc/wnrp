@@ -2067,7 +2067,7 @@
  "{prefix}：检测中…": {
   "count": 1,
   "files": [
-   "ui/main_window_layout.py"
+   "ui/widgets.py"
   ]
  },
  "{reason} → {err}": {
@@ -3628,7 +3628,7 @@
  "切换": {
   "count": 1,
   "files": [
-   "ui/main_window_layout.py"
+   "ui/widgets.py"
   ]
  },
  "切换 PHP 版本": {
@@ -7700,10 +7700,9 @@
   ]
  },
  "总览": {
-  "count": 2,
+  "count": 1,
   "files": [
-   "ui/main_window_layout.py",
-   "ui/overview_panel.py"
+   "ui/main_window_layout.py"
   ]
  },
  "总览摘要：": {
@@ -10360,6 +10359,12 @@
    "ui/plugins/site_guard_panel.py"
   ]
  },
+ "欢迎使用 phpvm": {
+  "count": 1,
+  "files": [
+   "ui/overview_panel.py"
+  ]
+ },
  "正在{action} [{name}] …": {
   "count": 1,
   "files": [
@@ -10906,6 +10911,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "浅色、深色、暗紫切换立即生效；「跟随系统」会随系统外观自动切换。": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
+  ]
+ },
  "测试连接": {
   "count": 3,
   "files": [
@@ -10943,12 +10954,6 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
-  ]
- },
- "深色/浅色切换立即生效；「跟随系统」会随系统外观自动切换。": {
-  "count": 1,
-  "files": [
-   "ui/settings_panel.py"
   ]
  },
  "添加命令": {

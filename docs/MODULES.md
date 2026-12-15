@@ -15,8 +15,13 @@
 其他  SSH 管理(ssh) │ 键鼠统计(keymouse) │ 项目启动器(project_launcher) │ 站点巡检(site_health) │ Git 工作区(git_status) │ 设置(settings) │ 关于(about)
 ```
 
-- 顶部：菜单栏（外观 / 语言 / 帮助）、状态栏（就绪消息 + 整机内存槽位 + 更新提示 + 崩溃告警）。
+- 顶部：菜单栏（外观 / 语言 / 帮助）、应用栏（`ui/widgets.py::AppBar` 自绘渐变底，产品名 / 根目录 /
+  cmd php 状态与切换按钮）、状态栏（就绪消息 + 整机内存槽位 + 更新提示 + 崩溃告警）。
+- 左侧导航是 `Canvas` 自绘的圆角浮动侧栏（`ui/nav.py::SideNav`：分组标题 + 矢量图标 + 选中胶囊 + 状态圆点），
+  不再使用 `Treeview`；主题切换由 `refresh_theme()` 按调色板角色重绘。macOS + Tk 9 启用透明标题栏
+  （`-stylemask` `fullsizecontent`，须在 `geometry()` 前设置），Windows / Linux 保留原生标题栏。
 - 页面壳：各功能页与诊断类插件页优先用 `ui/widgets.py`（`page_header` / `toolbar` / `empty_state` / `metric_card`）；
+  总览顶部为 `hero_banner`（欢迎标题 + 矢量显示器插画 + 带光晕的圆形「全部启动」按钮）。
   全局快捷键 `Cmd/Ctrl+R` 刷新当前页，`Cmd/Ctrl+1/2/3` 跳转总览 / PHP / 站点（输入框聚焦时不抢键）。
 - 分组定义在 `core/modules.py::GROUPS`（服务 / 站点 / 诊断 / 其他）；内置模块的归属写在 `_BUILTIN` 的
   `group` 字段，插件用 `PluginSpec.nav_group` 声明（默认 `other`）。页面按分组归位、组内保持登记顺序。

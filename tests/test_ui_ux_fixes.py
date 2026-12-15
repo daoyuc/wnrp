@@ -37,18 +37,28 @@ class BindContextMenuTest(_TkBase):
             self.assertTrue(tree.bind(seq), f"missing binding for {seq}")
 
 
-class SideNavDotTransparencyTest(_TkBase):
-    """侧栏状态圆点外圈像素必须透明，选中行不露方块底色。"""
+class SideNavDotCanvasTest(_TkBase):
+    """侧栏状态圆点直接画在 Canvas 上（圆点形状 + 调色板角色色，不露方块底色）。"""
 
-    def test_dot_corners_are_transparent_and_center_is_opaque(self):
+    def test_state_dot_is_drawn_as_role_colored_canvas_oval(self):
+        from ui import theme
         from ui.nav import DOT_SIZE, SideNav
 
         nav = SideNav(self.root)
-        img = nav._make_dot("#22C55E")
-        self.assertTrue(img.transparency_get(0, 0))
-        self.assertTrue(img.transparency_get(DOT_SIZE - 1, DOT_SIZE - 1))
-        center = DOT_SIZE // 2
-        self.assertFalse(img.transparency_get(center, center))
+        nav.pack(fill="both", expand=True)
+        self.addCleanup(nav.destroy)
+        page = ttk.Frame(nav.content)
+        nav.add(page, text="PHP", key="php", group="service")
+        nav.set_state("php", "on")
+        self.root.update()
+        items = nav.canvas.find_withtag("dot:php")
+        self.assertEqual(len(items), 1, "开启状态应画出一个圆点")
+        dot = items[0]
+        self.assertEqual(nav.canvas.type(dot), "oval")
+        self.assertEqual(nav.canvas.itemcget(dot, "fill"), theme.OK)
+        x1, y1, x2, y2 = nav.canvas.coords(dot)
+        self.assertAlmostEqual(x2 - x1, 2 * (DOT_SIZE / 2 - 0.5), delta=1)
+        self.assertAlmostEqual(y2 - y1, x2 - x1, delta=1)
 
 
 class ScrolledFrameDynamicWheelTest(_TkBase):

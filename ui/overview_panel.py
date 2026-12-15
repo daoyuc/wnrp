@@ -50,16 +50,19 @@ class OverviewPanel(ttk.Frame):
         self._drainer.start()
 
     def _build(self) -> None:
-        self._header = w.PageHeader(
-            self, title=t("总览"),
+        # 顶部欢迎区（大标题 / 插画 / 发光圆形「全部启动」主操作）
+        self._hero = w.HeroBanner(
+            self,
+            title=t("欢迎使用 phpvm"),
             subtitle=t("一眼查看服务健康、站点告警与最近运行情况"),
+            action_text=t("全部启动"),
+            command=self._start_all,
         )
+        self._hero.pack(fill="x", pady=(0, theme.PAD_SM))
         self._toolbar = w.Toolbar(
             self,
             primary=[
-                {"text": t("全部启动"), "kind": "accent",
-                 "command": self._start_all},
-                # 批量停止影响面大、误点成本高：描边红字，不与「全部启动」同为实心
+                # 批量停止影响面大、误点成本高：描边红字，不与主操作同为实心
                 # （同权重并排会让最危险的操作看起来最显眼、最容易误触）。
                 {"text": t("全部停止"), "style": "DangerOutline.TButton",
                  "command": self._stop_all},
@@ -363,6 +366,7 @@ class OverviewPanel(ttk.Frame):
     def _set_action_busy(self, busy: bool) -> None:
         self._action_busy = busy
         w.set_busy(self._action_btns, busy)
+        self._hero.set_busy(busy)
         if busy:
             self.notify(t("进行中…"))
 

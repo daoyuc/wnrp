@@ -1,39 +1,45 @@
 # -*- coding: utf-8 -*-
-"""左侧竖向导航（替代横向页签）。
+"""左侧竖向导航（自绘圆角浮动侧栏替代 Treeview 页签）。
 
 为什么需要它
 ------------
-主界面原来用 ``ttk.Notebook`` 横排页签。模块与插件全开时页面多达 14 个
-（总览 / PHP / Nginx / Redis / MySQL / 站点映射 / SQLite / 日志 / 邮件 /
-运行日志 / 项目启动器 / 键鼠统计 / 访问日志聚合 / 关于），在 1080px 宽的默认
-窗口里页签条会溢出到窗口外，右侧页面**没有任何滚动或折叠入口**，等于直接不可达。
-竖向导航把「标题长度」换成「行数」：一列 184px 的窄栏即可装下全部页面，
-页面继续增多时也只需滚动，不再挤占宽度。
+主界面原来用 ``ttk.Notebook`` 横排页签。模块与插件全开时页面多达 14 个，
+1080px 宽的默认窗口里页签条会溢出到窗口外，右侧页面**没有任何滚动或折叠入口**，
+等于直接不可达。竖向导航把「标题长度」换成「行数」：一列 216px 的窄栏即可装下
+全部页面，页面继续增多时也只需滚动，不再挤占宽度。
 
 设计要点
 --------
-- 分组是 ``Treeview`` 的父节点（服务 / 站点 / 诊断 / 其他），页面是子节点；
-  分组行**不是页面**：点它只会把选中项还原到当前页（见 ``_on_select``）。
+- 侧栏在 ``Canvas`` 上自绘：圆角浮动面板（``sidebar_bg`` + ``sidebar_outline``）、
+  分组标题、矢量图标、选中胶囊、悬停态与三态状态圆点。不依赖任何图片资源，
+  切换主题由 :meth:`SideNav.refresh_theme` 按调色板角色整体重绘。
+- 分组行**不是页面**：点它只会把当前页还原（不切页、不发 ``<<NavChanged>>``）。
 - 页面切换只做 ``pack`` / ``pack_forget``（不重建面板）。这样
   ``main_window._panel_visible()`` 依赖的 ``winfo_ismapped()`` 语义与 Notebook
   完全一致：不可见页面未映射 → 停掉它的自动刷新。
-- 状态圆点用 ``PhotoImage`` 逐像素画（8px），三态缓存；``put`` 不可用时退化为
-  文本前缀「●」，不影响功能。主题切换由 ``refresh_theme()`` 重建图片。
+- 圆点直接画在 Canvas 上（不依赖 ``PhotoImage.put``）；``_dot_items`` 暴露
+  每个页面当前的圆点 item id，供测试与主题刷新校验。
 - API 刻意与 Notebook 的子集同名（``add/insert/tabs/index/select``），
   主窗口与既有冒烟测试只需替换对象名。
+- 键盘：侧栏可聚焦（``takefocus``），↑/↓/Home/End 切页；鼠标滚轮滚动。
 """
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import ttk
 
 from core import modules
 from core.i18n import t
 from . import theme
 
-# 侧栏宽度：够放「SQLite 数据库」「访问日志聚合」这类最长标题，又不过分挤压内容
-NAV_WIDTH = 184
-# 行高与圆点尺寸（与 theme.py 的 Nav.Treeview rowheight 保持一致）
-NAV_ROW_H = 30
+# 侧栏宽度：面板左右各留 6px 外边距，内层还能放下「SQLite 数据库」「访问日志聚合」
+NAV_WIDTH = 222
+# 页面行高 / 分组行高 / 圆点尺寸 / 面板外边距
+NAV_ROW_H = 32
+NAV_GROUP_H = 26
 DOT_SIZE = 9
+_PANEL_PAD = 6
+_ROW_GAP_AFTER_GROUP = 4
+_GROUP_GAP = 6
 
 # 圆点状态 → 调色板角色（"" = 无状态，不画点）
 _STATE_ROLES = {"on": "OK", "off": "GRAY", "warn": "WARN"}
@@ -123,6 +129,33 @@ class LazyPage(ttk.Frame):
         return getattr(page, name)
 
 
+_FONT_CACHE: dict[tuple[int, bool], tkfont.Font] = {}
+
+
+def _fit_text(text: str, max_px: float, bold: bool) -> str:
+    """按像素宽度截断文本并加省略号（侧栏窄栏避免文字压到状态点）。"""
+    if max_px <= 8 or not text:
+        return text
+    key = (theme.FS_BODY, bool(bold))
+    fnt = _FONT_CACHE.get(key)
+    if fnt is None:
+        try:
+            fnt = tkfont.Font(family=theme.FONT, size=theme.FS_BODY,
+                              weight="bold" if bold else "normal")
+        except tk.TclError:  # pragma: no cover - 无字体子系统
+            return text
+        _FONT_CACHE[key] = fnt
+    try:
+        if fnt.measure(text) <= max_px:
+            return text
+        cut = text
+        while len(cut) > 1 and fnt.measure(cut + "…") > max_px:
+            cut = cut[:-1]
+        return cut + "…"
+    except tk.TclError:  # pragma: no cover
+        return text
+
+
 class SideNav(ttk.Frame):
     """左侧竖向分组导航 + 右侧页面宿主。
 
@@ -138,26 +171,17 @@ class SideNav(ttk.Frame):
 
     def __init__(self, master, *, width: int = NAV_WIDTH, **kw):
         super().__init__(master, **kw)
-        # 侧栏宽度固定（pack_propagate(False)）：内容再长也不撑宽导航栏
-        self.sidebar = ttk.Frame(self, style="Nav.TFrame", width=width)
-        self.sidebar.pack(side="left", fill="y")
-        self.sidebar.pack_propagate(False)
-        theme.divider(self, orient="vertical").pack(side="left", fill="y")
+        self._width = max(168, int(width))
+        # 自绘侧栏：固定宽度（内容再长也不撑宽导航栏）
+        self.canvas = tk.Canvas(
+            self, width=self._width, highlightthickness=0, bd=0,
+            bg=theme.BG, yscrollincrement=24, takefocus=1,
+        )
+        self.canvas.pack(side="left", fill="y")
+        self.canvas.configure(yscrollcommand=self._on_yscroll)
 
         self.content = ttk.Frame(self)
         self.content.pack(side="left", fill="both", expand=True)
-
-        # 左侧 3px 强调条：整列导航的视觉锚点（选中项本身用 select_bg + 强调色文字）
-        ttk.Frame(self.sidebar, style="Accent.TFrame", width=3).pack(
-            side="left", fill="y")
-        self.tree = ttk.Treeview(self.sidebar, show="tree", selectmode="browse",
-                                 style="Nav.Treeview")
-        self._scrollbar = ttk.Scrollbar(self.sidebar, orient="vertical",
-                                        command=self.tree.yview)
-        self.tree.configure(yscrollcommand=self._on_yscroll)
-        self.tree.pack(side="left", fill="both", expand=True,
-                       padx=(theme.PAD_XS, 0), pady=theme.PAD_SM)
-        self.tree.bind("<<TreeviewSelect>>", self._on_select)
 
         # 注册表：order 决定显示顺序，pages/texts/group_of 供查询与重建
         self._order: list[str] = []
@@ -168,10 +192,29 @@ class SideNav(ttk.Frame):
         self._states: dict[str, str] = {}
         self._current: str = ""
         self._shown: tk.Misc | None = None
-        self._suppress = False   # 程序化改选中时抑制 <<TreeviewSelect>> 递归
-        self._dots: dict[str, tk.PhotoImage] = {}
-        self._dot_ok = True      # PhotoImage 不可用时退化为文本圆点
-        self._build_dots()
+        self._rows: list[dict] = []
+        self._content_h: int = 0
+        self._hover: str = ""
+        self._dot_items: dict[str, list[int]] = {}
+        self._dot_ok = True
+        self._yview: tuple[float, float] = (0.0, 1.0)
+        self._thumb_h = 0
+
+        c = self.canvas
+        c.bind("<Button-1>", self._on_click)
+        c.bind("<Motion>", self._on_motion)
+        c.bind("<Leave>", self._on_leave)
+        c.bind("<Configure>", self._on_configure)
+        c.bind("<MouseWheel>", self._on_wheel)
+        c.bind("<Button-4>", self._on_wheel)
+        c.bind("<Button-5>", self._on_wheel)
+        c.bind("<Up>", lambda e: self._step_page(-1))
+        c.bind("<Down>", lambda e: self._step_page(1))
+        c.bind("<Home>", lambda e: self._select_edge(True))
+        c.bind("<End>", lambda e: self._select_edge(False))
+
+        self._layout_rows()
+        self._redraw()
 
     # ------------------------------------------------------------------ #
     # 页面登记
@@ -250,18 +293,9 @@ class SideNav(ttk.Frame):
         changed = key != self._current
         self._current = key
         self._show(key)
-        self._suppress = True
-        try:
-            self.tree.selection_set(key)
-            self.tree.focus(key)
-            parent = self.tree.parent(key)
-            if parent:  # 分组被用户折叠过 → 先展开，否则 see() 看不到当前项
-                self.tree.item(parent, open=True)
-            self.tree.see(key)
-        except tk.TclError:  # pragma: no cover - 销毁竞态
-            pass
-        finally:
-            self._suppress = False
+        self._layout_rows()
+        self._redraw()
+        self._see(key)
         if fire and changed:
             self.event_generate("<<NavChanged>>")
 
@@ -281,25 +315,6 @@ class SideNav(ttk.Frame):
             return
         self._shown = page
 
-    def _on_select(self, _event=None) -> None:
-        if self._suppress:
-            return
-        sel = self.tree.selection()
-        if not sel:
-            return
-        iid = str(sel[0])
-        if iid.startswith("g:"):
-            # 分组行不是页面：还原到当前页，避免「点了分组看起来没反应」
-            if self._current:
-                self._select_key(self._current, fire=False)
-            return
-        if iid == self._current:
-            # 已是当前页：必须早退。否则「selection_set → <<TreeviewSelect>> →
-            # 再 selection_set」会自激成死循环（Tk 的事件是异步投递的，
-            # _select_key 里的 _suppress 早被复位，拦不住这次回调）。
-            return
-        self._select_key(iid)
-
     # ------------------------------------------------------------------ #
     # 状态圆点
     # ------------------------------------------------------------------ #
@@ -313,101 +328,425 @@ class SideNav(ttk.Frame):
             return
         self._states[key] = state
         if key in self._pages:
-            self._apply_state(key)
+            self._redraw()
 
-    def _apply_state(self, key: str) -> None:
-        state = self._states.get(key, "")
-        text = self._texts.get(key, "")
+    # ------------------------------------------------------------------ #
+    # 布局与自绘
+    # ------------------------------------------------------------------ #
+    def _layout_rows(self) -> None:
+        """按显示顺序把页面按固定分组排成行（画布坐标，不含滚动偏移）。"""
+        rows: list[dict] = []
+        y = _PANEL_PAD + 8
+        self._group_iids = {}
+        self._content_grouped: list[tuple[str, list[str]]] = []
+        for group in modules.GROUP_KEYS:
+            keys = [k for k in self._order if self._group_of.get(k) == group]
+            if not keys:
+                continue
+            self._group_iids[group] = f"g:{group}"
+            self._content_grouped.append((group, keys))
+            rows.append({"kind": "group", "key": f"g:{group}", "group": group,
+                         "y1": y, "y2": y + NAV_GROUP_H})
+            y += NAV_GROUP_H + _ROW_GAP_AFTER_GROUP
+            for key in keys:
+                rows.append({"kind": "page", "key": key, "group": group,
+                             "y1": y, "y2": y + NAV_ROW_H})
+                y += NAV_ROW_H
+            y += _GROUP_GAP
+        self._rows = rows
+        self._content_h = y + _PANEL_PAD + 4
+
+    def _redraw(self) -> None:
+        c = self.canvas
         try:
-            if not self._dot_ok:
-                prefix = {"on": "● ", "off": "○ ", "warn": "▲ "}.get(state, "")
-                self.tree.item(key, text=" " + prefix + t(text))
-                return
-            image = self._dots.get(state) if state else ""
-            self.tree.item(key, image=image or "", text=" " + t(text))
-        except tk.TclError:  # pragma: no cover - 页面已移除
+            cw = max(self._width, int(c.winfo_width()))
+            ch = max(1, int(c.winfo_height()))
+        except tk.TclError:  # pragma: no cover - 销毁竞态
+            return
+        c.delete("all")
+        self._dot_items = {}
+        total_h = max(ch, self._content_h)
+        x1, y1, x2 = _PANEL_PAD, _PANEL_PAD, cw - _PANEL_PAD
+
+        # 浮动圆角侧栏面板
+        theme.rounded_rect(
+            c, x1, y1, x2, max(y1 + 48, total_h - _PANEL_PAD), 16,
+            fill=theme.SIDEBAR_BG, outline=theme.SIDEBAR_OUTLINE, width=1,
+            tags=("panel",),
+        )
+        # 顶部一条极淡的高光，让面板与页面底分层
+        theme.rounded_rect(
+            c, x1 + 14, y1 + 8, x2 - 14, y1 + 10, 1,
+            fill=theme.mix(theme.SIDEBAR_BG, theme.SIDEBAR_TEXT, 0.18),
+            outline="", tags=("panel",),
+        )
+
+        self._dot_ok = True
+        for row in self._rows:
+            if row["kind"] == "group":
+                c.create_text(
+                    x1 + 22, (row["y1"] + row["y2"]) / 2,
+                    text=group_title(row["group"]), anchor="w",
+                    fill=theme.SIDEBAR_GROUP,
+                    font=theme.font(theme.FS_SMALL, True),
+                    tags=("group_title", f"group:{row['group']}"),
+                )
+                continue
+            key = row["key"]
+            selected = key == self._current
+            hovered = key == self._hover
+            pill_x1 = x1 + 10
+            pill_x2 = x2 - 10
+            if selected:
+                theme.rounded_rect(
+                    c, pill_x1, row["y1"] + 2, pill_x2, row["y2"] - 2, 10,
+                    fill=theme.SIDEBAR_ITEM, outline="",
+                    tags=("pill", f"row:{key}"),
+                )
+            elif hovered:
+                theme.rounded_rect(
+                    c, pill_x1, row["y1"] + 2, pill_x2, row["y2"] - 2, 10,
+                    fill=theme.mix(theme.SIDEBAR_BG, theme.SIDEBAR_ITEM, 0.30),
+                    outline="", tags=("pill", f"row:{key}"),
+                )
+            fg = theme.SIDEBAR_TEXT_ACTIVE if selected else theme.SIDEBAR_TEXT
+            cy = (row["y1"] + row["y2"]) / 2
+            self._draw_icon(c, pill_x1 + 18, cy, key, fg)
+            text_x = pill_x1 + 32
+            # 右侧给状态点留 18px；标题过长时按像素截断加省略号
+            max_px = max(24, (pill_x2 - 30) - text_x)
+            label = _fit_text(t(self._texts.get(key, key)), max_px, selected)
+            c.create_text(
+                text_x, cy, text=label,
+                anchor="w", fill=fg,
+                font=theme.font(theme.FS_BODY, bold=selected),
+                tags=("label", f"row:{key}"),
+            )
+            state = self._states.get(key, "")
+            if state in _STATE_ROLES:
+                role = _STATE_ROLES[state]
+                r = DOT_SIZE / 2 - 0.5
+                dot = c.create_oval(
+                    pill_x2 - 16 - r, cy - r, pill_x2 - 16 + r, cy + r,
+                    fill=getattr(theme, role), outline="",
+                    tags=("dot", f"dot:{key}"),
+                )
+                self._dot_items[key] = [dot]
+
+        try:
+            c.configure(scrollregion=(0, 0, cw, total_h))
+            self._yview = tuple(c.yview())[:2]  # type: ignore[assignment]
+        except tk.TclError:  # pragma: no cover
             pass
-
-    def _build_dots(self) -> None:
-        """按当前主题生成三态圆点图片（失败则退化为文本前缀）。"""
-        self._dots = {}
-        try:
-            for state, role in _STATE_ROLES.items():
-                self._dots[state] = self._make_dot(getattr(theme, role))
-            self._dot_ok = True
-        except tk.TclError:  # pragma: no cover - 极简 Tk 构建缺 PhotoImage
-            self._dot_ok = False
-
-    def _make_dot(self, color: str) -> tk.PhotoImage:
-        """画一个透明底的实心圆：圆外像素保持透明，选中行不露方块底色。"""
-        img = tk.PhotoImage(master=self, width=DOT_SIZE, height=DOT_SIZE)
-        center = (DOT_SIZE - 1) / 2
-        radius = DOT_SIZE / 2 - 0.5
-        for y in range(DOT_SIZE):
-            for x in range(DOT_SIZE):
-                if (x - center) ** 2 + (y - center) ** 2 <= radius ** 2:
-                    img.put(color, to=(x, y, x + 1, y + 1))
-        return img
+        self._thumb_h = max(0, total_h - (ch if total_h > ch + 1 else total_h))
+        self._draw_thumb(total_h)
 
     # ------------------------------------------------------------------ #
-    # 内部树重建 / 滚动条 / 主题
+    # 矢量图标（纯 Canvas 图元，无二进制资源）
     # ------------------------------------------------------------------ #
-    def _rebuild_tree(self) -> None:
-        """按 order 重建整棵树（14 项量级，重建比增量插入更简单可靠）。"""
-        current = self._current
-        self._suppress = True
-        try:
-            for iid in self.tree.get_children(""):
-                self.tree.delete(iid)
-            self._group_iids.clear()
-            for group in modules.GROUP_KEYS:
-                keys = [k for k in self._order if self._group_of[k] == group]
-                if not keys:
-                    continue
-                gid = f"g:{group}"
-                self._group_iids[group] = gid
-                self.tree.insert("", "end", iid=gid, open=True,
-                                 text=" " + group_title(group),
-                                 tags=("group",))
-                for key in keys:
-                    self.tree.insert(gid, "end", iid=key,
-                                     text=" " + t(self._texts[key]))
-                    self._apply_state(key)
-            self._style_tags()
-            if current in self._pages:
-                self.tree.selection_set(current)
-                self.tree.focus(current)
-                self.tree.see(current)
-        finally:
-            self._suppress = False
-        self._update_scrollbar()
+    def _draw_icon(self, c: tk.Canvas, cx: float, cy: float,
+                   key: str, color: str) -> None:
+        w = 1.6
+        if key == "overview":
+            c.create_polygon(cx, cy - 7, cx + 7, cy - 1, cx - 7, cy - 1,
+                             fill="", outline=color, width=w)
+            c.create_line(cx - 4, cy - 1, cx - 4, cy + 6, cx + 4, cy + 6,
+                          cx + 4, cy - 1, fill=color, width=w)
+        elif key == "php":
+            c.create_line(cx - 1, cy - 5, cx - 6, cy, cx - 1, cy + 5,
+                          fill=color, width=w)
+            c.create_line(cx + 1, cy - 5, cx + 6, cy, cx + 1, cy + 5,
+                          fill=color, width=w)
+            c.create_line(cx + 2, cy - 6, cx - 2, cy + 6, fill=color, width=w)
+        elif key == "nginx":
+            c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=color, width=w)
+            c.create_line(cx - 7, cy, cx + 7, cy, fill=color, width=w)
+            c.create_oval(cx - 3, cy - 7, cx + 3, cy + 7, outline=color, width=1)
+        elif key == "redis":
+            c.create_polygon(cx, cy - 7, cx + 7, cy - 3, cx, cy + 1, cx - 7, cy - 3,
+                             outline=color, width=w)
+            c.create_line(cx - 7, cy + 1, cx, cy + 5, cx + 7, cy + 1,
+                          fill=color, width=w)
+            c.create_line(cx - 7, cy + 4, cx, cy + 8, cx + 7, cy + 4,
+                          fill=color, width=w)
+        elif key in ("mysql", "sqlite"):
+            if key == "sqlite":
+                c.create_rectangle(cx - 6, cy - 7, cx + 6, cy + 7,
+                                   outline=color, width=w)
+                c.create_line(cx - 6, cy - 2, cx + 6, cy - 2, fill=color, width=1)
+                c.create_line(cx - 6, cy + 3, cx + 6, cy + 3, fill=color, width=1)
+            else:
+                c.create_oval(cx - 6, cy - 8, cx + 6, cy - 4, outline=color, width=w)
+                c.create_line(cx - 6, cy - 6, cx - 6, cy + 6, fill=color, width=w)
+                c.create_line(cx + 6, cy - 6, cx + 6, cy + 6, fill=color, width=w)
+                c.create_arc(cx - 6, cy + 3, cx + 6, cy + 8, start=180, extent=180,
+                             style="arc", outline=color, width=w)
+                c.create_arc(cx - 6, cy - 2, cx + 6, cy + 3, start=180, extent=180,
+                             style="arc", outline=color, width=1)
+        elif key == "vhost":
+            c.create_rectangle(cx - 6, cy - 8, cx + 6, cy - 3,
+                               outline=color, width=w)
+            c.create_rectangle(cx - 8, cy + 2, cx - 1, cy + 7,
+                               outline=color, width=w)
+            c.create_rectangle(cx + 1, cy + 2, cx + 8, cy + 7,
+                               outline=color, width=w)
+            c.create_line(cx, cy - 3, cx, cy - 1, fill=color, width=1)
+            c.create_line(cx - 4, cy - 1, cx + 4, cy - 1, fill=color, width=1)
+            c.create_line(cx - 4, cy - 1, cx - 4, cy + 2, fill=color, width=1)
+            c.create_line(cx + 4, cy - 1, cx + 4, cy + 2, fill=color, width=1)
+        elif key in ("log",):
+            for dy, ww in ((-5, 8), (0, 6), (5, 8)):
+                c.create_line(cx - 5, cy + dy, cx - 5 + ww, cy + dy,
+                              fill=color, width=w)
+                c.create_oval(cx + 4, cy + dy - 1.2, cx + 6.4, cy + dy + 1.2,
+                              fill=color, outline="")
+        elif key == "mail":
+            c.create_rectangle(cx - 8, cy - 5, cx + 8, cy + 5,
+                               outline=color, width=w)
+            c.create_line(cx - 8, cy - 5, cx, cy + 1, cx + 8, cy - 5,
+                          fill=color, width=w)
+        elif key == "ssh":
+            c.create_rectangle(cx - 8, cy - 6, cx + 8, cy + 6,
+                               outline=color, width=w)
+            c.create_line(cx - 5, cy - 2, cx - 2, cy, cx - 5, cy + 2,
+                          fill=color, width=w)
+            c.create_line(cx - 1, cy + 2, cx + 4, cy + 2, fill=color, width=w)
+        elif key == "run_log":
+            c.create_line(cx - 8, cy, cx - 4, cy, cx - 2, cy - 5, cx + 1, cy + 5,
+                          cx + 3, cy, cx + 8, cy, fill=color, width=w)
+        elif key == "project_launcher":
+            c.create_rectangle(cx - 8, cy - 7, cx + 8, cy + 7,
+                               outline=color, width=w)
+            c.create_polygon(cx - 2, cy - 4, cx + 5, cy, cx - 2, cy + 4,
+                             fill=color, outline="")
+        elif key == "keymouse":
+            c.create_oval(cx - 4, cy - 8, cx + 4, cy + 8, outline=color, width=w)
+            c.create_line(cx, cy - 8, cx, cy - 1, fill=color, width=1)
+            c.create_line(cx - 4, cy - 1, cx + 4, cy - 1, fill=color, width=1)
+        elif key == "access_insights":
+            c.create_line(cx - 6, cy + 6, cx - 6, cy, fill=color, width=2)
+            c.create_line(cx, cy + 6, cx, cy - 5, fill=color, width=2)
+            c.create_line(cx + 6, cy + 6, cx + 6, cy - 2, fill=color, width=2)
+        elif key == "settings":
+            c.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, outline=color, width=w)
+            for dx, dy in ((0, -7), (0, 7), (-7, 0), (7, 0),
+                           (-5, -5), (5, 5), (-5, 5), (5, -5)):
+                c.create_line(cx + dx * 0.6, cy + dy * 0.6, cx + dx, cy + dy,
+                              fill=color, width=1)
+        elif key == "about":
+            c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=color, width=w)
+            c.create_oval(cx - 1.2, cy - 4.5, cx + 1.2, cy - 2.1,
+                          fill=color, outline="")
+            c.create_line(cx, cy - 1, cx, cy + 4, fill=color, width=w)
+        elif key == "netsim":
+            c.create_arc(cx - 8, cy - 6, cx + 2, cy + 6, start=300, extent=120,
+                         style="arc", outline=color, width=w)
+            c.create_arc(cx - 2, cy - 6, cx + 8, cy + 6, start=300, extent=120,
+                         style="arc", outline=color, width=w)
+        elif key == "site_guard":
+            c.create_polygon(cx, cy - 8, cx + 7, cy - 5, cx + 7, cy + 2,
+                             cx, cy + 8, cx - 7, cy + 2, cx - 7, cy - 5,
+                             outline=color, width=w)
+            c.create_line(cx - 3, cy, cx - 1, cy + 2, cx + 3, cy - 2,
+                          fill=color, width=w)
+        elif key == "cert_watch":
+            c.create_oval(cx - 6, cy - 7, cx + 6, cy + 5, outline=color, width=w)
+            c.create_line(cx - 3, cy, cx - 1, cy + 2, cx + 3, cy - 3,
+                          fill=color, width=w)
+            c.create_line(cx - 2, cy + 5, cx - 3, cy + 9, cx, cy + 7,
+                          cx + 2, cy + 9, cx + 2, cy + 5, fill=color, width=1)
+        elif key == "port_scan":
+            c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=color, width=w)
+            c.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, outline=color, width=1)
+            c.create_line(cx, cy, cx + 6, cy - 4, fill=color, width=w)
+        elif key == "php_errors":
+            c.create_polygon(cx, cy - 8, cx + 8, cy + 6, cx - 8, cy + 6,
+                             outline=color, width=w)
+            c.create_line(cx, cy - 3, cx, cy + 2, fill=color, width=w)
+            c.create_oval(cx - 1, cy + 3, cx + 1, cy + 5, fill=color, outline="")
+        elif key == "git_status":
+            c.create_oval(cx - 6, cy - 6, cx - 2, cy - 2, outline=color, width=w)
+            c.create_oval(cx - 6, cy + 2, cx - 2, cy + 6, outline=color, width=w)
+            c.create_oval(cx + 2, cy - 6, cx + 6, cy - 2, outline=color, width=w)
+            c.create_line(cx - 4, cy - 2, cx - 4, cy + 2, fill=color, width=1)
+            c.create_line(cx - 2, cy - 4, cx + 2, cy - 4, cx + 4, cy - 2,
+                          fill=color, width=1)
+        elif key == "site_health":
+            c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=color, width=w)
+            c.create_line(cx - 4, cy, cx - 1, cy, cx + 1, cy - 3, cx + 3, cy + 2,
+                          cx + 4, cy, fill=color, width=1)
+        else:
+            c.create_oval(cx - 6, cy - 6, cx + 6, cy + 6, outline=color, width=w)
+            c.create_oval(cx - 2, cy - 2, cx + 2, cy + 2, fill=color, outline="")
 
-    def _style_tags(self) -> None:
-        """分组行的弱化样式（tag 配色不受 apply_mode 颜色映射覆盖，故自行刷新）。"""
+    # ------------------------------------------------------------------ #
+    # 交互
+    # ------------------------------------------------------------------ #
+    def _row_at(self, cy: float) -> dict | None:
+        for row in self._rows:
+            if row["y1"] <= cy < row["y2"]:
+                return row
+        return None
+
+    def _row_center(self, row_key: str) -> tuple[float, float] | None:
+        """测试/滚动辅助：返回某行（页面 key 或 ``g:<group>``）的中心画布坐标。"""
+        for row in self._rows:
+            if row["key"] == row_key:
+                cx = self._width / 2
+                return cx, (row["y1"] + row["y2"]) / 2
+        return None
+
+    def _on_click(self, event) -> None:
         try:
-            self.tree.tag_configure("group", foreground=theme.TEXT_DIM,
-                                    font=theme.font(theme.FS_SMALL, True))
+            self.canvas.focus_set()
+            cy = self.canvas.canvasy(event.y)
+        except tk.TclError:  # pragma: no cover
+            return
+        row = self._row_at(cy)
+        if row is None:
+            return
+        if row["kind"] == "group":
+            # 分组行不是页面：还原到当前页，避免「点了分组看起来没反应」
+            if self._current:
+                self._select_key(self._current, fire=False)
+            return
+        key = row["key"]
+        if key == self._current:
+            return
+        self._select_key(key)
+
+    def _on_motion(self, event) -> None:
+        try:
+            row = self._row_at(self.canvas.canvasy(event.y))
+        except tk.TclError:  # pragma: no cover
+            return
+        key = row["key"] if row and row["kind"] == "page" else ""
+        try:
+            self.canvas.configure(cursor="hand2" if key else "")
+        except tk.TclError:
+            pass
+        if key != self._hover:
+            self._hover = key
+            self._redraw()
+
+    def _on_leave(self, _event=None) -> None:
+        if self._hover:
+            self._hover = ""
+            self._redraw()
+
+    def _on_wheel(self, event) -> None:
+        try:
+            h = max(1, int(self.canvas.winfo_height()))
+        except tk.TclError:  # pragma: no cover
+            return
+        if self._content_h <= h + 1:
+            return
+        num = getattr(event, "num", None)
+        if num == 4:
+            delta = -1
+        elif num == 5:
+            delta = 1
+        else:
+            delta = -1 if getattr(event, "delta", 0) > 0 else 1
+        self.canvas.yview_scroll(delta * 2, "units")
+
+    def _on_configure(self, _event=None) -> None:
+        # 尺寸变化：重排面板高度并保持滚动位置
+        self._redraw()
+
+    def _page_keys(self) -> list[str]:
+        return [r["key"] for r in self._rows if r["kind"] == "page"]
+
+    def _step_page(self, step: int) -> str:
+        keys = self._page_keys()
+        if not keys:
+            return "break"
+        try:
+            i = keys.index(self._current)
+        except ValueError:
+            i = 0
+        i = max(0, min(len(keys) - 1, i + step))
+        self._select_key(keys[i])
+        return "break"
+
+    def _select_edge(self, first: bool) -> str:
+        keys = self._page_keys()
+        if keys:
+            self._select_key(keys[0] if first else keys[-1])
+        return "break"
+
+    def _see(self, key: str) -> None:
+        """把选中行滚进可视区（页面很多时保证当前项可见）。"""
+        row = next((r for r in self._rows
+                    if r["kind"] == "page" and r["key"] == key), None)
+        if row is None:
+            return
+        try:
+            self.canvas.update_idletasks()
+            h = max(1, int(self.canvas.winfo_height()))
+        except tk.TclError:  # pragma: no cover
+            return
+        if self._content_h <= h + 1:
+            return
+        top_f, bottom_f = self.canvas.yview()
+        top_px = top_f * self._content_h
+        bottom_px = bottom_f * self._content_h
+        if row["y1"] < top_px + 4:
+            new_top = row["y1"] - 8
+        elif row["y2"] > bottom_px - 4:
+            new_top = row["y2"] - h + 8
+        else:
+            return
+        new_top = max(0, min(self._content_h - h, new_top))
+        try:
+            self.canvas.yview_moveto(new_top / max(1, self._content_h))
         except tk.TclError:  # pragma: no cover
             pass
 
     def _on_yscroll(self, first, last) -> None:
-        self._scrollbar.set(first, last)
-        if float(first) > 0.001 or float(last) < 0.999:
-            if not self._scrollbar.winfo_ismapped():
-                self._scrollbar.pack(side="right", fill="y")
-        elif self._scrollbar.winfo_ismapped():
-            self._scrollbar.pack_forget()
+        self._yview = (float(first), float(last))
+        self._draw_thumb()
 
-    def _update_scrollbar(self) -> None:
+    def _draw_thumb(self, total_h: int | None = None) -> None:
+        """侧栏滚动条：画在 Canvas 内的一条细圆角滑块（不用原生 Scrollbar）。"""
+        c = self.canvas
         try:
-            first, last = self.tree.yview()
+            c.delete("thumb")
+            ch = max(1, int(c.winfo_height()))
+            cw = max(self._width, int(c.winfo_width()))
         except tk.TclError:  # pragma: no cover
             return
-        self._on_yscroll(first, last)
+        total = int(total_h) if total_h is not None else max(ch, self._content_h)
+        if total <= ch + 1:
+            return
+        first, last = self._yview
+        top = _PANEL_PAD + first * total
+        bottom = _PANEL_PAD + last * total
+        if bottom - top < 24:
+            bottom = top + 24
+        bottom = min(total - _PANEL_PAD, bottom)
+        x1, x2 = cw - 14, cw - 10
+        theme.rounded_rect(
+            c, x1, top + 6, x2, bottom - 6, 2,
+            fill=theme.mix(theme.SIDEBAR_BG, theme.SIDEBAR_TEXT, 0.30),
+            outline="", tags=("thumb",),
+        )
+
+    # ------------------------------------------------------------------ #
+    # 内部重建 / 主题
+    # ------------------------------------------------------------------ #
+    def _rebuild_tree(self) -> None:
+        """按 order 重建整份侧栏（14 项量级，重建比增量插入更简单可靠）。"""
+        self._layout_rows()
+        self._redraw()
+        if self._current in self._pages:
+            self._see(self._current)
 
     def refresh_theme(self) -> None:
-        """主题切换钩子：重建圆点图片 + 分组 tag 配色（由 apply_mode 递归调用）。"""
-        self._build_dots()
-        self._style_tags()
-        for key in self._order:
-            self._apply_state(key)
+        """主题切换钩子：画布底色与全部自绘内容按新调色板重绘。"""
+        try:
+            self.canvas.configure(bg=theme.BG)
+        except tk.TclError:  # pragma: no cover
+            pass
+        self._layout_rows()
+        self._redraw()

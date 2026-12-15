@@ -15,6 +15,7 @@ from .redis_panel import RedisPanel
 from .run_log_panel import RunLogPanel
 from .settings_panel import SettingsPanel
 from . import theme
+from . import widgets as w
 from .vhost_panel import VhostPanel
 from .main_window_consts import APP_TITLE, CLI_PREFIX
 
@@ -51,39 +52,23 @@ class LayoutMixin:
         # 状态栏上沿细线：与内容区明确分界
         theme.divider(self).pack(fill="x", side="bottom")
 
-        # 应用栏：只做「我在哪」的定位，视觉权重刻意低于每页的页面标题。
-        # 原先是白卡片 + 左侧强调竖条 + 15px 粗标题，与页面标题同级抢焦点。
-        header = ttk.Frame(self)
-        header.pack(fill="x", padx=theme.PAD_LG, pady=(theme.PAD_MD, theme.PAD_SM))
-        ttk.Label(header, text=t("PHP 版本管理器"), style="AppTitle.TLabel").pack(
-            side="left"
+        # 应用栏：渐变底 + 产品名 / 根目录 + cmd php 状态（Canvas 自绘；macOS 透明标题栏时
+        # 顶部自动留出红绿灯高度，Windows 保留原生标题栏）。
+        self._appbar = w.AppBar(
+            self,
+            title=t("PHP 版本管理器"),
+            subtitle=t("环境根目录 {dir}", dir=WNRP_ROOT),
+            prefix=CLI_PREFIX,
+            on_switch=self._open_cli_switch,
         )
-        ttk.Label(header, text=t("环境根目录 {dir}", dir=WNRP_ROOT),
-                  style="PageSub.TLabel").pack(
-            side="left", padx=(theme.PAD_SM, 0), pady=(4, 0)
-        )
-
-        # 右侧：cmd php 生效版本（状态指示，不再是独立卡片）
-        cli_box = ttk.Frame(header)
-        cli_box.pack(side="right", pady=(3, 0))
-        self.cli_dot = ttk.Label(cli_box, text="●", style="BarDot.TLabel")
-        self.cli_dot.pack(side="left", padx=(0, theme.PAD_XS))
-        self.cli_label = ttk.Label(
-            cli_box, text=t("{prefix}：检测中…", prefix=CLI_PREFIX), style="BarText.TLabel",
-        )
-        self.cli_label.pack(side="left", padx=(0, theme.PAD_SM))
-        self.btn_cli = ttk.Button(cli_box, text=t("切换"), style="Toolbar.TButton",
-                                  command=self._open_cli_switch)
-        self.btn_cli.pack(side="left")
-
-        # 应用栏下的细线：把「应用身份」与「页面内容」分开，替代原来的卡片边框
-        theme.divider(self).pack(fill="x", pady=(0, theme.PAD_SM))
+        self._appbar.pack(fill="x")
 
         # 左侧竖向导航：按模块开关构建（停用的模块不实例化、不导入其面板代码）。
         # 横向页签在模块/插件全开时（14 页）会溢出窗口宽度、右侧页面无法到达，
         # 竖向导航把「标题宽度」换成「行数」，页面再多也只需滚动（见 ui/nav.py）。
         nav = SideNav(self)
-        nav.pack(fill="both", expand=True, padx=theme.PAD_LG, pady=(0, theme.PAD_SM))
+        nav.pack(fill="both", expand=True, padx=(theme.PAD_SM, theme.PAD_LG),
+                 pady=(0, theme.PAD_SM))
         self.nav = nav
         host = nav.content          # 页面宿主：面板的 master（原 notebook 位置）
         self.vhost_mgr = VhostManager(self.config)

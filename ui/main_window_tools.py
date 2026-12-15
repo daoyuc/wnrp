@@ -176,13 +176,13 @@ class ToolsMixin:
         try:
             name, version = info.get("name"), info.get("version")
             if not name:
-                self.cli_dot.configure(foreground=theme.GRAY)
-                self.cli_label.configure(text=t("{prefix}：未启用 wnrp 版本", prefix=CLI_PREFIX))
+                self._appbar.set_cli(
+                    theme.GRAY, t("{prefix}：未启用 wnrp 版本", prefix=CLI_PREFIX))
                 return
             running_fg = theme.OK if version != t("未知") else theme.ERR
-            self.cli_dot.configure(foreground=running_fg)
-            self.cli_label.configure(
-                text=t("{prefix}：{name} · PHP {version}",
-                       prefix=CLI_PREFIX, name=name, version=version))
+            self._appbar.set_cli(
+                running_fg,
+                t("{prefix}：{name} · PHP {version}",
+                  prefix=CLI_PREFIX, name=name, version=version))
         except tk.TclError:
             pass

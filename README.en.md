@@ -9,7 +9,7 @@ Each PHP version is started and stopped precisely by port, so versions never int
 
 - Local use only, no login; pure Python standard library (tkinter), core has **no third-party dependencies** (only SSH management optionally uses `paramiko`)
 - GUI and CLI (`cli.py`) share the same `core/*` services
-- UI in 5 languages (Simplified / Traditional Chinese, English, Japanese, Korean); light / dark / follow-system themes
+- UI in 5 languages (Simplified / Traditional Chinese, English, Japanese, Korean); light / dark / Aurora / follow-system themes
 - Environment root: `C:\wnrp` on Windows, `~/wnrp` elsewhere (override with `WNRP_ROOT`)
 
 > This document describes **implemented** features only. See [ROADMAP.md](ROADMAP.md) for the roadmap,

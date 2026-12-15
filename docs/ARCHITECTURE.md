@@ -31,16 +31,17 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 └───────────────────────────────┬───────────────────────────────────────┘
                                 │ 单向依赖
 ┌── 界面层 ui/ ─────────────────┴───────────────────────────────────────┐
-│ main_window.py  主窗口壳层（左侧导航 + 菜单栏 + 状态栏 + 8s 轮询协调）   │
-│ nav.py          左侧竖向分组导航（分组树 / 状态圆点 / 记忆页面）        │
+│ main_window.py  主窗口壳层（渐变应用栏 + 左侧自绘导航 + 状态栏 + 8s 轮询）│
+│ nav.py          左侧竖向分组导航（Canvas 自绘侧栏 / 状态圆点 / 记忆页面）│
 │ *_panel.py      各功能页（php / nginx / vhost / redis / mysql / sqlite │
 │                 / nginx 日志 / 运行日志 / SSH 管理 / 设置 / 关于）      │
 │ dialogs.py · site_wizard.py · download_dialog.py · extension_dialog.py │
 │ update_dialog.py · tuning_dialog.py   各类对话框与向导                  │
 │ theme.py · tray.py · tray_menu.py · window_utils.py  主题/托盘/窗口原语 │
 │ layout.py                             可滚动内容区 / 长文本自动换行     │
-│ widgets.py        页面壳原语（page_header / toolbar / empty_state /    │
-│                   metric_card / status_pill）；新面板优先复用，勿硬拼   │
+│ widgets.py        页面壳原语（app_bar / page_header / toolbar /           │
+│                   empty_state / metric_card / hero_banner / status_pill）；│
+│                   新面板优先复用，勿硬拼                                   │
 │ plugins/*_panel.py  插件面板（由 main_window 按 MANIFEST 延迟导入）      │
 └───────────────────────────────┬───────────────────────────────────────┘
                                 │ 单向依赖（ui → core，core 绝不反向）

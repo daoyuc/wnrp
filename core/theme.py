@@ -1,14 +1,17 @@
 # -*- coding: utf-8 -*-
-"""主题偏好：模式（浅色 / 深色 / 跟随系统）与调色板。
+"""主题偏好：模式（浅色 / 深色 / 暗紫 / 跟随系统）与调色板。
 
 设计要点
 --------
 - **不 import tkinter**：CLI、后台线程、崩溃守护进程都可安全使用；
   只有 ``ui/theme.py`` 负责把它应用到 ttk 样式与控件上。
 - 模式持久化在 ``config.json`` 的 ``settings.theme``：
-  ``light`` / ``dark`` / ``system``（默认 ``system`` = 跟随系统外观）。
+  ``light`` / ``dark`` / ``aurora`` / ``system``（默认 ``system`` = 跟随系统外观）。
 - 调色板按「角色」命名（primary / bg / card_bg / text …），界面代码一律
   引用角色而不是具体色值，这样新增主题只需再给一份字典。
+- 除表格 / 卡片等既有角色外，还包含外壳与总览插画角色（``gradient_top`` /
+  ``gradient_bottom`` / ``sidebar_*`` / ``hero_*``）：浅色与深色也各自有一组，
+  保证三套主题切换时外壳与页面视觉一起变。
 
 新增主题：往 :data:`PALETTES` 加一份与 ``light`` 同键的字典即可。
 """
@@ -18,8 +21,9 @@ import sys
 
 LIGHT = "light"
 DARK = "dark"
+AURORA = "aurora"
 SYSTEM = "system"
-MODES = (LIGHT, DARK, SYSTEM)
+MODES = (LIGHT, DARK, AURORA, SYSTEM)
 DEFAULT_MODE = SYSTEM
 
 SETTING_KEY = "theme"
@@ -79,6 +83,19 @@ PALETTES: dict[str, dict[str, str]] = {
         "success_bg": "#ECFDF5",
         "warn_bg": "#FFFBEB",
         "err_bg": "#FEF2F2",
+        # 外壳（窗口顶栏 / 侧栏 / 渐变底）：底部与 bg 同色，内容区可无缝衔接
+        "gradient_top": "#E9EEF9",
+        "gradient_bottom": "#F4F6FA",
+        "sidebar_bg": "#FFFFFF",
+        "sidebar_outline": "#E3E8EF",
+        "sidebar_group": "#6B7280",
+        "sidebar_text": "#334155",
+        "sidebar_item": "#DCE9FF",
+        "sidebar_text_active": "#1D4ED8",
+        # 总览欢迎区插画（显示器 + 光晕）
+        "hero_monitor": "#2563EB",
+        "hero_monitor_inner": "#60A5FA",
+        "hero_glow": "#93B8FF",
     },
     DARK: {
         "primary": "#5B9BFF",
@@ -112,6 +129,60 @@ PALETTES: dict[str, dict[str, str]] = {
         "success_bg": "#1A2E24",
         "warn_bg": "#2E2A1A",
         "err_bg": "#2E1F1F",
+        "gradient_top": "#262B36",
+        "gradient_bottom": "#1B1D21",
+        "sidebar_bg": "#212429",
+        "sidebar_outline": "#33383F",
+        "sidebar_group": "#9AA3B0",
+        "sidebar_text": "#D6DBE4",
+        "sidebar_item": "#33507E",
+        "sidebar_text_active": "#FFFFFF",
+        "hero_monitor": "#5B9BFF",
+        "hero_monitor_inner": "#7FB4FF",
+        "hero_glow": "#6AA8FF",
+    },
+    # 第三套：暗紫（Aurora）—— 紫罗兰渐变 + 粉紫插画 + 柔和光晕按钮
+    AURORA: {
+        "primary": "#8C72E8",
+        "primary_dark": "#7660CC",
+        "primary_light": "#2E2748",
+        "bg": "#1C1A30",
+        "card_bg": "#252238",
+        "text": "#F0ECFA",
+        "text_dim": "#B9B0D4",
+        "ok": "#6FD69A",
+        "err": "#FF7E92",
+        "warn": "#F2C14E",
+        "gray": "#8E86A8",
+        "log_bg": "#15131F",
+        "log_fg": "#D6D0E8",
+        "log_accent": "#C9B3FF",
+        "border": "#3A3552",
+        "border_strong": "#514A70",
+        "row_alt": "#2A263E",
+        "panel_alt": "#211E35",
+        "hl_bg": "#4A3A12",
+        "select_bg": "#4B3F7A",
+        "btn_bg": "#2E2A46",
+        "btn_active": "#383356",
+        "btn_pressed": "#443E66",
+        "tab_bg": "#201D33",
+        "header_bg": "#262239",
+        "hover": "#2D2945",
+        "success_bg": "#1F3A2E",
+        "warn_bg": "#3A311B",
+        "err_bg": "#3D2230",
+        "gradient_top": "#472F6B",
+        "gradient_bottom": "#1C1A30",
+        "sidebar_bg": "#332A52",
+        "sidebar_outline": "#5A4D86",
+        "sidebar_group": "#B3A7D8",
+        "sidebar_text": "#E6DFF7",
+        "sidebar_item": "#6A589C",
+        "sidebar_text_active": "#FFFFFF",
+        "hero_monitor": "#E44FA8",
+        "hero_monitor_inner": "#F06BB8",
+        "hero_glow": "#9F7CD8",
     },
 }
 
@@ -120,7 +191,7 @@ _SHARED = {"font": FONT, "mono_font": MONO_FONT}
 
 
 def normalize(mode, default: str = DEFAULT_MODE) -> str:
-    """把任意输入（含别名）规整为 ``light`` / ``dark`` / ``system``。"""
+    """把任意输入（含别名）规整为 ``light`` / ``dark`` / ``aurora`` / ``system``。"""
     m = str(mode or "").strip().lower()
     if m in ("system", "auto", "os", "follow", ""):
         return SYSTEM
@@ -128,6 +199,8 @@ def normalize(mode, default: str = DEFAULT_MODE) -> str:
         return DARK
     if m in ("light", "white", "day"):
         return LIGHT
+    if m in ("aurora", "purple", "violet", "midnight", "dark_purple", "暗紫"):
+        return AURORA
     return default
 
 
@@ -219,5 +292,6 @@ def set_mode(config, mode) -> str:
 MODE_LABELS = {
     LIGHT: "浅色",
     DARK: "深色",
+    AURORA: "暗紫",
     SYSTEM: "跟随系统",
 }

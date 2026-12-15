@@ -33,6 +33,9 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
     def __init__(self, php_mgr: PhpManager, nginx_mgr: NginxManager,
                  redis_mgr: RedisManager, mysql_mgr: MysqlManager, config: Config):
         super().__init__()
+        # macOS：透明标题栏、内容延伸到标题栏下（须在 geometry()/minsize 之前设置，
+        # 否则 Tk 会把窗口重置成 200x200）；Windows / Linux / 旧版 Tk 静默跳过。
+        self._fullsize = theme.enable_fullsize(self)
         self.php_mgr = php_mgr
         self.nginx_mgr = nginx_mgr
         self.redis_mgr = redis_mgr
@@ -40,7 +43,7 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
         self.config = config
         self.services = ServiceGroup(php_mgr, nginx_mgr, redis_mgr, mysql_mgr)
 
-        self.title(APP_TITLE)
+        self.title("" if self._fullsize else APP_TITLE)
         # 主题：先按配置（默认跟随系统）载入调色板，再建样式与界面
         theme.set_mode(theme_prefs.get_mode(self.config))
         self.configure(bg=theme.BG)

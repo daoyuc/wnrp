@@ -14,7 +14,7 @@ class MenuMixin:
     def _build_menubar(self) -> None:
         """顶部菜单栏：外观主题（立即生效）+ 界面语言（重启后生效）。"""
         menubar = tk.Menu(self)
-        # 外观：浅色 / 深色 / 跟随系统 —— 切换后立即重刷整个界面
+        # 外观：浅色 / 深色 / 暗紫 / 跟随系统 —— 切换后立即重刷整个界面
         theme_menu = tk.Menu(menubar, tearoff=0)
         self._theme_var = tk.StringVar(value=theme_prefs.get_mode(self.config))
         for mode in THEME_MODES:
