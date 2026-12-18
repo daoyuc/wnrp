@@ -76,7 +76,7 @@ class NginxManager:
     # ------------------------------------------------------------------ #
     @property
     def site_base(self) -> str:
-        """phpvm 站点管理基准目录 = 实际生效主配置所在目录：
+        """Gearbox 站点管理基准目录 = 实际生效主配置所在目录：
         - root/Windows 布局（nginx 带 `-p <prefix>`）：主配置默认读
           <prefix>/conf/nginx.conf → 基准 = <prefix>/conf；
         - brew / system 布局（无 -p）：主配置默认读 <prefix>/nginx.conf → 基准 = <prefix>。
@@ -87,12 +87,12 @@ class NginxManager:
 
     @property
     def main_conf(self) -> str:
-        """当前实际生效的 nginx.conf（phpvm 视角，也用于 include 注入/检测）。"""
+        """当前实际生效的 nginx.conf（Gearbox 视角，也用于 include 注入/检测）。"""
         return os.path.join(self.site_base, "nginx.conf")
 
     @property
     def layout(self) -> nl.NginxSiteLayout:
-        """站点目录布局（Debian sites-enabled / RHEL conf.d / phpvm vhost）。"""
+        """站点目录布局（Debian sites-enabled / RHEL conf.d / Gearbox vhost）。"""
         setting = "auto"
         if self.config is not None:
             try:
@@ -104,7 +104,7 @@ class NginxManager:
 
     @property
     def vhost_dir(self) -> str:
-        """phpvm 生成站点配置的目录（写入后需被主配置 include / symlink）。"""
+        """Gearbox 生成站点配置的目录（写入后需被主配置 include / symlink）。"""
         return self.layout.available_dir
 
     @property

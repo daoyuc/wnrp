@@ -1,4 +1,6 @@
-# phpvm · PHP 版本管理器
+# Gearbox · PHP 版本管理器
+
+> 产品名 **Gearbox**；技术标识 / CLI / 安装包文件名仍为 `phpvm`（如 `phpvm.bat`、`~/.phpvm`、`.phpvm.json`）。
 
 **简体中文** · [English](README.en.md)
 

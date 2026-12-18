@@ -54,7 +54,7 @@ class OfferRestartTest(_Lang):
                 None, title="语言已切换", detail="界面语言已保存为 English。")
             args, _ = ask.call_args
             self.assertEqual(args[0], "语言已切换")
-            self.assertIn("立即重启 phpvm 以使改动生效？", args[1])
+            self.assertIn("立即重启 Gearbox 以使改动生效？", args[1])
 
     def test_lang_handler_offers_restart(self):
         src = inspect.getsource(mw.MainWindow._on_lang_selected)

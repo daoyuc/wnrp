@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""phpvm 安装包构建脚本（构建脚本本身仅用标准库，可在 macOS / Linux / Windows 运行）。
+"""Gearbox 安装包构建脚本（构建脚本本身仅用标准库，可在 macOS / Linux / Windows 运行）。
 
 第三方运行依赖（当前只有 SSH 管理用的 paramiko，见 ``requirements.txt``）由
 :func:`_install_vendor` 在构建时 ``pip install --target <包>/vendor`` 装进安装包，
@@ -171,7 +171,7 @@ def _reset_dir(path: str) -> None:
 # macOS
 # --------------------------------------------------------------------------- #
 LAUNCHER = """#!/bin/sh
-# phpvm macOS 启动器：优先挑与 vendor wheel 的 ABI 同小版本的 Python
+# Gearbox macOS 启动器：优先挑与 vendor wheel 的 ABI 同小版本的 Python
 # （vendor 由构建机的 sys.executable 安装，cffi / cryptography 是 cp3x 专用 wheel）
 HERE="$(cd "$(dirname "$0")/../Resources/phpvm" && pwd)"
 PYTAG="{py}"
@@ -191,12 +191,12 @@ done
 # 第二轮：没有 ABI 匹配版本时照常启动（SSH 降级为安装提示），并明确告知
 for cand in $CANDS; do
     if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import tkinter" >/dev/null 2>&1; then
-        echo "phpvm: vendor 依赖为 Python $PYTAG 编译，当前解释器不兼容；SSH 功能可能不可用" >&2
+        echo "Gearbox: vendor 依赖为 Python $PYTAG 编译，当前解释器不兼容；SSH 功能可能不可用" >&2
         exec "$cand" "$HERE/main.py" "$@"
     fi
 done
 
-MSG="phpvm 需要带 tkinter 的 Python 3（推荐：brew install python-tk@3.13）"
+MSG="Gearbox 需要带 tkinter 的 Python 3（推荐：brew install python-tk@3.13）"
 osascript -e "display alert \\"phpvm\\" message \\"$MSG\\"" >/dev/null 2>&1 || echo "$MSG" >&2
 exit 1
 """
@@ -425,7 +425,7 @@ def write_sums(out_dir: str) -> str:
 # --------------------------------------------------------------------------- #
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="build.py", description="phpvm 安装包构建（macOS / Windows）")
+        prog="build.py", description="Gearbox 安装包构建（macOS / Windows）")
     parser.add_argument("target", choices=["macos", "windows", "all", "sums"],
                         help="构建目标")
     parser.add_argument("--version", default=os.environ.get("PHPVM_BUILD_VERSION")

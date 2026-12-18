@@ -57,11 +57,11 @@ INI_TEMPLATES = ("php.ini-production", "php.ini-development")
 
 #: 找不到官方模板时写入的最小骨架：未列出的指令沿用 PHP 编译默认值
 INI_SKELETON = """\
-; phpvm 生成的最小 php.ini
+; Gearbox 生成的最小 php.ini
 ;
 ; 本版本目录内没有 php.ini-production / php.ini-development 模板，
 ; 故生成此骨架：未列出的指令沿用 PHP 编译默认值。
-; 生成后可在 phpvm 的「推荐设置」里按本机硬件补齐开发环境推荐值。
+; 生成后可在 Gearbox 的「推荐设置」里按本机硬件补齐开发环境推荐值。
 
 [PHP]
 ; 资源与上传

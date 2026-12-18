@@ -1068,7 +1068,7 @@ def cmd_hosts_add(a, r: Result) -> Result:
 
 
 def cmd_hosts_restore(a, r: Result) -> Result:
-    """用写入前的备份整文件还原 hosts（phpvm 每次写入 / 删除前都会备份）。"""
+    """用写入前的备份整文件还原 hosts（Gearbox 每次写入 / 删除前都会备份）。"""
     backup = hosts_manager.backup_path()
     if not hosts_manager.has_backup():
         return r.fail("未找到 hosts 备份：" + backup, backup=backup)
@@ -1095,7 +1095,7 @@ def cmd_hosts_remove(a, r: Result) -> Result:
         return r.fail("请提供至少一个域名")
     if a.dry_run:
         r.data = {"dry_run": True, "to_remove": doms}
-        r.say("[dry-run] 将从 phpvm 托管块移除：" + "、".join(doms))
+        r.say("[dry-run] 将从 Gearbox 托管块移除：" + "、".join(doms))
         return r
     res = hosts_manager.remove_entries(doms)
     r.ok = bool(res.get("ok"))
@@ -1299,7 +1299,7 @@ def register_sites(sub) -> None:
     gs = g.add_subparsers(dest="action", metavar="<action>")
     p = _leaf(gs, "status", cmd_hosts_status, "hosts.status", "查询域名映射")
     p.add_argument("domains", nargs="+", help="域名列表")
-    p = _leaf(gs, "add", cmd_hosts_add, "hosts.add", "写入映射（只动 phpvm 托管块）")
+    p = _leaf(gs, "add", cmd_hosts_add, "hosts.add", "写入映射（只动 Gearbox 托管块）")
     p.add_argument("domains", nargs="+", help="域名列表")
     p.add_argument("--ip", default="127.0.0.1", help="目标 IP（默认 127.0.0.1）")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")

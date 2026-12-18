@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """整机物理内存占用快照（零第三方依赖，跨平台）。
 
-与 ``core/resource_monitor.py`` 的区别：后者只统计 phpvm **管理的进程** 的
+与 ``core/resource_monitor.py`` 的区别：后者只统计 Gearbox **管理的进程** 的
 RSS / CPU，本模块统计的是**整机**物理内存，供主窗口状态栏槽位显示。
 
 平台实现：

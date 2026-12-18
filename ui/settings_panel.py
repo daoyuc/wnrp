@@ -178,7 +178,7 @@ class SettingsPanel(ttk.Frame):
         self._autostart_var = tk.BooleanVar(value=autostart.is_enabled())
         auto_wrap(
             ttk.Checkbutton(
-                left, text=t("开机自动启动 phpvm（当前用户）"), style="Card.TCheckbutton",
+                left, text=t("开机自动启动 Gearbox（当前用户）"), style="Card.TCheckbutton",
                 variable=self._autostart_var, command=self._toggle_autostart,
             ),
             host, **half,
@@ -207,7 +207,7 @@ class SettingsPanel(ttk.Frame):
             value=bool(self.config.get_setting("start_services_on_launch", False)))
         auto_wrap(
             ttk.Checkbutton(
-                left, text=t("启动 phpvm 时自动启动全部服务（PHP / Redis / MySQL / Nginx）"),
+                left, text=t("启动 Gearbox 时自动启动全部服务（PHP / Redis / MySQL / Nginx）"),
                 style="Card.TCheckbutton",
                 variable=self._svc_launch_var, command=self._toggle_service_launch,
             ),

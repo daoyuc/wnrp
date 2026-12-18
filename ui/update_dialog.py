@@ -204,7 +204,7 @@ class UpdateDialog(tk.Toplevel):
         threading.Thread(target=worker, daemon=True).start()
 
     def _do_apply(self) -> None:
-        """执行替换安装并退出 phpvm（升级脚本负责重新拉起）。"""
+        """执行替换安装并退出 Gearbox（升级脚本负责重新拉起）。"""
         if not self._pkg:
             return
         ok, msg = updater.apply_and_restart(self._pkg)
@@ -290,7 +290,7 @@ class UpdateDialog(tk.Toplevel):
         self._set_buttons(busy=False)
         self._btn_update.configure(text=t("立即重启并升级"), command=self._do_apply)
         if messagebox.askyesno(t("软件更新"),
-                               t("安装包已下载完成，是否立即重启 phpvm 完成升级？"),
+                               t("安装包已下载完成，是否立即重启 Gearbox 完成升级？"),
                                parent=self):
             self._do_apply()
 

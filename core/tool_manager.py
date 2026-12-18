@@ -74,7 +74,7 @@ def install_guide() -> str:
         return t(
             "未检测到 Composer。可任选一种方式安装：\n"
             "  · 下载 Composer-Setup.exe（https://getcomposer.org/Composer-Setup.exe），"
-            "安装后重启 phpvm 即自动识别\n"
+            "安装后重启 Gearbox 即自动识别\n"
             "  · 或下载 composer.phar 放到任意目录后，在「编辑端口」同级设置里用 php 调用\n"
             "安装后 Composer 会使用系统 PATH 中的 php；如需指定版本，"
             "请用本页「打开终端」或「Composer」按钮（会前置所选版本目录）。")
@@ -82,7 +82,7 @@ def install_guide() -> str:
         "未检测到 Composer。可任选一种方式安装：\n"
         "  · macOS：brew install composer\n"
         "  · Linux：sudo apt install composer（或按 getcomposer.org 官方指引安装）\n"
-        "安装后重启 phpvm 即自动识别。")
+        "安装后重启 Gearbox 即自动识别。")
 
 
 def open_composer_terminal(php_dir: str = "", cwd: str = "") -> bool:

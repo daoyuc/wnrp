@@ -44,7 +44,7 @@ FASTCGI_EXTRA = [
     "opcache.enable_cli=0",
 ]
 
-MINIMAL_INI = """; phpvm 生成的最小可用配置（包内缺少 ini 模板时兜底）
+MINIMAL_INI = """; Gearbox 生成的最小可用配置（包内缺少 ini 模板时兜底）
 extension_dir = "ext"
 date.timezone = Asia/Shanghai
 display_errors = On
@@ -150,7 +150,7 @@ def generate_ini(php_dir: str) -> None:
         lines = MINIMAL_INI.splitlines()
 
     ini_text = "\n".join(_process_ini_lines(lines)).rstrip() + \
-        "\n\n; ---------- phpvm FastCGI ----------\n" + "\n".join(FASTCGI_EXTRA) + "\n"
+        "\n\n; ---------- Gearbox FastCGI ----------\n" + "\n".join(FASTCGI_EXTRA) + "\n"
     with open(os.path.join(php_dir, INI_NAME), "w", encoding="utf-8", newline="\n") as f:
         f.write(ini_text)
 

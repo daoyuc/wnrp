@@ -41,6 +41,7 @@ from .common import (
 def cmd_version(a, r: Result) -> Result:
     data = {
         "app_name": version.APP_NAME,
+        "app_display_name": version.APP_DISPLAY_NAME,
         "app_version": version.version(),
         "app_id": version.APP_ID,
         "platform": updater.platform_key(),
@@ -57,7 +58,7 @@ def cmd_version(a, r: Result) -> Result:
         "release_page": version.RELEASES_PAGE.format(repo=version.GITHUB_REPO),
     }
     r.data = data
-    r.say(f"phpvm {data['app_version']}（{data['platform']}）")
+    r.say(f"{version.APP_DISPLAY_NAME} {data['app_version']}（{data['platform']}）")
     r.say(f"环境根：{data['env_root']}")
     r.say(f"数据目录：{data['data_dir']}")
     r.say(f"配置：{data['config_path']}")
@@ -85,7 +86,8 @@ def cmd_env(a, r: Result) -> Result:
         mysql_mgr = MysqlManager(config=cfg)
         data["mysql"] = [_mysql_dict(i, mysql_mgr) for i in mysql_mgr.instances]
     r.data = data
-    r.say(f"phpvm {data['app_version']} · nginx {'运行中' if data['nginx']['running'] else '已停止'}"
+    r.say(f"{version.APP_DISPLAY_NAME} {data['app_version']} · nginx "
+          f"{'运行中' if data['nginx']['running'] else '已停止'}"
           f"（{data['nginx']['version'] or '未知版本'}）")
     for v in data["php"]:
         r.say(f"  {'●' if v['running'] else '○'} {v['name']} · PHP {v['display'] or '?'} "
@@ -213,7 +215,7 @@ def cmd_config_set(a, r: Result) -> Result:
     r.data = {"key": a.key, "value": value, "old": old}
     r.say(f"已设置 settings.{key} = {value!r}（原 {old!r}）")
     if key in ("lang", "disabled_modules"):
-        r.note("该设置需重启 phpvm（GUI）后生效")
+        r.note("该设置需重启 Gearbox（GUI）后生效")
     return r
 
 
@@ -244,7 +246,7 @@ def cmd_overview_summary(a, r: Result) -> Result:
 
 
 # --------------------------------------------------------------------------- #
-# monitor（轻量资源监控，F12；只读快照 phpvm 管理进程的 CPU/内存）
+# monitor（轻量资源监控，F12；只读快照 Gearbox 管理进程的 CPU/内存）
 # --------------------------------------------------------------------------- #
 def cmd_monitor_snapshot(a, r: Result) -> Result:
     cfg = c.new_config()
@@ -255,7 +257,7 @@ def cmd_monitor_snapshot(a, r: Result) -> Result:
     data = resource_monitor.collect_service_metrics(
         cfg, php, nginx, redis, mysql)
     r.data = data
-    r.say(t("资源占用快照（仅统计 phpvm 管理的进程）："))
+    r.say(t("资源占用快照（仅统计 Gearbox 管理的进程）："))
     for svc in data["services"]:
         if not svc["running"]:
             r.say(f"  {svc['name']}: {t('停止')}")
@@ -433,7 +435,7 @@ def cmd_module_set(a, r: Result, enable: bool) -> Result:
     modules.set_disabled(cfg, sorted(new))
     r.data = {"disabled": modules.disabled_modules(cfg)}
     r.say("已更新禁用列表：" + json.dumps(r.data["disabled"], ensure_ascii=False))
-    r.note("模块开关需重启 phpvm（GUI）后生效")
+    r.note("模块开关需重启 Gearbox（GUI）后生效")
     return r
 
 
@@ -493,7 +495,7 @@ def register_status(sub) -> None:
           "输出环境总览快照（服务状态 / 站点告警 / 健康级别）")
 
     # monitor（轻量资源监控，F12；只读快照，不引 psutil）
-    g = sub.add_parser("monitor", help="轻量资源监控（CPU / 内存，仅 phpvm 管理进程）",
+    g = sub.add_parser("monitor", help="轻量资源监控（CPU / 内存，仅 Gearbox 管理进程）",
                        parents=[COMMON])
     gs = g.add_subparsers(dest="action", metavar="<action>")
     _leaf(gs, "snapshot", cmd_monitor_snapshot, "monitor.snapshot",

@@ -1,5 +1,5 @@
 {
- "macOS 下请用 Homebrew 安装，phpvm 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": "macOS에서는 Homebrew로 설치하세요. phpvm이 설치된 keg를 자동으로 발견합니다:\n\n  brew install php@8.1        # 예: PHP 8.1\n  brew install php@7.4 php@5.6\n\n설치 후 이 페이지로 돌아와 '새로고침'을 누르면 새 버전이 나타납니다.\n공식 바이너리를 ~/wnrp/phpNN/(bin/php-cgi 포함)에 직접 넣은 뒤 새로고침해도 됩니다.",
+ "macOS 下请用 Homebrew 安装，Gearbox 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": "macOS에서는 Homebrew로 설치하세요. Gearbox이 설치된 keg를 자동으로 발견합니다:\n\n  brew install php@8.1        # 예: PHP 8.1\n  brew install php@7.4 php@5.6\n\n설치 후 이 페이지로 돌아와 '새로고침'을 누르면 새 버전이 나타납니다.\n공식 바이너리를 ~/wnrp/phpNN/(bin/php-cgi 포함)에 직접 넣은 뒤 새로고침해도 됩니다.",
  "macOS 安装 PHP 版本": "macOS에서 PHP 버전 설치",
  "macOS 扩展管理": "macOS 확장 관리",
  "nginx -t 校验失败（详见上方输出）": "nginx -t 검증 실패(위 출력 참조)",
@@ -12,8 +12,8 @@
  "php-cgi 崩溃事件（{src}）": "php-cgi 크래시 이벤트({src})",
  "php-cgi 崩溃后自动重启（自愈，默认关闭）": "php-cgi 크래시 후 자동 재시작(자동 복구, 기본 꺼짐)",
  "php-cgi 崩溃告警": "php-cgi 크래시 경고",
- "phpvm · PHP 版本管理器": "phpvm · PHP 버전 관리자",
- "phpvm 已经在运行中，请查看任务栏或系统托盘。": "phpvm이 이미 실행 중입니다. 작업 표시줄이나 시스템 트레이를 확인하세요.",
+ "Gearbox · PHP 版本管理器": "Gearbox · PHP 버전 관리자",
+ "Gearbox 已经在运行中，请查看任务栏或系统托盘。": "Gearbox이 이미 실행 중입니다. 작업 표시줄이나 시스템 트레이를 확인하세요.",
  "releases.json 内容无法解析": "releases.json 내용을 해석할 수 없습니다",
  "releases.json 结构异常": "releases.json 구조가 비정상입니다",
  "vhost 配置已全部同步到新端口，并已通过 nginx -t 校验。\n\n请点击「重载 Nginx」使新配置立即生效。": "vhost 설정을 모두 새 포트로 동기화했고 nginx -t 검증도 통과했습니다.\n\n'Nginx 리로드'를 클릭하면 새 설정이 즉시 반영됩니다.",
@@ -42,6 +42,5 @@
  "{reason}：已达上限（{limit} 次/小时），暂停自动重启": "{reason}: 상한 도달({limit}회/시간), 자동 재시작 일시 중지",
  "{reason}：距上次自愈不足 {sec}s，跳过": "{reason}: 마지막 자동 복구로부터 {sec}초 미만이므로 건너뜀",
  "{time} {ver}{app} 异常码 {code}": "{time} {ver}{app} 오류 코드 {code}",
- "{total} · 关键扩展核对 {count} 项": "{total} · 주요 확장 대조 {count}개",
  "各版本目录内的 php.ini（CLI 与 FastCGI 共用）": "각 버전 디렉터리의 php.ini (CLI와 FastCGI 공용)"
 }

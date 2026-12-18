@@ -7,7 +7,7 @@
   ``lsof -nP -iTCP -sTCP:LISTEN -F pcn``（macOS / Linux），Windows 另加一次
   ``tasklist`` 取进程名；不杀进程、不改配置、不写文件、不起后台进程；
 - 「归属」只按**可执行文件名**推断（nginx / php-cgi / redis-server / mysqld），
-  不读进程路径 —— 所以它表示"看起来是谁"，不是"phpvm 确认管辖"；
+  不读进程路径 —— 所以它表示"看起来是谁"，不是"Gearbox 确认管辖"；
 - 同端口被多个 PID 监听（IPv4 / IPv6 各一条、或 SO_REUSEADDR）时按
   ``(port, pid)`` 合并监听地址，汇总里给出 ``conflicts``；
 - 命令缺失 / 超时统一归一为错误码（``no_tool`` / ``timeout`` / ``failed``），

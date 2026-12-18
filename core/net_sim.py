@@ -290,7 +290,7 @@ def recover_if_needed(*, startup: bool = False) -> dict:
 
 
 def recover_on_startup() -> None:
-    """phpvm 启动时调用。失败不影响启动。"""
+    """Gearbox 启动时调用。失败不影响启动。"""
     try:
         recover_if_needed(startup=True)
     except Exception:  # noqa: BLE001

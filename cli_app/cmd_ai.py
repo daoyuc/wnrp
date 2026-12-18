@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""``phpvm mcp``：把只读 CLI 能力暴露为 MCP 工具（stdio），供 AI 客户端直接调用。
+"""``Gearbox mcp``：把只读 CLI 能力暴露为 MCP 工具（stdio），供 AI 客户端直接调用。
 
 设计
 ----
@@ -195,7 +195,7 @@ def cmd_mcp_serve(a, r: Result) -> Result:
     )
     server.serve(sys.stdin, sys.stdout)
     # stdout 是协议流，收尾信息只写 stderr；直接退出，避免 main() 再渲染一次结果
-    sys.stderr.write("phpvm mcp: stdio closed\n")
+    sys.stderr.write("Gearbox mcp: stdio closed\n")
     raise SystemExit(0)
 
 

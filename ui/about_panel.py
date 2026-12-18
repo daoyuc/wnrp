@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""关于页：展示 phpvm 产品说明、版本与环境路径信息。"""
+"""关于页：展示 Gearbox 产品说明、版本与环境路径信息。"""
 import os
 from tkinter import ttk
 
@@ -22,7 +22,7 @@ class AboutPanel(ttk.Frame):
     def __init__(self, master, config: Config, *, app_title: str = ""):
         super().__init__(master, style="Card.TFrame")
         self.config = config
-        title = app_title or t("phpvm · PHP 版本管理器")
+        title = app_title or t("Gearbox · PHP 版本管理器")
         sc = scrolled_frame(self, padding=theme.PAD_XL, style="Card.TFrame")
         self.scroll = sc
         frame = sc.content
@@ -38,7 +38,7 @@ class AboutPanel(ttk.Frame):
                               style="Card.TLabelframe")
         info.pack(fill="x")
         rows = [
-            (t("phpvm 版本"), f"v{updater.current_version()}"),
+            (t("Gearbox 版本"), f"v{updater.current_version()}"),
             (t("环境根目录"), WNRP_ROOT),
             (t("PHP FastCGI 配置"), t("各版本目录内的 php.ini（CLI 与 FastCGI 共用）")),
             (t("FastCGI 监听"), t("127.0.0.1:端口（按版本配置，见 PHP 版本管理页）")),
@@ -62,7 +62,7 @@ class AboutPanel(ttk.Frame):
                 frame,
                 text=t("提示：在 PHP 页改端口后会弹出「一键同步」对话框，"
                        "把引用旧端口的站点配置改到新端口并校验 nginx。\n"
-                       "phpvm 按端口精确启停，不会像旧的 start_phpXX.bat 那样误杀其它版本进程。"),
+                       "Gearbox 按端口精确启停，不会像旧的 start_phpXX.bat 那样误杀其它版本进程。"),
                 style="SubTitle.TLabel",
             ),
             base, pad=WRAP_PAD_PAGE,

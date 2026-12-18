@@ -3,7 +3,7 @@
 
 设计纪律：
 
-- **phpvm 不创建 unit**：站点对应的 systemd unit（通常是为站点单独建的
+- **Gearbox 不创建 unit**：站点对应的 systemd unit（通常是为站点单独建的
   FPM pool service 或 scope）由运维预先配好，unit 名写在
   ``settings.quota_units[站点标识]``；没配就明确拒绝，**不猜、不偷偷降级**。
 - **唯一提权通道**：``sudo -n <helper> <action> …``。``-n`` 保证非交互、
@@ -133,7 +133,7 @@ def apply(config, site_key: str, quota: dict) -> tuple[bool, dict]:
     if not unit:
         return False, {"ok": False, "error": t(
             "未为站点 {site} 配置 systemd unit（settings.quota_units）；"
-            "硬限制需要站点专属 unit，phpvm 不会自动创建", site=site_key)}
+            "硬限制需要站点专属 unit，Gearbox 不会自动创建", site=site_key)}
     args: list[str] = [unit]
     if cpu:
         args += ["--cpu", cpu]

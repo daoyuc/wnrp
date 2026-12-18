@@ -73,7 +73,7 @@ def boot_trigger_enabled(cfg) -> bool:
     """是否至少有一个「会真正触发启动」的开关处于开启状态。
 
     两个触发源互相独立，任一开启即可：
-    - ``start_services_on_launch``：phpvm 界面启动时自动启动全部服务；
+    - ``start_services_on_launch``：Gearbox 界面启动时自动启动全部服务；
     - 开机自启服务（Windows 启动目录里的 VBS，调用 ``--start-all``）。
     两者都关时，PHP 页勾选的「开机自启」名单不会在任何时机被执行。
     """
@@ -102,7 +102,7 @@ def boot_preview_text(group, php_scope: str | None = None) -> str:
     cfg = getattr(getattr(group, "php_mgr", None), "config", None)
     if boot_trigger_enabled(cfg):
         return text
-    return text + t("（未生效：请在设置中开启「开机自动启动全部服务」或「启动 phpvm 时自动启动全部服务」）")
+    return text + t("（未生效：请在设置中开启「开机自动启动全部服务」或「启动 Gearbox 时自动启动全部服务」）")
 
 
 def sync_crash_watch(names, watched: bool) -> None:

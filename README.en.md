@@ -1,4 +1,6 @@
-# phpvm · PHP Version Manager
+# Gearbox · PHP Version Manager
+
+> Product name **Gearbox**; technical IDs / CLI / package filenames remain `phpvm` (e.g. `phpvm.bat`, `~/.phpvm`, `.phpvm.json`).
 
 [简体中文](README.md) · **English**
 

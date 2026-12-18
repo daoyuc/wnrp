@@ -126,7 +126,7 @@ class NginxPanel(ttk.Frame):
         self.log_text.tag_configure("warn", foreground=theme.WARN)
         self.log_text.tag_configure("info", foreground=theme.LOG_ACCENT)
 
-        self._append_log(t("== phpvm Nginx 管理器 =="), "info")
+        self._append_log(t("== Gearbox Nginx 管理器 =="), "info")
         self._append_log(f"{t('可执行文件')}：{self.nginx_mgr.exe}", "info")
         self._append_log(f"{t('前缀目录')}  ：{self.nginx_mgr.prefix}", "info")
 

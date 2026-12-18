@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""php-cgi 崩溃/失联自动重启守护进程（独立于 phpvm GUI 常驻）。
+"""php-cgi 崩溃/失联自动重启守护进程（独立于 Gearbox GUI 常驻）。
 
 设计动机（修复记录 2026-09-07）：
 - 早期自愈逻辑内嵌在 MainWindow（GUI）的 _tick 心跳里，GUI 退出即整体失效
-  （当时故障期间 phpvm GUI 并未运行，无人执行自愈）；
+  （当时故障期间 Gearbox GUI 并未运行，无人执行自愈）；
 - 且检测只依赖 Windows 事件日志 Application/1000（进程段错误 0xc0000005）。
   实际故障常是「进程被清理/异常退出但未产生崩溃事件」，nginx 表现为
   upstream timed out (10060)——事件日志检测完全覆盖不到。
 
 本守护进程：
-1) 由 phpvm 在 auto_recover_crash 开启时拉起（pythonw 隐藏运行），与 GUI
+1) 由 Gearbox 在 auto_recover_crash 开启时拉起（pythonw 隐藏运行），与 GUI
    生命周期解耦；settings.auto_recover_crash 关闭后下一轮自行退出；
 2) 双重检测：
    - 崩溃事件新记录（Windows Application/1000 事件日志 / macOS DiagnosticReports
@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 
-_APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # phpvm 根目录
+_APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # Gearbox 根目录
 if _APP_DIR not in sys.path:
     sys.path.insert(0, _APP_DIR)
 
@@ -350,7 +350,7 @@ def _tick_once(cfg: Config, pm: PhpManager, versions: dict,
                                  t("崩溃事件 {code}", code=e.get("exception")))
 
     # 2) 失联探测：看护中的版本若已不在监听 → 兜底重启（无崩溃事件也能恢复）。
-    #    看护持续有效（覆盖「进程消失但无崩溃事件」的故障），停止请走 phpvm
+    #    看护持续有效（覆盖「进程消失但无崩溃事件」的故障），停止请走 Gearbox
     #    GUI → 触发 unwatch 进入宽限期，或临时关闭自愈开关。
     for ver in list(state.get("watch", {})):
         v = versions.get(ver)

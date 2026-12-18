@@ -67,7 +67,7 @@ DEFAULT_SETTINGS = {
     "skipped_version": "",          # 用户点过「跳过此版本」的版本号，启动检查不再提示
     "theme": "system",              # 界面主题：light / dark / aurora / system（跟随系统外观，见 core/theme.py）
     "mail_sink_port": 1025,         # 邮件捕获 SMTP sink 端口（仅 Windows，见 core/mail_sink.py）
-    "start_services_on_launch": False,  # 启动 phpvm 时自动启动全部服务（结果见「运行日志」页签）
+    "start_services_on_launch": False,  # 启动 Gearbox 时自动启动全部服务（结果见「运行日志」页签）
     # 自动启动服务时启动哪些 PHP 版本（见 core/service_group.py PHP_SCOPES）：
     # newest=仅版本号最新（默认，避免一次拉起全部版本）/ used=站点实际引用+最新
     # / active=跟随 cmd 中生效的版本 / custom=按 PHP 页勾选 / all=全部版本
@@ -152,7 +152,7 @@ def _derive_port(name: str) -> int:
 
 
 class Config:
-    """phpvm 配置：端口映射 + 功能设置 的加载与持久化。"""
+    """Gearbox 配置：端口映射 + 功能设置 的加载与持久化。"""
 
     def __init__(self, config_path: str = CONFIG_PATH):
         self.config_path = config_path

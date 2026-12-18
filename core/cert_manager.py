@@ -85,7 +85,7 @@ def status() -> dict:
             "可选安装方式：\n"
             "  · Windows（推荐）：choco install mkcert  或  scoop install mkcert\n"
             "  · macOS：brew install mkcert nss\n"
-            "  · 或安装 Git for Windows / OpenSSL-Win64 后重启 phpvm 自动探测")
+            "  · 或安装 Git for Windows / OpenSSL-Win64 后重启 Gearbox 自动探测")
     return info
 
 
@@ -150,9 +150,9 @@ def remove_cert(domain: str) -> None:
 
 def renew_site_cert(domain: str, *, force: bool = True,
                     dry_run: bool = False) -> dict:
-    """续签 / 强制重签 phpvm 托管目录（``ssl_dir()``）内的证书。
+    """续签 / 强制重签 Gearbox 托管目录（``ssl_dir()``）内的证书。
 
-    只处理 phpvm 自己生成的路径；不碰系统证书库、不调用 ACME、不改 vhost
+    只处理 Gearbox 自己生成的路径；不碰系统证书库、不调用 ACME、不改 vhost
     （路径不变，nginx 平滑重载即可加载新文件）。返回
     ``{ok, cert, key, renewed, dry_run, backup, message}``。
     """
@@ -174,7 +174,7 @@ def renew_site_cert(domain: str, *, force: bool = True,
         if not real.startswith(root + os.sep) and real != root:
             return {"ok": False, "cert": cert, "key": key, "renewed": False,
                     "dry_run": dry_run, "backup": "",
-                    "message": t("证书路径不在 phpvm 托管目录内：{path}", path=p)}
+                    "message": t("证书路径不在 Gearbox 托管目录内：{path}", path=p)}
     exists = os.path.exists(cert) and os.path.exists(key)
     if exists and not force:
         return {"ok": True, "cert": cert, "key": key, "renewed": False,

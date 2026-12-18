@@ -3,7 +3,7 @@
 
 约定：
 - 实例 = 含 `bin/mysqld(.exe)`（或根目录直接放 mysqld）的目录，来源按优先级：
-  1. 环境根下的 mysql* 目录（如 C:\\wnrp\\mysql，phpvm 自管理）；
+  1. 环境根下的 mysql* 目录（如 C:\\wnrp\\mysql，Gearbox 自管理）；
   2. `settings.mysql_dirs` 显式配置的目录（用户手工指定，优先级最高）；
   3. Windows 已注册服务反推的安装目录（bin\\mysqld.exe 的上一级）；
   4. PATH 中 mysqld 所在目录的上一级；
@@ -234,7 +234,7 @@ class MysqlManager:
         if inst.mode == "service":
             if not is_admin():
                 return t("启停 Windows 服务需要管理员权限。\n"
-                         "请以「管理员身份运行」phpvm 后再启动 {svc} 服务，"
+                         "请以「管理员身份运行」Gearbox 后再启动 {svc} 服务，"
                          "或在系统服务中手动启动。", svc=inst.service)
             code, out, err = pu.run_cmd(["net", "start", inst.service], timeout=60)
             text = (out or err or "").strip()
@@ -270,7 +270,7 @@ class MysqlManager:
         if inst.mode == "service":
             if not is_admin():
                 return t("启停 Windows 服务需要管理员权限。\n"
-                         "请以「管理员身份运行」phpvm 后再停止 {svc} 服务。", svc=inst.service)
+                         "请以「管理员身份运行」Gearbox 后再停止 {svc} 服务。", svc=inst.service)
             code, out, err = pu.run_cmd(["net", "stop", inst.service], timeout=90)
             text = (out or err or "").strip()
             _svc_cache_clear()  # 服务状态已变，丢弃缓存立即复查

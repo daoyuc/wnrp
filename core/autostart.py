@@ -2,7 +2,7 @@
 """开机自启管理。
 
 - Windows：写入 HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run，
-  以 pythonw.exe（无控制台窗口）隐藏方式启动 phpvm，仅当前用户生效。
+  以 pythonw.exe（无控制台窗口）隐藏方式启动 Gearbox，仅当前用户生效。
 - macOS/Linux：生成 ~/Library/LaunchAgents/com.phpvm.app.plist（RunAtLoad），
   经 launchctl bootstrap 注册到当前用户 GUI 会话。
 
@@ -39,7 +39,7 @@ def quote_command(args: list[str]) -> str:
 
 
 def _launch_args() -> list[str]:
-    """启动 phpvm 的解释器+入口参数。Windows 优先 pythonw（无控制台）。"""
+    """启动 Gearbox 的解释器+入口参数。Windows 优先 pythonw（无控制台）。"""
     main_py = os.path.join(APP_DIR, "main.py")
     if IS_WIN:
         pyw = r"C:\Python312\pythonw.exe"
@@ -55,7 +55,7 @@ def _launch_args() -> list[str]:
 def read_run_value(name: str = RUN_VALUE) -> str | None:
     """读取 HKCU Run 项下某个值的命令行；不存在 / 无权限返回 None。
 
-    通用入口：phpvm 自身与各插件的后台守护进程各用一个值名，互不覆盖。
+    通用入口：Gearbox 自身与各插件的后台守护进程各用一个值名，互不覆盖。
     """
     if not IS_WIN:
         return None
@@ -101,7 +101,7 @@ def disable_run_value(name: str) -> bool:
         return False
 
 
-# phpvm 自身的 Run 值（保留原有语义，行为不变）
+# Gearbox 自身的 Run 值（保留原有语义，行为不变）
 def _win_read_value() -> str | None:
     return read_run_value(RUN_VALUE)
 
@@ -170,7 +170,7 @@ def _posix_disable() -> bool:
 
 
 def is_enabled() -> bool:
-    """当前是否已启用（且命令与 phpvm 一致）。"""
+    """当前是否已启用（且命令与 Gearbox 一致）。"""
     if IS_WIN:
         return _win_read_value() == quote_command(_launch_args())
     data = _posix_read_plist()

@@ -69,7 +69,7 @@ class OpenTerminalDarwinTest(unittest.TestCase):
         _ok, popen = self._run()
         args = popen.call_args[0][0]
         self.assertIn("activate", args[2])
-        self.assertEqual(args[-1], "echo phpvm; php -v")
+        self.assertEqual(args[-1], "echo Gearbox; php -v")
 
 
 class OpenWindowsTerminalTest(unittest.TestCase):

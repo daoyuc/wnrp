@@ -318,7 +318,7 @@ class VhostPanel(ttk.Frame):
                 state="normal" if has else "disabled")
 
     def _restore_hosts(self) -> None:
-        """用 phpvm 写入前的备份一键还原 hosts（整文件还原，失败会提示提权）。"""
+        """用 Gearbox 写入前的备份一键还原 hosts（整文件还原，失败会提示提权）。"""
         summary = hosts_manager.backup_summary()
         if not summary.get("ok"):
             messagebox.showinfo(
@@ -331,7 +331,7 @@ class VhostPanel(ttk.Frame):
                 t("还原 hosts 备份"),
                 t("将用以下备份覆盖当前 hosts：\n{path}\n\n"
                   "备份时间：{mtime}\n将恢复约 {lines} 行。\n\n"
-                  "备份内容是 phpvm 最近一次写入 / 删除 hosts 之前的完整文件，"
+                  "备份内容是 Gearbox 最近一次写入 / 删除 hosts 之前的完整文件，"
                   "因此这期间手动添加的映射也会一并被覆盖。\n\n确定继续？",
                   path=summary["path"], mtime=summary["mtime"],
                   lines=summary["lines"]),
@@ -636,7 +636,7 @@ class VhostPanel(ttk.Frame):
             return
         if not messagebox.askyesno(
                 t("移除 hosts 映射"),
-                t("将从 hosts 的 phpvm 托管块中移除：{doms}\n"
+                t("将从 hosts 的 Gearbox 托管块中移除：{doms}\n"
                   "（不会改动用户手写的其它映射）确定继续？", doms="、".join(doms)),
                 parent=self):
             return

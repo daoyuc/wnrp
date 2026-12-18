@@ -53,7 +53,7 @@ class OverviewPanel(ttk.Frame):
         # 顶部欢迎区（大标题 / 插画 / 发光圆形「全部启动」主操作）
         self._hero = w.HeroBanner(
             self,
-            title=t("欢迎使用 phpvm"),
+            title=t("欢迎使用 Gearbox"),
             subtitle=t("一眼查看服务健康、站点告警与最近运行情况"),
             action_text=t("全部启动"),
             command=self._start_all,

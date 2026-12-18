@@ -162,13 +162,13 @@
    "ui/plugins/access_insights_panel.py"
   ]
  },
- "== phpvm Nginx 管理器 ==": {
+ "== Gearbox Nginx 管理器 ==": {
   "count": 1,
   "files": [
    "ui/nginx_panel.py"
   ]
  },
- "== phpvm Redis 管理器 ==": {
+ "== Gearbox Redis 管理器 ==": {
   "count": 1,
   "files": [
    "ui/redis_panel.py"
@@ -270,6 +270,43 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "Gearbox {ver} 启动（{platform} · 语言 {lang}）": {
+  "count": 1,
+  "files": [
+   "main.py"
+  ]
+ },
+ "Gearbox · PHP 版本管理器": {
+  "count": 2,
+  "files": [
+   "ui/about_panel.py",
+   "ui/main_window_consts.py"
+  ]
+ },
+ "Gearbox 已在运行，本次启动已退出": {
+  "count": 1,
+  "files": [
+   "main.py"
+  ]
+ },
+ "Gearbox 已经在运行中，请查看任务栏或系统托盘。": {
+  "count": 1,
+  "files": [
+   "main.py"
+  ]
+ },
+ "Gearbox 已退出": {
+  "count": 1,
+  "files": [
+   "main.py"
+  ]
+ },
+ "Gearbox 版本": {
+  "count": 1,
+  "files": [
+   "ui/about_panel.py"
   ]
  },
  "Git 工作区": {
@@ -1005,7 +1042,7 @@
    "core/tuning.py"
   ]
  },
- "Windows 的 mail() 走 SMTP：phpvm 在 127.0.0.1:{port} 收信并落盘 .eml（捕获服务随 phpvm 运行）。": {
+ "Windows 的 mail() 走 SMTP：Gearbox 在 127.0.0.1:{port} 收信并落盘 .eml（捕获服务随 Gearbox 运行）。": {
   "count": 1,
   "files": [
    "ui/mail_panel.py"
@@ -1487,7 +1524,7 @@
    "core/site_service.py"
   ]
  },
- "hosts 中没有 phpvm 托管的这些域名，未做改动：{doms}": {
+ "hosts 中没有 Gearbox 托管的这些域名，未做改动：{doms}": {
   "count": 1,
   "files": [
    "core/hosts_manager.py"
@@ -1547,7 +1584,7 @@
    "core/xdebug.py"
   ]
  },
- "macOS 下请用 Homebrew 安装，phpvm 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": {
+ "macOS 下请用 Homebrew 安装，Gearbox 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": {
   "count": 1,
   "files": [
    "ui/php_panel_tools.py"
@@ -1701,43 +1738,6 @@
   "count": 1,
   "files": [
    "ui/main_window_monitor.py"
-  ]
- },
- "phpvm {ver} 启动（{platform} · 语言 {lang}）": {
-  "count": 1,
-  "files": [
-   "main.py"
-  ]
- },
- "phpvm · PHP 版本管理器": {
-  "count": 2,
-  "files": [
-   "ui/about_panel.py",
-   "ui/main_window_consts.py"
-  ]
- },
- "phpvm 已在运行，本次启动已退出": {
-  "count": 1,
-  "files": [
-   "main.py"
-  ]
- },
- "phpvm 已经在运行中，请查看任务栏或系统托盘。": {
-  "count": 1,
-  "files": [
-   "main.py"
-  ]
- },
- "phpvm 已退出": {
-  "count": 1,
-  "files": [
-   "main.py"
-  ]
- },
- "phpvm 版本": {
-  "count": 1,
-  "files": [
-   "ui/about_panel.py"
   ]
  },
  "pool 已写但切换 fastcgi_pass 失败：{err}": {
@@ -2508,16 +2508,16 @@
    "core/db/sql_guard.py"
   ]
  },
+ "不是有效的 Gearbox 备份（缺少 manifest.json）。": {
+  "count": 1,
+  "files": [
+   "core/backup_bundle.py"
+  ]
+ },
  "不是有效的 SQLite 数据库文件：{path}": {
   "count": 1,
   "files": [
    "core/sqlite_manager.py"
-  ]
- },
- "不是有效的 phpvm 备份（缺少 manifest.json）。": {
-  "count": 1,
-  "files": [
-   "core/backup_bundle.py"
   ]
  },
  "不能下载目录": {
@@ -2764,7 +2764,7 @@
    "ui/db_panel.py"
   ]
  },
- "以下域名不在 phpvm 托管块内（未改动，可能为用户手写或其它映射）：{doms}": {
+ "以下域名不在 Gearbox 托管块内（未改动，可能为用户手写或其它映射）：{doms}": {
   "count": 1,
   "files": [
    "core/hosts_manager.py"
@@ -3333,6 +3333,12 @@
    "ui/plugins/keymouse_panel.py"
   ]
  },
+ "关闭 Gearbox": {
+  "count": 1,
+  "files": [
+   "ui/main_window_tray.py"
+  ]
+ },
  "关闭 HTTPS": {
   "count": 2,
   "files": [
@@ -3343,12 +3349,6 @@
   "count": 1,
   "files": [
    "core/tuning.py"
-  ]
- },
- "关闭 phpvm": {
-  "count": 1,
-  "files": [
-   "ui/main_window_tray.py"
   ]
  },
  "关闭向导": {
@@ -4038,7 +4038,7 @@
    "ui/update_dialog.py"
   ]
  },
- "升级程序已就绪，phpvm 将自动关闭并完成升级。": {
+ "升级程序已就绪，Gearbox 将自动关闭并完成升级。": {
   "count": 1,
   "files": [
    "core/updater.py"
@@ -4206,7 +4206,7 @@
    "ui/main_window_tools.py"
   ]
  },
- "发行版布局（{kind}）下主配置应已 include {path}；phpvm 不自动改发行版 nginx.conf，请运维确认 include 后重试": {
+ "发行版布局（{kind}）下主配置应已 include {path}；Gearbox 不自动改发行版 nginx.conf，请运维确认 include 后重试": {
   "count": 1,
   "files": [
    "core/vhost_manager.py"
@@ -4547,13 +4547,13 @@
    "ui/download_dialog.py"
   ]
  },
- "启停 Windows 服务需要管理员权限。\n请以「管理员身份运行」phpvm 后再停止 {svc} 服务。": {
+ "启停 Windows 服务需要管理员权限。\n请以「管理员身份运行」Gearbox 后再停止 {svc} 服务。": {
   "count": 1,
   "files": [
    "core/mysql_manager.py"
   ]
  },
- "启停 Windows 服务需要管理员权限。\n请以「管理员身份运行」phpvm 后再启动 {svc} 服务，或在系统服务中手动启动。": {
+ "启停 Windows 服务需要管理员权限。\n请以「管理员身份运行」Gearbox 后再启动 {svc} 服务，或在系统服务中手动启动。": {
   "count": 1,
   "files": [
    "core/mysql_manager.py"
@@ -4572,6 +4572,12 @@
    "ui/php_panel.py",
    "ui/tray_menu.py",
    "ui/plugins/net_sim_panel.py"
+  ]
+ },
+ "启动 Gearbox 时自动启动全部服务（PHP / Redis / MySQL / Nginx）": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
   ]
  },
  "启动 Nginx": {
@@ -4596,12 +4602,6 @@
   "count": 1,
   "files": [
    "core/mysql_manager.py"
-  ]
- },
- "启动 phpvm 时自动启动全部服务（PHP / Redis / MySQL / Nginx）": {
-  "count": 1,
-  "files": [
-   "ui/settings_panel.py"
   ]
  },
  "启动后台记录": {
@@ -5235,7 +5235,7 @@
    "ui/settings_panel.py"
   ]
  },
- "安装包已下载完成，是否立即重启 phpvm 完成升级？": {
+ "安装包已下载完成，是否立即重启 Gearbox 完成升级？": {
   "count": 1,
   "files": [
    "ui/update_dialog.py"
@@ -5297,7 +5297,7 @@
    "ui/extension_dialog.py"
   ]
  },
- "安装程序已启动，phpvm 将自动关闭并完成升级。": {
+ "安装程序已启动，Gearbox 将自动关闭并完成升级。": {
   "count": 1,
   "files": [
    "core/updater.py"
@@ -5543,7 +5543,7 @@
    "ui/vhost_panel.py"
   ]
  },
- "将从 hosts 的 phpvm 托管块中移除：{doms}\n（不会改动用户手写的其它映射）确定继续？": {
+ "将从 hosts 的 Gearbox 托管块中移除：{doms}\n（不会改动用户手写的其它映射）确定继续？": {
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
@@ -5699,7 +5699,7 @@
    "cli_app/cmd_plugins.py"
   ]
  },
- "将把 [{name}] 的 sendmail_path 指向 phpvm 的捕获脚本（改前自动备份，关闭时还原）。\nPHP 的 mail() 邮件会写入：\n{dir}\n\n确定继续？": {
+ "将把 [{name}] 的 sendmail_path 指向 Gearbox 的捕获脚本（改前自动备份，关闭时还原）。\nPHP 的 mail() 邮件会写入：\n{dir}\n\n确定继续？": {
   "count": 1,
   "files": [
    "ui/mail_panel.py"
@@ -5777,7 +5777,7 @@
    "ui/site_wizard.py"
   ]
  },
- "将用以下备份覆盖当前 hosts：\n{path}\n\n备份时间：{mtime}\n将恢复约 {lines} 行。\n\n备份内容是 phpvm 最近一次写入 / 删除 hosts 之前的完整文件，因此这期间手动添加的映射也会一并被覆盖。\n\n确定继续？": {
+ "将用以下备份覆盖当前 hosts：\n{path}\n\n备份时间：{mtime}\n将恢复约 {lines} 行。\n\n备份内容是 Gearbox 最近一次写入 / 删除 hosts 之前的完整文件，因此这期间手动添加的映射也会一并被覆盖。\n\n确定继续？": {
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
@@ -6570,7 +6570,7 @@
    "ui/settings_panel.py"
   ]
  },
- "已开启邮件捕获：邮件将写入 {dir}\n（SMTP 127.0.0.1:{port}，重启 [{name}] 后生效；捕获服务随 phpvm 运行，phpvm 关闭期间 PHP 发信会失败）": {
+ "已开启邮件捕获：邮件将写入 {dir}\n（SMTP 127.0.0.1:{port}，重启 [{name}] 后生效；捕获服务随 Gearbox 运行，Gearbox 关闭期间 PHP 发信会失败）": {
   "count": 1,
   "files": [
    "core/mail_catcher.py"
@@ -7352,7 +7352,7 @@
    "core/service_group.py"
   ]
  },
- "开机自动启动 phpvm（当前用户）": {
+ "开机自动启动 Gearbox（当前用户）": {
   "count": 1,
   "files": [
    "ui/settings_panel.py"
@@ -7371,7 +7371,7 @@
    "ui/settings_panel.py"
   ]
  },
- "开机自启 phpvm：{a} · 开机自启服务：{b} · 崩溃自愈：{c} · 启动时自动启动服务：{d}": {
+ "开机自启 Gearbox：{a} · 开机自启服务：{b} · 崩溃自愈：{c} · 启动时自动启动服务：{d}": {
   "count": 1,
   "files": [
    "ui/main_window.py"
@@ -8211,7 +8211,7 @@
    "core/plugins/keymouse/stats.py"
   ]
  },
- "捕获方式：SMTP 127.0.0.1:{port}（服务{state}；随 phpvm 运行）": {
+ "捕获方式：SMTP 127.0.0.1:{port}（服务{state}；随 Gearbox 运行）": {
   "count": 1,
   "files": [
    "cli_app/cmd_data.py"
@@ -8223,7 +8223,7 @@
    "cli_app/cmd_data.py"
   ]
  },
- "捕获服务未运行：phpvm 关闭期间 PHP 发信会失败，点「开启捕获」可立即拉起（127.0.0.1:{port}）。": {
+ "捕获服务未运行：Gearbox 关闭期间 PHP 发信会失败，点「开启捕获」可立即拉起（127.0.0.1:{port}）。": {
   "count": 1,
   "files": [
    "ui/mail_panel.py"
@@ -8285,7 +8285,7 @@
    "ui/sqlite_panel.py"
   ]
  },
- "提示：在 PHP 页改端口后会弹出「一键同步」对话框，把引用旧端口的站点配置改到新端口并校验 nginx。\nphpvm 按端口精确启停，不会像旧的 start_phpXX.bat 那样误杀其它版本进程。": {
+ "提示：在 PHP 页改端口后会弹出「一键同步」对话框，把引用旧端口的站点配置改到新端口并校验 nginx。\nGearbox 按端口精确启停，不会像旧的 start_phpXX.bat 那样误杀其它版本进程。": {
   "count": 1,
   "files": [
    "ui/about_panel.py"
@@ -8297,7 +8297,7 @@
    "core/plugins/discovery.py"
   ]
  },
- "插件 {key} 已{action}，重启 phpvm 后生效": {
+ "插件 {key} 已{action}，重启 Gearbox 后生效": {
   "count": 1,
   "files": [
    "cli_app/cmd_plugins.py"
@@ -9005,7 +9005,7 @@
    "ui/site_wizard.py"
   ]
  },
- "显示 phpvm": {
+ "显示 Gearbox": {
   "count": 1,
   "files": [
    "ui/tray.py"
@@ -9324,7 +9324,7 @@
    "ui/settings_panel.py"
   ]
  },
- "未为站点 {site} 配置 systemd unit（settings.quota_units）；硬限制需要站点专属 unit，phpvm 不会自动创建": {
+ "未为站点 {site} 配置 systemd unit（settings.quota_units）；硬限制需要站点专属 unit，Gearbox 不会自动创建": {
   "count": 1,
   "files": [
    "core/quota_hard.py"
@@ -9592,7 +9592,7 @@
    "core/backup_bundle.py"
   ]
  },
- "未找到 openssl 与 mkcert，无法生成本地 HTTPS 证书。\n可选安装方式：\n  · Windows（推荐）：choco install mkcert  或  scoop install mkcert\n  · macOS：brew install mkcert nss\n  · 或安装 Git for Windows / OpenSSL-Win64 后重启 phpvm 自动探测": {
+ "未找到 openssl 与 mkcert，无法生成本地 HTTPS 证书。\n可选安装方式：\n  · Windows（推荐）：choco install mkcert  或  scoop install mkcert\n  · macOS：brew install mkcert nss\n  · 或安装 Git for Windows / OpenSSL-Win64 后重启 Gearbox 自动探测": {
   "count": 1,
   "files": [
    "core/cert_manager.py"
@@ -9904,13 +9904,13 @@
    "ui/php_panel_tools.py"
   ]
  },
- "未检测到 Composer。可任选一种方式安装：\n  · macOS：brew install composer\n  · Linux：sudo apt install composer（或按 getcomposer.org 官方指引安装）\n安装后重启 phpvm 即自动识别。": {
+ "未检测到 Composer。可任选一种方式安装：\n  · macOS：brew install composer\n  · Linux：sudo apt install composer（或按 getcomposer.org 官方指引安装）\n安装后重启 Gearbox 即自动识别。": {
   "count": 1,
   "files": [
    "core/tool_manager.py"
   ]
  },
- "未检测到 Composer。可任选一种方式安装：\n  · 下载 Composer-Setup.exe（https://getcomposer.org/Composer-Setup.exe），安装后重启 phpvm 即自动识别\n  · 或下载 composer.phar 放到任意目录后，在「编辑端口」同级设置里用 php 调用\n安装后 Composer 会使用系统 PATH 中的 php；如需指定版本，请用本页「打开终端」或「Composer」按钮（会前置所选版本目录）。": {
+ "未检测到 Composer。可任选一种方式安装：\n  · 下载 Composer-Setup.exe（https://getcomposer.org/Composer-Setup.exe），安装后重启 Gearbox 即自动识别\n  · 或下载 composer.phar 放到任意目录后，在「编辑端口」同级设置里用 php 调用\n安装后 Composer 会使用系统 PATH 中的 php；如需指定版本，请用本页「打开终端」或「Composer」按钮（会前置所选版本目录）。": {
   "count": 1,
   "files": [
    "core/tool_manager.py"
@@ -10359,7 +10359,7 @@
    "ui/plugins/site_guard_panel.py"
   ]
  },
- "欢迎使用 phpvm": {
+ "欢迎使用 Gearbox": {
   "count": 1,
   "files": [
    "ui/overview_panel.py"
@@ -10769,7 +10769,7 @@
    "ui/ssh_panel.py"
   ]
  },
- "正在重启 phpvm（拉起新进程后退出当前实例）": {
+ "正在重启 Gearbox（拉起新进程后退出当前实例）": {
   "count": 1,
   "files": [
    "ui/main_window_tray.py"
@@ -11311,7 +11311,7 @@
    "core/ssh_store.py"
   ]
  },
- "用户退出 phpvm": {
+ "用户退出 Gearbox": {
   "count": 1,
   "files": [
    "ui/main_window_tray.py"
@@ -11642,7 +11642,7 @@
    "ui/settings_panel.py"
   ]
  },
- "立即重启 phpvm 以使改动生效？": {
+ "立即重启 Gearbox 以使改动生效？": {
   "count": 1,
   "files": [
    "ui/confirm.py"
@@ -12544,7 +12544,7 @@
    "ui/sqlite_panel.py"
   ]
  },
- "要如何关闭 phpvm？": {
+ "要如何关闭 Gearbox？": {
   "count": 1,
   "files": [
    "ui/main_window_tray.py"
@@ -12766,7 +12766,7 @@
    "ui/plugins/cert_watch_panel.py"
   ]
  },
- "证书路径不在 phpvm 托管目录内：{path}": {
+ "证书路径不在 Gearbox 托管目录内：{path}": {
   "count": 1,
   "files": [
    "core/cert_manager.py"
@@ -12820,7 +12820,7 @@
    "core/site_guard.py"
   ]
  },
- "该实例为 Windows 服务，启停需要管理员权限。\n请以「管理员身份运行」phpvm 后再操作（当前仅可查看状态）。": {
+ "该实例为 Windows 服务，启停需要管理员权限。\n请以「管理员身份运行」Gearbox 后再操作（当前仅可查看状态）。": {
   "count": 1,
   "files": [
    "ui/mysql_panel.py"
@@ -13387,7 +13387,7 @@
    "ui/xdebug_dialog.py"
   ]
  },
- "资源占用快照（仅统计 phpvm 管理的进程）：": {
+ "资源占用快照（仅统计 Gearbox 管理的进程）：": {
   "count": 1,
   "files": [
    "cli_app/cmd_core.py"
@@ -13938,7 +13938,7 @@
    "ui/mail_panel.py"
   ]
  },
- "邮件捕获服务已启动：127.0.0.1:{port}（随 phpvm 运行，关闭 phpvm 即停止）": {
+ "邮件捕获服务已启动：127.0.0.1:{port}（随 Gearbox 运行，关闭 Gearbox 即停止）": {
   "count": 1,
   "files": [
    "core/mail_sink.py"
@@ -14836,7 +14836,7 @@
    "cli_app/cmd_data.py"
   ]
  },
- "（未生效：请在设置中开启「开机自动启动全部服务」或「启动 phpvm 时自动启动全部服务」）": {
+ "（未生效：请在设置中开启「开机自动启动全部服务」或「启动 Gearbox 时自动启动全部服务」）": {
   "count": 1,
   "files": [
    "core/service_group.py"

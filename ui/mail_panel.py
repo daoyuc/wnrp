@@ -181,7 +181,7 @@ class MailPanel(ttk.Frame):
                 # 下拉框不一致（要等下一次心跳才恢复）
                 chosen = name if name in names else (names[0] if names else "")
                 v = next((x for x in self.php_mgr.versions if x.name == chosen), None)
-                # Windows：有版本开着捕获但 sink 没在跑（如 phpvm 重启过）→ 自动拉起
+                # Windows：有版本开着捕获但 sink 没在跑（如 Gearbox 重启过）→ 自动拉起
                 started = mail_catcher.ensure_sink(self.php_mgr.versions)
                 status = mail_catcher.status(v) if v is not None else None
                 mails = mail_catcher.list_mails(limit=500)
@@ -232,17 +232,17 @@ class MailPanel(ttk.Frame):
             return
         smtp = status.get("mode") == "smtp"
         if smtp:
-            # Windows：mail() 走 SMTP，由本机 sink 收信；sink 随 phpvm 进程运行
+            # Windows：mail() 走 SMTP，由本机 sink 收信；sink 随 Gearbox 进程运行
             if status["enabled"] and not status["sink_running"]:
                 self._hint.configure(
-                    text=t("捕获服务未运行：phpvm 关闭期间 PHP 发信会失败，"
+                    text=t("捕获服务未运行：Gearbox 关闭期间 PHP 发信会失败，"
                            "点「开启捕获」可立即拉起（127.0.0.1:{port}）。",
                            port=status.get("sink_port", 0)),
                     foreground=theme.WARN)
             else:
                 self._hint.configure(
-                    text=t("Windows 的 mail() 走 SMTP：phpvm 在 127.0.0.1:{port} 收信并落盘 .eml"
-                           "（捕获服务随 phpvm 运行）。", port=status.get("sink_port", 0)),
+                    text=t("Windows 的 mail() 走 SMTP：Gearbox 在 127.0.0.1:{port} 收信并落盘 .eml"
+                           "（捕获服务随 Gearbox 运行）。", port=status.get("sink_port", 0)),
                     foreground=theme.TEXT)
         else:
             self._hint.configure(text="", foreground=theme.TEXT)
@@ -302,7 +302,7 @@ class MailPanel(ttk.Frame):
             return
         if on and not messagebox.askyesno(
                 t("开启邮件捕获"),
-                t("将把 [{name}] 的 sendmail_path 指向 phpvm 的捕获脚本（改前自动备份，"
+                t("将把 [{name}] 的 sendmail_path 指向 Gearbox 的捕获脚本（改前自动备份，"
                   "关闭时还原）。\nPHP 的 mail() 邮件会写入：\n{dir}\n\n确定继续？",
                   name=name, dir=mail_catcher.mail_dir()),
                 parent=self):

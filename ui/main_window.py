@@ -97,7 +97,7 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
         self._tray = None
         self._init_tray()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
-        # 点最小化按钮 → 直接隐藏到系统托盘（恢复：托盘菜单/双击「显示 phpvm」）
+        # 点最小化按钮 → 直接隐藏到系统托盘（恢复：托盘菜单/双击「显示 Gearbox」）
         self.bind("<Unmap>", self._on_unmap)
         # 运行日志：启动快照 + 托盘/操作结果队列的唯一消费者
         self._log_startup_snapshot()
@@ -140,7 +140,7 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
                               theme=theme_label(theme_prefs.get_mode(self.config))))
         run_log.info("env", t("已启用模块：{mods}", mods="、".join(mods) or t("无")))
         run_log.info("env", t(
-            "开机自启 phpvm：{a} · 开机自启服务：{b} · 崩溃自愈：{c} · 启动时自动启动服务：{d}",
+            "开机自启 Gearbox：{a} · 开机自启服务：{b} · 崩溃自愈：{c} · 启动时自动启动服务：{d}",
             a=state(autostart.is_enabled()),
             b=state(autostart.services_enabled()),
             c=state(bool(self.config.get_setting("auto_recover_crash", False))),

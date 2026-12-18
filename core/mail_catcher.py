@@ -7,7 +7,7 @@
   脚本从 stdin 读邮件原文落盘。零常驻进程、零端口占用。
 - **Windows（``smtp`` 模式）**：官方 php.ini 明确 ``sendmail_path`` **For Unix only**，
   ``mail()`` 只能走 SMTP，因此把 ``SMTP`` / ``smtp_port`` 指向
-  :mod:`core.mail_sink`（127.0.0.1 上的极简 sink，随 phpvm 运行）。
+  :mod:`core.mail_sink`（127.0.0.1 上的极简 sink，随 Gearbox 运行）。
 
 共同约定：改动 php.ini 一律「备份 → 改 → 记住原值」，:func:`disable` 可完整还原。
 """
@@ -24,10 +24,10 @@ MAIL_DIR_NAME = mail_sink.MAIL_DIR_NAME
 SHIM_NAME = "phpvm-sendmail.sh"
 
 #: 我们写入 ini 的标记行（成对出现：标记 + sendmail_path）
-MARK = "; >>> phpvm mail catcher >>>"
+MARK = "; >>> Gearbox mail catcher >>>"
 #: Windows（SMTP 模式）的标记块：带结束标记，便于整块摘除
-SMTP_MARK = "; >>> phpvm mail catcher (SMTP) >>>"
-SMTP_END_MARK = "; <<< phpvm mail catcher (SMTP) <<<"
+SMTP_MARK = "; >>> Gearbox mail catcher (SMTP) >>>"
+SMTP_END_MARK = "; <<< Gearbox mail catcher (SMTP) <<<"
 #: 记录用户原有取值，便于 disable 还原（sendmail 模式：原 sendmail_path；SMTP 模式：key=value）
 ORIG_MARK = "; phpvm-mail-catcher-original: "
 
@@ -44,8 +44,8 @@ _cfg_cache = None
 
 #: 从 stdin 读邮件并落盘的最小脚本（占位符 __PHPVM_MAIL_DIR__ 在安装时替换）
 _SHIM = """#!/bin/sh
-# phpvm 邮件捕获（F11）：PHP mail() 经 sendmail_path 调用本脚本，
-# 把邮件原文（头部 + 正文）落盘为 .eml，供 phpvm「邮件」页查看。
+# Gearbox 邮件捕获（F11）：PHP mail() 经 sendmail_path 调用本脚本，
+# 把邮件原文（头部 + 正文）落盘为 .eml，供 Gearbox「邮件」页查看。
 # 仅用 POSIX shell，无外部依赖；Windows 不适用（mail() 走 SMTP）。
 dir="__PHPVM_MAIL_DIR__"
 mkdir -p "$dir" 2>/dev/null
@@ -348,7 +348,7 @@ def enable(v) -> tuple[bool, str, str]:
             return False, msg, ""
         return True, t("已开启邮件捕获：邮件将写入 {dir}\n"
                        "（SMTP 127.0.0.1:{port}，重启 [{name}] 后生效；"
-                       "捕获服务随 phpvm 运行，phpvm 关闭期间 PHP 发信会失败）",
+                       "捕获服务随 Gearbox 运行，Gearbox 关闭期间 PHP 发信会失败）",
                        dir=mail_dir(), port=smtp_port(), name=name), backup
     ok, msg = install_shim()
     if not ok:

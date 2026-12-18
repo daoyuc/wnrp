@@ -223,7 +223,7 @@ def cmd_certs_list(a, r: Result) -> Result:
 
 
 def cmd_certs_renew(a, r: Result) -> Result:
-    """续签 phpvm 托管目录内的本地证书（mkcert/openssl），不碰 ACME / 系统库。"""
+    """续签 Gearbox 托管目录内的本地证书（mkcert/openssl），不碰 ACME / 系统库。"""
     from core import cert_manager
 
     domain = (getattr(a, "domain", "") or "").strip()
@@ -583,7 +583,7 @@ def _plugin_toggle(a, r: Result, enable: bool) -> Result:
         return r
     modules.set_disabled(cfg, disabled)
     r.data = {"key": spec.key, "enabled": enable, "restart_required": True}
-    r.say(t("插件 {key} 已{action}，重启 phpvm 后生效", key=spec.key, action=action))
+    r.say(t("插件 {key} 已{action}，重启 Gearbox 后生效", key=spec.key, action=action))
     return r
 
 
@@ -796,7 +796,7 @@ def register_observe(sub) -> None:
                     help="只看剩余天数不超过 N 天的证书（含已过期）")
     _p.add_argument("--only", default="", help="按站点名 / 证书路径子串过滤")
     _p = _leaf(gs, "renew", cmd_certs_renew, "certs.renew",
-               "续签 phpvm 托管目录内的本地证书（mkcert/openssl，需 --yes）")
+               "续签 Gearbox 托管目录内的本地证书（mkcert/openssl，需 --yes）")
     _p.add_argument("domain", help="证书对应的域名")
     _p.add_argument("--yes", action="store_true", help="确认覆盖现有证书")
     _p.add_argument("--dry-run", action="store_true", help="只报告将续签哪份证书")
@@ -881,7 +881,7 @@ def register_manage(sub) -> None:
               "把扫描根目录持久化到插件设置")
     p.add_argument("--dir", help="项目扫描目录（绝对路径）")
     p.add_argument("--reset", action="store_true",
-                   help="恢复默认（<phpvm>/www）")
+                   help="恢复默认（<Gearbox>/www）")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
     p = _leaf(gs, "set-editor", cmd_launcher_set_editor, "launcher.set-editor",
               "设置打开项目用的编辑器命令（留空恢复自动探测）")

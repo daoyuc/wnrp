@@ -5,7 +5,7 @@
 --------
 - **只认声明，不执行任意代码**：遍历 ``core/plugins/*`` 子包并 ``importlib``
   读取其 ``MANIFEST``（:class:`~core.plugins.base.PluginSpec`）。单个插件导入
-  失败只记一条 warn 日志，绝不阻断 phpvm 启动。
+  失败只记一条 warn 日志，绝不阻断 Gearbox 启动。
 - **与模块开关统一收口**：``core/modules.py`` 把本模块的发现结果并进
   ``MODULES``，于是设置页勾选框、启动快照、CLI ``plugin enable/disable``
   自动覆盖插件，不需要各处再写一遍。

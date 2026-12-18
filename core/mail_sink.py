@@ -9,7 +9,7 @@
 取舍：
 - 只绑定回环地址 ``127.0.0.1``，只在「开启捕获」后运行；无认证、无 TLS —— 本机
   开发自用，不对局域网暴露；
-- 生命周期跟随 phpvm 主进程（daemon 线程 + 关闭时 stop）：phpvm 没运行时 PHP
+- 生命周期跟随 Gearbox 主进程（daemon 线程 + 关闭时 stop）：Gearbox 没运行时 PHP
   发信会连接失败，界面上有明确提示；
 - 只用标准库 ``socketserver``，零第三方依赖、零外部二进制（不托管 Mailpit 之类）。
 """
@@ -29,7 +29,7 @@ MAIL_DIR_NAME = "mail"
 
 _server = None
 _thread = None
-#: 端口已被**另一个 phpvm 进程**的 sink 占用时记下端口（本进程不持有 server，
+#: 端口已被**另一个 Gearbox 进程**的 sink 占用时记下端口（本进程不持有 server，
 #: 但状态显示 / enable 判定都应视为「已在运行」）
 _external_port = None
 _lock = threading.Lock()
@@ -67,7 +67,7 @@ def _store(envelope_from: str, envelope_to: list[str], lines: list[str]) -> str:
     """把一封邮件写成 .eml（补 Received / 信封头，便于回溯是谁发给谁的）。"""
     head = [
         "Received: from phpvm-mail-sink (127.0.0.1)",
-        "\tby phpvm; %s" % email.utils.formatdate(localtime=True),
+        "\tby Gearbox; %s" % email.utils.formatdate(localtime=True),
         "X-phpvm-Envelope-From: %s" % envelope_from,
         "X-phpvm-Envelope-To: %s" % ", ".join(envelope_to),
     ]
@@ -85,7 +85,7 @@ class _Handler(socketserver.StreamRequestHandler):
         self.wfile.write((text + "\r\n").encode("ascii", "replace"))
 
     def handle(self):  # noqa: C901 - SMTP 分支本身就是一段状态机
-        self._reply("220 phpvm mail sink ready")
+        self._reply("220 Gearbox mail sink ready")
         sender = ""
         rcpts: list[str] = []
         data: list[str] = []
@@ -145,7 +145,7 @@ class _Server(socketserver.ThreadingTCPServer):
 
 
 def running() -> bool:
-    """sink 是否在运行（含「本进程之外」已由另一个 phpvm 进程监听着的情况）。"""
+    """sink 是否在运行（含「本进程之外」已由另一个 Gearbox 进程监听着的情况）。"""
     return _server is not None or _external_port is not None
 
 
@@ -163,7 +163,7 @@ def probe(port: int, timeout: float = 0.5) -> bool:
     """端口上是否已有**本工具的** sink 在监听。
 
     凭 SMTP 打招呼横幅识别，避免把别的服务（甚至别的 SMTP 服务器）误当成自己的；
-    典型场景：phpvm GUI 里已启动 sink，随后命令行再执行 ``mail enable``。
+    典型场景：Gearbox GUI 里已启动 sink，随后命令行再执行 ``mail enable``。
     """
     try:
         with socket.create_connection(("127.0.0.1", int(port)), timeout=timeout) as s:
@@ -171,7 +171,7 @@ def probe(port: int, timeout: float = 0.5) -> bool:
             banner = s.recv(128).decode("ascii", "replace")
     except OSError:
         return False
-    return "phpvm mail sink" in banner
+    return "Gearbox mail sink" in banner
 
 
 def start(port: int = DEFAULT_PORT) -> tuple[bool, str]:
@@ -187,7 +187,7 @@ def start(port: int = DEFAULT_PORT) -> tuple[bool, str]:
             srv = _Server(("127.0.0.1", int(port)), _Handler)
         except OSError as e:
             if int(port) > 0 and probe(int(port)):
-                _external_port = int(port)   # 另一个 phpvm 进程已在收信
+                _external_port = int(port)   # 另一个 Gearbox 进程已在收信
                 return True, t("邮件捕获服务已在运行（127.0.0.1:{port}）", port=int(port))
             return False, t("无法监听 127.0.0.1:{port}：{err}", port=port, err=e)
         _server = srv
@@ -195,12 +195,12 @@ def start(port: int = DEFAULT_PORT) -> tuple[bool, str]:
         _thread = threading.Thread(target=srv.serve_forever, name="phpvm-mail-sink",
                                    daemon=True)
         _thread.start()
-    return True, t("邮件捕获服务已启动：127.0.0.1:{port}（随 phpvm 运行，关闭 phpvm 即停止）",
+    return True, t("邮件捕获服务已启动：127.0.0.1:{port}（随 Gearbox 运行，关闭 Gearbox 即停止）",
                    port=bound_port())
 
 
 def stop() -> tuple[bool, str]:
-    """停止本进程启动的 sink（phpvm 退出时调用；未运行则无动作）。"""
+    """停止本进程启动的 sink（Gearbox 退出时调用；未运行则无动作）。"""
     global _server, _thread, _external_port
     with _lock:
         srv, _server, _thread, _external_port = _server, None, None, None

@@ -1,2 +1,2 @@
 # -*- coding: utf-8 -*-
-"""phpvm - ui 界面层包"""
+"""Gearbox - ui 界面层包"""

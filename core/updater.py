@@ -312,7 +312,7 @@ def is_newer_version(remote: str) -> bool:
 # 应用更新
 # --------------------------------------------------------------------------- #
 def apply_and_restart(pkg_path: str) -> tuple[bool, str]:
-    """执行替换安装并重启 phpvm。
+    """执行替换安装并重启 Gearbox。
 
     返回 ``(是否已接管, 提示文案)``；成功接管后调用方应尽快调用
     ``exit_app()`` 退出进程，把文件锁让给升级程序。
@@ -325,7 +325,7 @@ def apply_and_restart(pkg_path: str) -> tuple[bool, str]:
 
 
 def _apply_windows(pkg_path: str) -> tuple[bool, str]:
-    """Windows：延迟批处理静默安装（Inno Setup）并重新拉起 phpvm。"""
+    """Windows：延迟批处理静默安装（Inno Setup）并重新拉起 Gearbox。"""
     launcher = os.path.join(app_paths.package_dir(), "phpvm.bat")
     bat = os.path.join(tempfile.gettempdir(), "phpvm_update.bat")
     lines = [
@@ -347,7 +347,7 @@ def _apply_windows(pkg_path: str) -> tuple[bool, str]:
         subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True)
     except OSError as e:
         return False, t("无法启动安装程序：{err}", err=e)
-    return True, t("安装程序已启动，phpvm 将自动关闭并完成升级。")
+    return True, t("安装程序已启动，Gearbox 将自动关闭并完成升级。")
 
 
 def _apply_macos(pkg_path: str) -> tuple[bool, str]:
@@ -358,11 +358,11 @@ def _apply_macos(pkg_path: str) -> tuple[bool, str]:
 
     script = os.path.join(tempfile.gettempdir(), "phpvm_update.sh")
     body = f"""#!/bin/sh
-# phpvm 自动升级：等待主进程退出 → 挂载 dmg → 替换 .app → 重新打开
+# Gearbox 自动升级：等待主进程退出 → 挂载 dmg → 替换 .app → 重新打开
 sleep 2
 MNT="$(mktemp -d)"
 if ! hdiutil attach -nobrowse -readonly -mountpoint "$MNT" {shlex.quote(pkg_path)} >/dev/null 2>&1; then
-  osascript -e 'display alert "phpvm" message "无法挂载升级镜像，请手动安装。"' >/dev/null 2>&1
+  osascript -e 'display alert "Gearbox" message "无法挂载升级镜像，请手动安装。"' >/dev/null 2>&1
   rmdir "$MNT" 2>/dev/null
   exit 1
 fi
@@ -386,7 +386,7 @@ rm -f "$0"
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as e:
         return False, t("无法启动升级脚本：{err}", err=e)
-    return True, t("升级程序已就绪，phpvm 将自动关闭并完成升级。")
+    return True, t("升级程序已就绪，Gearbox 将自动关闭并完成升级。")
 
 
 def exit_app() -> None:

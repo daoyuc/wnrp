@@ -53,7 +53,7 @@ def plan_commands(profile: dict, *, platform: str | None = None) -> dict:
     if plat == "darwin":
         commands = [
             f"dnctl pipe {PIPE_ID} config bw {bw}Kbit/s delay {delay} plr {loss / 100:.2f}",
-            f"pfctl -a {ANCHOR} -f <phpvm rules>",
+            f"pfctl -a {ANCHOR} -f <Gearbox rules>",
         ]
         return {"ok": True, "commands": commands, "platform": "darwin"}
     if plat.startswith("linux"):

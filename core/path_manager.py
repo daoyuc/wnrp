@@ -132,7 +132,7 @@ def _posix_rc_files() -> list[str]:
 
 
 def _posix_read_php_dir() -> str | None:
-    """从任意 shell rc 的 phpvm 块解析目标版本目录（按 rc 顺序，zsh 优先）。"""
+    """从任意 shell rc 的 Gearbox 块解析目标版本目录（按 rc 顺序，zsh 优先）。"""
     for path in _posix_rc_files():
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -156,7 +156,7 @@ def _posix_read_php_dir() -> str | None:
 
 
 def _posix_write_php_dir(version_dir: str) -> None:
-    """把目标版本目录写入各 shell rc 的 phpvm 块（先移除旧块）。"""
+    """把目标版本目录写入各 shell rc 的 Gearbox 块（先移除旧块）。"""
     block = f'{_MARK_HEAD}\nexport PATH="{version_dir}:$PATH"\n{_MARK_TAIL}\n'
     home = os.path.expanduser("~")
     for name in _SHELL_RCS:
@@ -202,7 +202,7 @@ def get_effective_php_dir() -> str | None:
     """返回终端 `php` 实际生效的 wnrp 版本目录，无则 None。
 
     Windows：User PATH 优先，Machine PATH 兜底，取第一个含 php.exe 的目录。
-    macOS/Linux：读 shell rc 的 phpvm 块；其次查当前进程 PATH。
+    macOS/Linux：读 shell rc 的 Gearbox 块；其次查当前进程 PATH。
     """
     if IS_WIN:
         for entry in _get_wnrp_entries(get_user_path()) + _get_wnrp_entries(get_machine_path()):

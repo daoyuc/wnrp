@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""phpvm CLI 应用包：按领域装配全部子命令并渲染输出。"""
+"""Gearbox CLI 应用包：按领域装配全部子命令并渲染输出。"""
 import argparse
 import json
 import os
@@ -14,7 +14,7 @@ from .common import COMMON, Result, _describe_parser, _flag
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="phpvm",
-        description="phpvm 命令行入口（无 GUI，供脚本 / AI 工具非交互调用）",
+        description="Gearbox 命令行入口（无 GUI，供脚本 / AI 工具非交互调用）",
         epilog="提示：先执行 `phpvm schema --json` 读取全部命令的自描述契约。",
         parents=[COMMON],
     )

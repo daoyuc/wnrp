@@ -86,7 +86,7 @@ def detect(prefix: str, site_base: str, *, setting: str = LAYOUT_AUTO,
         return _sites_layout(prefix)
     if choice == LAYOUT_CONFD:
         return _confd_layout(prefix)
-    # auto + system：优先 Debian，其次 RHEL，否则回退 phpvm vhost/
+    # auto + system：优先 Debian，其次 RHEL，否则回退 Gearbox vhost/
     sa = os.path.join(prefix, "sites-available")
     se = os.path.join(prefix, "sites-enabled")
     if os.path.isdir(sa) and os.path.isdir(se):

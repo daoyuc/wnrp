@@ -147,7 +147,7 @@ class PhpToolsMixin:
         if not IS_WIN:
             messagebox.showinfo(
                 t("macOS 安装 PHP 版本"),
-                t("macOS 下请用 Homebrew 安装，phpvm 会自动发现已安装的 keg：\n\n"
+                t("macOS 下请用 Homebrew 安装，Gearbox 会自动发现已安装的 keg：\n\n"
                   "  brew install php@8.1        # 示例：PHP 8.1\n"
                   "  brew install php@7.4 php@5.6\n\n"
                   "安装完成回到本页点「刷新」即出现新版本。\n"

@@ -1,5 +1,5 @@
 {
- "macOS 下请用 Homebrew 安装，phpvm 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": "macOS では Homebrew でインストールしてください。phpvm がインストール済みの keg を自動検出します：\n\n  brew install php@8.1        # 例：PHP 8.1\n  brew install php@7.4 php@5.6\n\nインストール後、このページに戻って「再読込」をクリックすると新しいバージョンが表示されます。\n公式バイナリを ~/wnrp/phpNN/（bin/php-cgi 含む）に置いてから再読込することもできます。",
+ "macOS 下请用 Homebrew 安装，Gearbox 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": "macOS では Homebrew でインストールしてください。Gearbox がインストール済みの keg を自動検出します：\n\n  brew install php@8.1        # 例：PHP 8.1\n  brew install php@7.4 php@5.6\n\nインストール後、このページに戻って「再読込」をクリックすると新しいバージョンが表示されます。\n公式バイナリを ~/wnrp/phpNN/（bin/php-cgi 含む）に置いてから再読込することもできます。",
  "macOS 安装 PHP 版本": "macOS で PHP バージョンをインストール",
  "macOS 扩展管理": "macOS での拡張管理",
  "nginx -t 校验失败（详见上方输出）": "nginx -t の検証に失敗しました（上記の出力を参照）",
@@ -12,8 +12,8 @@
  "php-cgi 崩溃事件（{src}）": "php-cgi クラッシュイベント（{src}）",
  "php-cgi 崩溃后自动重启（自愈，默认关闭）": "php-cgi クラッシュ後の自動再起動（自動復旧、デフォルト無効）",
  "php-cgi 崩溃告警": "php-cgi クラッシュ警告",
- "phpvm · PHP 版本管理器": "phpvm · PHP バージョンマネージャー",
- "phpvm 已经在运行中，请查看任务栏或系统托盘。": "phpvm は既に実行中です。タスクバーまたはシステムトレイをご確認ください。",
+ "Gearbox · PHP 版本管理器": "Gearbox · PHP バージョンマネージャー",
+ "Gearbox 已经在运行中，请查看任务栏或系统托盘。": "Gearbox は既に実行中です。タスクバーまたはシステムトレイをご確認ください。",
  "releases.json 内容无法解析": "releases.json の内容を解析できません",
  "releases.json 结构异常": "releases.json の構造が不正です",
  "vhost 配置已全部同步到新端口，并已通过 nginx -t 校验。\n\n请点击「重载 Nginx」使新配置立即生效。": "すべての vhost 設定を新しいポートに同期し、nginx -t 検証も通過しました。\n\n「Nginx をリロード」をクリックすると新しい設定がすぐに反映されます。",
@@ -42,6 +42,5 @@
  "{reason}：已达上限（{limit} 次/小时），暂停自动重启": "{reason}：上限到達（{limit} 回/時）のため自動再起動を一時停止",
  "{reason}：距上次自愈不足 {sec}s，跳过": "{reason}：前回の自動復旧から {sec} 秒未満のためスキップ",
  "{time} {ver}{app} 异常码 {code}": "{time} {ver}{app} 例外コード {code}",
- "{total} · 关键扩展核对 {count} 项": "{total} · 主要拡張の照合 {count} 項目",
  "各版本目录内的 php.ini（CLI 与 FastCGI 共用）": "各バージョンディレクトリ内の php.ini（CLI と FastCGI で共用）"
 }

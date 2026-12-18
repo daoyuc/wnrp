@@ -20,7 +20,7 @@
   #define OutputDir "..\dist"
 #endif
 
-#define MyAppName "phpvm"
+#define MyAppName "Gearbox"
 #define MyAppPublisher "daoyuc"
 #define MyAppURL "https://github.com/daoyuc/wnrp"
 #define MyAppExeName "phpvm.bat"

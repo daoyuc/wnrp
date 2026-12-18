@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""phpvm 版本与发布元信息（单一事实来源）。
+"""Gearbox 版本与发布元信息（单一事实来源）。
 
 版本号被三处消费，务必保持同源：
 1. 关于页显示与「检查更新」比对（core/updater.py）；
@@ -12,9 +12,10 @@
 import os
 import re
 
-APP_NAME = "phpvm"
+APP_NAME = "phpvm"  # 技术标识：安装包文件名 / .app / CLI prog（勿改）
+APP_DISPLAY_NAME = "Gearbox"  # 面向用户的产品名
 APP_ID = "com.phpvm.app"
-APP_TITLE = "phpvm · PHP 版本管理器"
+APP_TITLE = "Gearbox · PHP 版本管理器"
 
 # 语义化版本 MAJOR.MINOR.PATCH（可带 -beta.N 之类的预发布后缀）
 APP_VERSION = "1.0.0"

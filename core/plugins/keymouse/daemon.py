@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""键鼠统计后台守护进程（独立进程，phpvm 关闭后继续记录）。
+"""键鼠统计后台守护进程（独立进程，Gearbox 关闭后继续记录）。
 
 约定（与 ``core/crash_watchdog.py`` 同一套范式）：
 - 单实例：``daemon.lock`` 记录 PID，``daemon.heartbeat`` 每 2 秒刷新；

@@ -208,7 +208,7 @@ class MysqlPanel(ttk.Frame):
         if inst.mode == "service" and not is_admin():
             self.hint_label.configure(
                 text=t("该实例为 Windows 服务，启停需要管理员权限。\n"
-                       "请以「管理员身份运行」phpvm 后再操作（当前仅可查看状态）。"))
+                       "请以「管理员身份运行」Gearbox 后再操作（当前仅可查看状态）。"))
             self._set_ctrl(False)
         else:
             self.hint_label.configure(text="")

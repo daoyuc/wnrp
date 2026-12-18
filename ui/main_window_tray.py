@@ -134,7 +134,7 @@ class TrayMixin:
             self.set_log(msg, level)
             if self._tray is not None:
                 try:
-                    self._tray.show_balloon("phpvm", str(msg)[:200])
+                    self._tray.show_balloon("Gearbox", str(msg)[:200])
                 except Exception:  # noqa: BLE001
                     pass
         # 操作完成 → 立即刷新各面板状态
@@ -158,7 +158,7 @@ class TrayMixin:
 
     def _close_dialog(self, show_tray: bool) -> None:
         dlg = tk.Toplevel(self)
-        dlg.title(t("关闭 phpvm"))
+        dlg.title(t("关闭 Gearbox"))
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
@@ -178,7 +178,7 @@ class TrayMixin:
         frm = ttk.Frame(dlg)
         frm.pack(side="bottom", pady=(0, 12))
 
-        ttk.Label(dlg, text=t("要如何关闭 phpvm？"), style="Title.TLabel").pack(
+        ttk.Label(dlg, text=t("要如何关闭 Gearbox？"), style="Title.TLabel").pack(
             pady=(16, 6)
         )
         if show_tray:
@@ -216,7 +216,7 @@ class TrayMixin:
         dlg.wait_window()
 
     def _do_restart(self) -> None:
-        """重启 phpvm（整体应用）：先拉起全新进程，再退出当前实例。
+        """重启 Gearbox（整体应用）：先拉起全新进程，再退出当前实例。
 
         新进程通过环境变量 PHPVM_RESTART=1 告知 main.py 这是「重启」拉起，
         在遇到单例锁（socket / 互斥体）被旧实例占用时短暂轮询等待，
@@ -240,7 +240,7 @@ class TrayMixin:
                 t("重启"), t("无法启动新进程：{msg}", msg=e), parent=self
             )
             return
-        run_log.info("app", t("正在重启 phpvm（拉起新进程后退出当前实例）"))
+        run_log.info("app", t("正在重启 Gearbox（拉起新进程后退出当前实例）"))
         self._real_quit()
 
     def destroy(self) -> None:
@@ -313,7 +313,7 @@ class TrayMixin:
 
     def _real_quit(self) -> None:
         """真正退出应用：移除托盘 → 销毁主窗口 → 保证 mainloop 一定退出。"""
-        run_log.info("app", t("用户退出 phpvm"))
+        run_log.info("app", t("用户退出 Gearbox"))
         if self._tray:
             try:
                 self._tray.remove()

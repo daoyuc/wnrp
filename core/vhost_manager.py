@@ -110,7 +110,7 @@ class VhostManager:
 
     @property
     def vhost_dir(self) -> str:
-        """phpvm 生成的站点配置文件目录（须被主配置 include 才会加载）。"""
+        """Gearbox 生成的站点配置文件目录（须被主配置 include 才会加载）。"""
         return self.nginx.vhost_dir
 
     # ------------------------------------------------------------------ #
@@ -452,7 +452,7 @@ class VhostManager:
     # include 自动检测 / 补全（针对「实际生效的 nginx.conf」）
     # ------------------------------------------------------------------ #
     def include_status(self) -> dict:
-        """检测生效 nginx.conf 是否已 include phpvm 站点目录。
+        """检测生效 nginx.conf 是否已 include Gearbox 站点目录。
 
         返回 {covered, main_conf, vhost_dir, reason, lines}：
         - covered=True：站点目录已被主配置加载（新站点写入即可生效）；
@@ -523,7 +523,7 @@ class VhostManager:
             return {"changed": False, "ok": False,
                     "message": t(
                         "发行版布局（{kind}）下主配置应已 include {path}；"
-                        "phpvm 不自动改发行版 nginx.conf，请运维确认 include 后重试",
+                        "Gearbox 不自动改发行版 nginx.conf，请运维确认 include 后重试",
                         kind=layout.kind, path=expect),
                     "backup": None}
         if not os.path.exists(self.main_conf):
@@ -549,7 +549,7 @@ class VhostManager:
             return {"changed": False, "ok": False,
                     "message": t("备份失败：{err}", err=e), "backup": None}
         include_dir = nginx_path(self.vhost_dir)
-        insert = (f"\n    # phpvm: 自动加载站点目录 {include_dir} 下的配置\n"
+        insert = (f"\n    # Gearbox: 自动加载站点目录 {include_dir} 下的配置\n"
                   f"    include {include_dir}/*.conf;\n")
         new_text = text[:close_idx] + insert + text[close_idx:]
         try:

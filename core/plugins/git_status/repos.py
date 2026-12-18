@@ -276,7 +276,7 @@ def format_time(ts) -> str:
 def extra_repos(base: str = "") -> list[str]:
     """环境根下一层里的 Git 仓库（只收真仓库，避免把 php82 之类环境目录当项目）。
 
-    ``www`` 之外的仓库（如 phpvm 自身）也要能看到：只扫一层且必须有 ``.git``，
+    ``www`` 之外的仓库（如 Gearbox 自身）也要能看到：只扫一层且必须有 ``.git``，
     没有仓库的目录不会进入列表，因此不会制造「非仓库」噪音。
     """
     from ...config import WNRP_ROOT

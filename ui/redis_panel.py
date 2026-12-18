@@ -193,7 +193,7 @@ class RedisPanel(ttk.Frame):
         self.log_text.tag_configure("warn", foreground=theme.WARN)
         self.log_text.tag_configure("info", foreground=theme.LOG_ACCENT)
 
-        self._append_log(t("== phpvm Redis 管理器 =="), "info")
+        self._append_log(t("== Gearbox Redis 管理器 =="), "info")
         if self.redis_mgr.instances:
             for inst in self.redis_mgr.instances:
                 self._append_log(

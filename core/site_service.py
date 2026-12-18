@@ -144,7 +144,7 @@ _RE_SERVER_OPEN = re.compile(r"(?m)^[ \t]*server[ \t]*\{")
 def server_block_spans(text: str) -> list[tuple[int, int]]:
     """返回文本中每个顶层 ``server { ... }`` 块的下标区间 ``[(start, end)]``。
 
-    用花括号配对定位（不依赖缩进 / 单行写法），足以覆盖 phpvm 生成的配置与常见手写。
+    用花括号配对定位（不依赖缩进 / 单行写法），足以覆盖 Gearbox 生成的配置与常见手写。
     """
     spans: list[tuple[int, int]] = []
     for m in _RE_SERVER_OPEN.finditer(text):
@@ -456,7 +456,7 @@ def apply_quota(path: str, quota: dict, site_key: str, *,
                 config: Config | None = None, reload: bool = True) -> dict:
     """就地给既有站点设置 / 更新配额：改 vhost + http zone → nginx -t → reload。
 
-    只改 phpvm 自己注入的行（配额块 / PHP_VALUE / zone 定义），用户手写的
+    只改 Gearbox 自己注入的行（配额块 / PHP_VALUE / zone 定义），用户手写的
     location 规则原样保留。任一步失败都把改前备份还原，避免留下半套配置。
     """
     path = os.path.abspath(path or "")

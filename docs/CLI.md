@@ -48,7 +48,7 @@
 | `mail` | 邮件捕获（.eml 落盘：Unix 走 sendmail_path，Windows 走 SMTP sink） | `clear` · `disable` · `enable` · `list` · `show` · `status` |
 | `mcp` | MCP 服务（stdio；把只读 CLI 能力暴露给 AI 客户端） | `serve` |
 | `module` | 功能模块开关 | `disable` · `enable` · `list` |
-| `monitor` | 轻量资源监控（CPU / 内存，仅 phpvm 管理进程） | `snapshot` |
+| `monitor` | 轻量资源监控（CPU / 内存，仅 Gearbox 管理进程） | `snapshot` |
 | `mysql` | MySQL 管理 | `list` · `log` · `restart` · `start` · `status` · `stop` |
 | `netsim` | 弱网模拟（站点模式或需确认的系统模式） | `presets` · `restore` · `start` · `status` · `stop` |
 | `nginx` | Nginx 管理 | `logs` · `reload` · `start` · `status` · `stop` · `test` |
@@ -114,7 +114,7 @@
 | `--within` |  |  | 只看剩余天数不超过 N 天的证书（含已过期） |
 | `--only` |  |  | 按站点名 / 证书路径子串过滤 |
 
-### `certs renew` — 续签 phpvm 托管目录内的本地证书（mkcert/openssl，需 --yes）
+### `certs renew` — 续签 Gearbox 托管目录内的本地证书（mkcert/openssl，需 --yes）
 
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
@@ -330,7 +330,7 @@
 
 ## `hosts` — hosts 映射管理
 
-### `hosts add` — 写入映射（只动 phpvm 托管块）
+### `hosts add` — 写入映射（只动 Gearbox 托管块）
 
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
@@ -496,7 +496,7 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--dir` |  |  | 项目扫描目录（绝对路径） |
-| `--reset` |  |  | 恢复默认（<phpvm>/www） |
+| `--reset` |  |  | 恢复默认（<Gearbox>/www） |
 | `--dry-run` |  |  | 只报告将做什么 |
 
 ## `logs` — 站点与应用日志聚合（只读）
@@ -576,7 +576,7 @@
 
 （无参数）
 
-## `monitor` — 轻量资源监控（CPU / 内存，仅 phpvm 管理进程）
+## `monitor` — 轻量资源监控（CPU / 内存，仅 Gearbox 管理进程）
 
 ### `monitor snapshot` — 输出各服务（Nginx / PHP / Redis / MySQL）的 CPU 与内存占用快照
 

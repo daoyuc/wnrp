@@ -116,7 +116,7 @@ def cmd_mail_status(a, r: Result) -> Result:
     r.say(t("[{name}] 邮件捕获：{state}", name=v.name,
             state=t("已开启") if st["enabled"] else t("未开启")))
     if st["mode"] == "smtp":
-        r.say(t("捕获方式：SMTP 127.0.0.1:{port}（服务{state}；随 phpvm 运行）",
+        r.say(t("捕获方式：SMTP 127.0.0.1:{port}（服务{state}；随 Gearbox 运行）",
                 port=st["sink_port"],
                 state=t("运行中") if st["sink_running"] else t("未运行")))
     else:

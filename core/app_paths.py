@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """运行时可写目录判定（安装包场景的关键支撑）。
 
-问题：phpvm 需要持久化 ``config.json`` / ``recover_history.json`` /
+问题：Gearbox 需要持久化 ``config.json`` / ``recover_history.json`` /
 ``crash_watchdog.*`` 等文件；安装到 ``/Applications/phpvm.app`` 或
 ``C:\\Program Files`` 后，代码目录只读，直接写包目录会失败。
 

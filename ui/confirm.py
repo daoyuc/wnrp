@@ -36,7 +36,7 @@ def offer_restart_now(parent: tk.Misc | None, *, title: str, detail: str) -> boo
     """
     return bool(messagebox.askyesno(
         title,
-        detail + "\n\n" + t("立即重启 phpvm 以使改动生效？"),
+        detail + "\n\n" + t("立即重启 Gearbox 以使改动生效？"),
         parent=parent,
     ))
 

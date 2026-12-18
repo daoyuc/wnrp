@@ -94,7 +94,7 @@ def _mac_ts_to_local(text: str) -> str | None:
 def _mac_version_from_path(path: str) -> str | None:
     """从崩溃报告中的可执行路径推断版本短名：
     /…/Cellar/php@7.4/7.4.33/bin/php-cgi → php74；php → php；php74 → php74。
-    推断不到（非 phpvm 管理的 php-cgi）返回 None。"""
+    推断不到（非 Gearbox 管理的 php-cgi）返回 None。"""
     if not path:
         return None
     for tok in path.split("/"):

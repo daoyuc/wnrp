@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""轻量资源监控（F12 · P2）：统计 phpvm 管理的进程（nginx / 各 PHP 版本 /
+"""轻量资源监控（F12 · P2）：统计 Gearbox 管理的进程（nginx / 各 PHP 版本 /
 Redis 实例 / MySQL 实例）的 CPU 与内存占用。
 
 设计取舍（对标 ServBay / FlyEnv，但不引 psutil）：
@@ -527,7 +527,7 @@ def metrics_from_runtime(*, nginx_status, php_versions=None,
 
 def collect_service_metrics(config, php_mgr, nginx_mgr, redis_mgr=None,
                              mysql_mgr=None) -> dict:
-    """聚合 phpvm 管理进程的资源画像，返回可 JSON 序列化的字典。
+    """聚合 Gearbox 管理进程的资源画像，返回可 JSON 序列化的字典。
 
     任一 manager 缺失（模块停用）时跳过对应分组。进程快照全局只取一次。
     总览页请优先走 ``overview.build_dashboard``，避免与状态聚合重复探测。

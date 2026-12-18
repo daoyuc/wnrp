@@ -474,7 +474,7 @@ def _tasklist_image_snapshot(force: bool = False) -> dict[int, str] | None:
 def pids_by_image(name: str, force: bool = False) -> set[int]:
     """按可执行文件名（如 nginx.exe / redis-server.exe）查 PID 集合。
 
-    Windows：走 ctypes 镜像名快照（零子进程，覆盖 phpvm 自己启动的进程）；
+    Windows：走 ctypes 镜像名快照（零子进程，覆盖 Gearbox 自己启动的进程）；
     快照整体不可用时回退 tasklist；
     posix：沿用 ps 命令行子串匹配（与历史行为一致）。
     """
@@ -495,7 +495,7 @@ def find_pids_by_image_name(substr: str) -> list[tuple[int, str]]:
     """进程名（basename，小写）含 substr 的 [(pid, 名称)]，用于按名兜底查找。
 
     Windows：ctypes 快照 ∪ 一次 tasklist 全量（补全受保护/系统进程，
-    如以服务方式运行、phpvm 无权打开句柄的 mysqld）；
+    如以服务方式运行、Gearbox 无权打开句柄的 mysqld）；
     两条来源都不可用时才退回逐 PID tasklist（旧行为，较慢）。
     """
     needle = substr.lower()
@@ -790,7 +790,7 @@ def open_terminal(cwd: str = "", path_prepend: str = "",
                 script += f'set "PATH={path_prepend};%PATH%" && '
             if cwd:
                 script += f'cd /d "{cwd}" && '
-            script += f"echo phpvm && {cmd_line}"
+            script += f"echo Gearbox && {cmd_line}"
             subprocess.Popen(
                 ["cmd", "/k", script],
                 creationflags=subprocess.CREATE_NEW_CONSOLE,
@@ -804,7 +804,7 @@ def open_terminal(cwd: str = "", path_prepend: str = "",
                 script += f"export PATH={shlex.quote(path_prepend)}:$PATH; "
             if cwd:
                 script += f"cd {shlex.quote(cwd)}; "
-            script += f"echo phpvm; {cmd_line}"
+            script += f"echo Gearbox; {cmd_line}"
             # AppleScript 源码固定，script 作为唯一位置参数传入 run argv，
             # 避免 cwd 含双引号 / 反斜杠时把 do script 的字符串截断（P4 遗留）。
             applescript = ('on run argv\n'
@@ -823,7 +823,7 @@ def open_terminal(cwd: str = "", path_prepend: str = "",
             (f"export PATH={shlex.quote(path_prepend)}:$PATH; "
              if path_prepend else "")
             + (f"cd {shlex.quote(cwd)}; " if cwd else "")
-            + f"echo phpvm; {cmd_line}; exec bash"
+            + f"echo Gearbox; {cmd_line}; exec bash"
         )
         for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xterm"):
             args = [term]

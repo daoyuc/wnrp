@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""phpvm 入口：单实例保护 + 初始化配置 + 启动 GUI。
+"""Gearbox 入口：单实例保护 + 初始化配置 + 启动 GUI。
 
 - Windows：命名互斥体（Global\\wnrp_phpvm_singleton_mutex），已运行则弹提示并退出；
 - macOS/Linux：Unix domain socket 锁（/tmp/phpvm_singleton.sock），
@@ -209,7 +209,7 @@ def _log_second_instance() -> None:
         from core import run_log
         from core.i18n import t
 
-        run_log.warn("app", t("phpvm 已在运行，本次启动已退出"))
+        run_log.warn("app", t("Gearbox 已在运行，本次启动已退出"))
     except Exception:  # noqa: BLE001
         pass
 
@@ -230,8 +230,8 @@ def main() -> None:
                 _log_second_instance()
                 ctypes.windll.user32.MessageBoxW(
                     None,
-                    t("phpvm 已经在运行中，请查看任务栏或系统托盘。"),
-                    "phpvm",
+                    t("Gearbox 已经在运行中，请查看任务栏或系统托盘。"),
+                    "Gearbox",
                     0x40,  # MB_ICONINFORMATION
                 )
                 return
@@ -283,7 +283,7 @@ def main() -> None:
     _enable_high_dpi()
     from ui.main_window import MainWindow
 
-    run_log.info("app", t("phpvm {ver} 启动（{platform} · 语言 {lang}）",
+    run_log.info("app", t("Gearbox {ver} 启动（{platform} · 语言 {lang}）",
                           ver=updater.current_version(), platform=sys.platform,
                           lang=config.get_lang()))
 
@@ -308,7 +308,7 @@ def main() -> None:
 
             ctypes.windll.kernel32.ReleaseMutex(handle)
         _release_posix_lock()
-        run_log.info("app", t("phpvm 已退出"))
+        run_log.info("app", t("Gearbox 已退出"))
 
 
 if __name__ == "__main__":

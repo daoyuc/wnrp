@@ -1,5 +1,5 @@
 {
- "macOS 下请用 Homebrew 安装，phpvm 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": "On macOS, install via Homebrew and phpvm will auto-discover installed kegs:\n\n  brew install php@8.1        # example: PHP 8.1\n  brew install php@7.4 php@5.6\n\nOnce installed, come back to this page and click \"Refresh\" to see the new version.\nYou may also drop official binaries into ~/wnrp/phpNN/ (including bin/php-cgi) and refresh.",
+ "macOS 下请用 Homebrew 安装，Gearbox 会自动发现已安装的 keg：\n\n  brew install php@8.1        # 示例：PHP 8.1\n  brew install php@7.4 php@5.6\n\n安装完成回到本页点「刷新」即出现新版本。\n也可以自行放置官方二进制到 ~/wnrp/phpNN/（含 bin/php-cgi）后刷新。": "On macOS, install via Homebrew and Gearbox will auto-discover installed kegs:\n\n  brew install php@8.1        # example: PHP 8.1\n  brew install php@7.4 php@5.6\n\nOnce installed, come back to this page and click \"Refresh\" to see the new version.\nYou may also drop official binaries into ~/wnrp/phpNN/ (including bin/php-cgi) and refresh.",
  "macOS 安装 PHP 版本": "Install PHP versions on macOS",
  "macOS 扩展管理": "Extension management on macOS",
  "nginx -t 校验失败（详见上方输出）": "nginx -t check failed (see output above)",
@@ -12,8 +12,8 @@
  "php-cgi 崩溃事件（{src}）": "php-cgi crash events ({src})",
  "php-cgi 崩溃后自动重启（自愈，默认关闭）": "Auto-restart php-cgi after a crash (self-heal, off by default)",
  "php-cgi 崩溃告警": "php-cgi crash alert",
- "phpvm · PHP 版本管理器": "phpvm · PHP Version Manager",
- "phpvm 已经在运行中，请查看任务栏或系统托盘。": "phpvm is already running; check the taskbar or system tray.",
+ "Gearbox · PHP 版本管理器": "Gearbox · PHP Version Manager",
+ "Gearbox 已经在运行中，请查看任务栏或系统托盘。": "Gearbox is already running; check the taskbar or system tray.",
  "releases.json 内容无法解析": "Unable to parse releases.json",
  "releases.json 结构异常": "releases.json has an unexpected structure",
  "vhost 配置已全部同步到新端口，并已通过 nginx -t 校验。\n\n请点击「重载 Nginx」使新配置立即生效。": "All vhost configs are synced to the new port and passed the nginx -t check.\n\nClick \"Reload Nginx\" to apply the new configuration.",
@@ -42,6 +42,5 @@
  "{reason}：已达上限（{limit} 次/小时），暂停自动重启": "{reason}: limit reached ({limit}/hour), pausing auto-restart",
  "{reason}：距上次自愈不足 {sec}s，跳过": "{reason}: less than {sec}s since the last recovery, skipping",
  "{time} {ver}{app} 异常码 {code}": "{time} {ver}{app} exception code {code}",
- "{total} · 关键扩展核对 {count} 项": "{total} · {count} core extensions verified",
  "各版本目录内的 php.ini（CLI 与 FastCGI 共用）": "php.ini inside each version directory (shared by CLI and FastCGI)"
 }

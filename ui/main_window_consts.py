@@ -3,6 +3,6 @@
 from core.config import IS_WIN
 from core.i18n import t
 
-APP_TITLE = t("phpvm · PHP 版本管理器")
+APP_TITLE = t("Gearbox · PHP 版本管理器")
 
 CLI_PREFIX = "CMD php" if IS_WIN else t("终端 php")

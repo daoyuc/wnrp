@@ -28,7 +28,7 @@ HOSTS_REF = "hosts.phpvm.txt"
 
 
 def _managed_block(text: str) -> str:
-    """截取 hosts 中 phpvm 托管块（供导出为参考文本）。"""
+    """截取 hosts 中 Gearbox 托管块（供导出为参考文本）。"""
     lines: list[str] = []
     inside = False
     for raw in text.splitlines():
@@ -168,7 +168,7 @@ def restore_bundle(src: str, config: Config | None = None,
     with z:
         names = set(z.namelist())
         if MANIFEST not in names:
-            return {"ok": False, "message": t("不是有效的 phpvm 备份（缺少 manifest.json）。")}
+            return {"ok": False, "message": t("不是有效的 Gearbox 备份（缺少 manifest.json）。")}
         try:
             manifest = json.loads(z.read(MANIFEST).decode("utf-8"))
         except (ValueError, UnicodeDecodeError) as e:

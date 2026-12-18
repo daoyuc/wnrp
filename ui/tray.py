@@ -214,7 +214,7 @@ class TrayIcon:
     def _popup_menu(self):
         """每次右键重建菜单（动态反映运行状态），弹完后统一销毁。
 
-        固定头尾：显示 phpvm / 退出；中间由 menu_builder 动态生成。
+        固定头尾：显示 Gearbox / 退出；中间由 menu_builder 动态生成。
         """
         try:
             items = self.menu_builder() if self.menu_builder else []
@@ -247,7 +247,7 @@ class TrayIcon:
             cmd_map[cmd] = item.get("cmd")
             user32.AppendMenuW(hmenu, flags, cmd, item.get("label", ""))
 
-        user32.AppendMenuW(menu, MF_STRING, MENU_SHOW, t("显示 phpvm"))
+        user32.AppendMenuW(menu, MF_STRING, MENU_SHOW, t("显示 Gearbox"))
         if items:
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
             for item in items:
