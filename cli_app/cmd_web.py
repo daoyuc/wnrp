@@ -511,13 +511,17 @@ def cmd_site_create(a, r: Result) -> Result:
         if content is None:
             return r.fail((cert_res or {}).get("message", "配置渲染失败"),
                           cert=cert_res or {})
+        blocked = vm.write_blocker()
         r.data = {"dry_run": True, "template": tpl["key"], "domains": doms,
                   "docroot": docroot, "port": port, "php": php_name,
                   "socket": socket, "conf": conf,
                   "path": os.path.join(vm.vhost_dir, conf),
                   "hosts": [d for d in doms if not d.startswith("*.")],
-                  "content": content}
+                  "content": content,
+                  "writable": not bool(blocked)}
         r.say(f"[dry-run] 将写入 {os.path.join(vm.vhost_dir, conf)}")
+        if blocked:
+            r.note(blocked)
         r.say(content)
         return r
 

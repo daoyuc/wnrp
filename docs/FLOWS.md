@@ -142,6 +142,8 @@ NginxManager.mode == "system"（PATH 上的发行版 nginx）
        其它：  available=<prefix>/vhost（与开发机一致）
 
 site create / write_vhost
+  → 先检查 available_dir（Debian 另查 enabled_dir）是否可写；不可写则说明当前用户、路径与所需写权限
+  → `site create --dry-run` 仍返回将写入的配置，目录不可写时把同一说明放进 warnings
   → 写入 available_dir/<name>.conf
   → Debian：ensure_enabled_link（相对 symlink → sites-enabled）
   → include_status：认 sites-enabled / conf.d 为已覆盖

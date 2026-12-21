@@ -71,7 +71,7 @@ python3 cli.py mcp serve      # stdio + JSON-RPC 2.0，供 Claude / Cursor 等 M
 ```bash
 # 建站（推荐：先预览再落盘）
 python3 cli.py site create --domain app.test --root ~/wnrp/www/app \
-    --template laravel --php php82 --dry-run
+    --template laravel --php php82 --dry-run   # 目录不可写时仍成功，warnings 说明当前用户与路径
 python3 cli.py site create --domain app.test --root ~/wnrp/www/app \
     --template laravel --php php82 --hosts          # 写 vhost → 补 include → nginx -t → hosts → 重载
 

@@ -7,7 +7,17 @@ import os
 import tempfile
 import unittest
 
-from core.vhost_manager import (VhostManager, nginx_path, safe_conf_base, valid_domain)
+from unittest import mock
+
+from core.vhost_manager import (
+    VhostManager,
+    current_account,
+    directory_writable,
+    nginx_path,
+    safe_conf_base,
+    valid_domain,
+    write_permission_message,
+)
 from tests.fakes import FAILED, SUCCESS, FakeConfig, make_layout, read
 
 CONF_TWO_SITES = """server {
@@ -137,6 +147,56 @@ class VhostManagerTest(unittest.TestCase):
     def test_sync_port_reports_unchanged_port(self):
         results = self.vm.sync_port(9000, 9000)
         self.assertTrue(all(r["ok"] for r in results), results)
+
+
+class WritePermissionTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = self.dir.name
+        self.ng = make_layout(self.root)
+        self.vm = VhostManager(FakeConfig({"php82": 9000}))
+        self.vm.nginx = self.ng
+        self.conf = os.path.join(self.ng.vhost_dir, "app.test.conf")
+        with open(self.conf, "w", encoding="utf-8") as f:
+            f.write(CONF_TWO_SITES)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_writable_temp_dir(self):
+        self.assertTrue(directory_writable(self.ng.vhost_dir))
+        self.assertEqual(self.vm.write_blocker(), "")
+
+    def test_write_vhost_explains_unwritable_directory(self):
+        target = os.path.join(self.ng.vhost_dir, "new.test.conf")
+        with mock.patch("core.vhost_manager.directory_writable", return_value=False):
+            blocked = self.vm.write_blocker()
+            res = self.vm.write_vhost("new.test.conf", "server { listen 80; }\n")
+        self.assertTrue(blocked)
+        self.assertFalse(res["ok"], res)
+        self.assertEqual(res["message"], blocked)
+        self.assertIn(self.ng.vhost_dir, res["message"])
+        user = current_account()
+        if user:
+            self.assertIn(user, res["message"])
+        self.assertFalse(os.path.exists(target))
+
+    def test_set_site_php_explains_unwritable_directory(self):
+        with open(self.conf, encoding="utf-8") as f:
+            before = f.read()
+        with mock.patch("core.vhost_manager.directory_writable", return_value=False):
+            res = self.vm.set_site_php(self.conf, "app.test", 9085)
+        self.assertFalse(res["ok"], res)
+        self.assertIn(self.ng.vhost_dir, res["message"])
+        with open(self.conf, encoding="utf-8") as f:
+            self.assertEqual(f.read(), before)
+
+    def test_permission_message_names_user_and_path(self):
+        msg = write_permission_message("/etc/nginx/sites-available")
+        self.assertIn("/etc/nginx/sites-available", msg)
+        user = current_account()
+        if user:
+            self.assertIn(user, msg)
 
 
 if __name__ == "__main__":

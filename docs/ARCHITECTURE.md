@@ -182,6 +182,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 | `core/path_manager.py` | 终端 `php` 切换（Win 改用户 PATH 置顶；posix 写 shell rc 的 phpvm 块） |
 | `core/autostart.py` | Win 写 `HKCU\...\Run` 与「启动」目录 vbs；mac 写 LaunchAgent plist |
 | `core/nginx_manager.py` | Win `-p` 前缀模式 vs brew / 发行版 system 布局；vhost / 日志目录由生效配置推导。非 root 的发行版 `nginx -t` 若仅权限失败且语法已通过，视为通过（ADR 53） |
+| `core/vhost_manager.py` | 写站点 / 启用目录前检查当前用户可写性；不可写时说明用户、路径与所需写权限，不静默提权（ADR 53） |
 | `core/app_paths.py` | 数据目录可写性判定（包目录 → `~/.phpvm`） |
 | `core/theme.py` | 系统深浅色探测（注册表 / `defaults` / `gsettings`） |
 | `ui/tray.py` | 托盘仅 Windows 实现（macOS/Linux 以 Dock 驻留代替，`_init_tray` 直接返回） |
