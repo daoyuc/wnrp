@@ -12,6 +12,7 @@
 - include_status() 自动检测「生效 nginx.conf 是否 include 了站点目录」，
   ensure_include() 未覆盖时注入绝对路径 include（经备份，可回滚）。
 """
+import getpass
 import os
 import re
 
@@ -62,6 +63,48 @@ def safe_conf_base(domain: str) -> str:
 def nginx_path(p: str) -> str:
     """把路径转成 nginx 配置里要求的正斜杠写法。"""
     return p.replace("\\", "/")
+
+
+def current_account() -> str:
+    """当前进程用户名；取不到时返回空串。"""
+    try:
+        name = (getpass.getuser() or "").strip()
+        if name:
+            return name
+    except Exception:  # noqa: BLE001 - 无登录名的环境仍继续报路径
+        pass
+    return (os.environ.get("USER") or os.environ.get("USERNAME") or "").strip()
+
+
+def directory_writable(path: str) -> bool:
+    """``path`` 或其最近已存在的父目录是否允许当前用户写入。"""
+    if not path:
+        return False
+    probe = os.path.abspath(path)
+    while probe and not os.path.exists(probe):
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            return False
+        probe = parent
+    try:
+        return os.path.isdir(probe) and os.access(probe, os.W_OK)
+    except OSError:
+        return False
+
+
+def write_permission_message(path: str) -> str:
+    """目录不可写时的说明：当前用户、路径、需要写权限。"""
+    user = current_account() or t("当前用户")
+    return t(
+        "当前用户 {user} 不能写入 {path}。需要该目录的写权限；"
+        "请让运维授权，或改用有权限的账号执行写入。",
+        user=user, path=path)
+
+
+def is_permission_error(err: BaseException) -> bool:
+    if isinstance(err, PermissionError):
+        return True
+    return isinstance(err, OSError) and getattr(err, "errno", None) in (1, 13)
 
 
 @dataclass
@@ -271,6 +314,20 @@ class VhostManager:
         except OSError:
             pass
 
+    def write_blocker(self) -> str:
+        """站点目录当前不可写时返回说明，可写则返回空串。"""
+        dirs = [self.vhost_dir] if self.vhost_dir else []
+        try:
+            enabled = self.nginx.enabled_dir or ""
+        except Exception:  # noqa: BLE001
+            enabled = ""
+        if enabled and enabled not in dirs:
+            dirs.append(enabled)
+        for directory in dirs:
+            if not directory_writable(directory):
+                return write_permission_message(directory)
+        return ""
+
     def write_vhost(self, filename: str, content: str) -> dict:
         """把站点配置写入站点目录/<filename>。
 
@@ -278,9 +335,15 @@ class VhostManager:
         Debian sites-enabled 布局还会确保 sites-enabled 下有相对 symlink。
         返回 {path, existed, backup, ok, message, enabled_link, link_changed}。
         """
-        self.ensure_vhost_dir()
         path = os.path.join(self.vhost_dir, filename)
         backup = None
+        existed = os.path.exists(path)
+        blocked = self.write_blocker()
+        if blocked:
+            return {"path": path, "existed": existed, "backup": backup,
+                    "ok": False, "message": blocked,
+                    "enabled_link": "", "link_changed": False}
+        self.ensure_vhost_dir()
         existed = os.path.exists(path)
         try:
             if existed:
@@ -288,15 +351,25 @@ class VhostManager:
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(content)
         except OSError as e:
+            message = (write_permission_message(self.vhost_dir)
+                       if is_permission_error(e) else t("写入失败：{err}", err=e))
             return {"path": path, "existed": existed, "backup": backup,
-                    "ok": False, "message": t("写入失败：{err}", err=e),
+                    "ok": False, "message": message,
                     "enabled_link": "", "link_changed": False}
         link_res = nl.ensure_enabled_link(self.nginx.layout, path)
         if not link_res.get("ok"):
+            enabled = ""
+            try:
+                enabled = self.nginx.enabled_dir or ""
+            except Exception:  # noqa: BLE001
+                enabled = ""
+            err = link_res.get("message") or ""
+            if enabled and not directory_writable(enabled):
+                message = write_permission_message(enabled)
+            else:
+                message = t("已写入配置，但启用 symlink 失败：{err}", err=err)
             return {"path": path, "existed": existed, "backup": backup,
-                    "ok": False,
-                    "message": t("已写入配置，但启用 symlink 失败：{err}",
-                                 err=link_res.get("message") or ""),
+                    "ok": False, "message": message,
                     "enabled_link": link_res.get("path") or "",
                     "link_changed": False}
         return {"path": path, "existed": existed, "backup": backup,
@@ -336,11 +409,16 @@ class VhostManager:
         if os.path.exists(target):
             return {"ok": False, "path": path,
                     "message": t("目标文件已存在，无法重命名：{path}", path=target)}
+        conf_dir = os.path.dirname(path) or path
+        if not directory_writable(conf_dir):
+            return {"ok": False, "path": path,
+                    "message": write_permission_message(conf_dir)}
         try:
             os.rename(path, target)
         except OSError as e:
-            return {"ok": False, "path": path,
-                    "message": t("重命名失败：{err}", err=e)}
+            message = (write_permission_message(conf_dir)
+                       if is_permission_error(e) else t("重命名失败：{err}", err=e))
+            return {"ok": False, "path": path, "message": message}
         output = (self.nginx.test_config() or "").strip()
         if output and "failed" in output.lower():
             try:
@@ -360,14 +438,21 @@ class VhostManager:
             return {"ok": True, "path": path, "message": t("站点已处于启用状态")}
         if not enabled and not currently:
             return {"ok": True, "path": path, "message": t("站点已处于禁用状态")}
+        enabled_dir = layout.enabled_dir or ""
+        if enabled_dir and not directory_writable(enabled_dir):
+            return {"ok": False, "path": path,
+                    "message": write_permission_message(enabled_dir)}
         if enabled:
             res = nl.ensure_enabled_link(layout, path)
         else:
             res = nl.remove_enabled_link(layout, path)
         if not res.get("ok"):
-            return {"ok": False, "path": path,
-                    "message": t("启用状态切换失败：{err}",
-                                 err=res.get("message") or "")}
+            err = res.get("message") or ""
+            if enabled_dir and not directory_writable(enabled_dir):
+                message = write_permission_message(enabled_dir)
+            else:
+                message = t("启用状态切换失败：{err}", err=err)
+            return {"ok": False, "path": path, "message": message}
         output = (self.nginx.test_config() or "").strip()
         if output and "failed" in output.lower():
             # 还原：启用失败则摘链，禁用失败则补回
@@ -427,6 +512,10 @@ class VhostManager:
             return {"ok": False, "backup": None,
                     "message": t("该站点没有 fastcgi_pass"
                                  "（静态 / 纯前端站点无需指定 PHP 版本）")}
+        conf_dir = os.path.dirname(path) or path
+        if not directory_writable(conf_dir):
+            return {"ok": False, "backup": None,
+                    "message": write_permission_message(conf_dir)}
         new_text = text
         for start, end, new_block in reversed(updates):
             new_text = new_text[:start] + new_block + new_text[end:]
@@ -436,8 +525,9 @@ class VhostManager:
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(new_text)
         except OSError as e:
-            return {"ok": False, "backup": backup,
-                    "message": t("写入失败：{err}", err=e)}
+            message = (write_permission_message(os.path.dirname(path) or path)
+                       if is_permission_error(e) else t("写入失败：{err}", err=e))
+            return {"ok": False, "backup": backup, "message": message}
         output = self.nginx.test_config()
         ok = "successful" in output.lower() and "failed" not in output.lower()
         if not ok:
@@ -543,11 +633,17 @@ class VhostManager:
             return {"changed": False, "ok": False,
                     "message": t("未在生效 nginx.conf 中找到 http 块，无法自动补 include"),
                     "backup": None}
+        conf_dir = os.path.dirname(self.main_conf) or self.main_conf
+        if not directory_writable(conf_dir):
+            return {"changed": False, "ok": False,
+                    "message": write_permission_message(conf_dir), "backup": None}
         try:
             backup = file_backup.backup(self.main_conf)
         except OSError as e:
+            message = (write_permission_message(conf_dir)
+                       if is_permission_error(e) else t("备份失败：{err}", err=e))
             return {"changed": False, "ok": False,
-                    "message": t("备份失败：{err}", err=e), "backup": None}
+                    "message": message, "backup": None}
         include_dir = nginx_path(self.vhost_dir)
         insert = (f"\n    # Gearbox: 自动加载站点目录 {include_dir} 下的配置\n"
                   f"    include {include_dir}/*.conf;\n")
@@ -556,8 +652,10 @@ class VhostManager:
             with open(self.main_conf, "w", encoding="utf-8", newline="") as f:
                 f.write(new_text)
         except OSError as e:
+            message = (write_permission_message(conf_dir)
+                       if is_permission_error(e) else t("写入失败：{err}", err=e))
             return {"changed": False, "ok": False,
-                    "message": t("写入失败：{err}", err=e), "backup": backup}
+                    "message": message, "backup": backup}
         return {"changed": True, "ok": True,
                 "message": t("已自动在 http 块补上 include {path}/*.conf", path=include_dir),
                 "backup": backup}

@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from core import i18n as _i18n
+from core.config import IS_WIN
 from core.nginx_manager import (
     NginxManager,
     _nonroot_permission_test_ok,
@@ -109,6 +110,7 @@ class NginxManagerPidFileTest(_Lang):
         start.assert_not_called()
         self.assertIn("平滑重载", msg)
 
+    @unittest.skipIf(IS_WIN, "Windows 的 site_base 固定走 prefix/conf")
     def test_pid_path_reads_system_layout_main_conf(self):
         """发行版布局主配置在 prefix/nginx.conf，不在 prefix/conf/nginx.conf。"""
         with open(os.path.join(self.tmp, "nginx.conf"), "w", encoding="utf-8") as fh:

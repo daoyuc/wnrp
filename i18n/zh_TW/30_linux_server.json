@@ -7,5 +7,7 @@
  "启用状态切换失败：{err}": "啟用狀態切換失敗：{err}",
  "该站点没有 fastcgi_pass（静态 / 纯前端站点无需指定 PHP 版本）": "該站點沒有 fastcgi_pass（靜態 / 純前端站點無需指定 PHP 版本）",
  "发行版布局（{kind}）下主配置应已 include {path}；Gearbox 不自动改发行版 nginx.conf，请运维确认 include 后重试": "發行版佈局（{kind}）下主設定應已 include {path}；Gearbox 不自動改發行版 nginx.conf，請運維確認 include 後重試",
- "未指定 PHP 端口或 socket": "未指定 PHP 連接埠或 socket"
+ "未指定 PHP 端口或 socket": "未指定 PHP 連接埠或 socket",
+ "当前用户": "目前使用者",
+ "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": "目前使用者 {user} 不能寫入 {path}。需要該目錄的寫入權限；請讓維運授權，或改用有權限的帳號執行寫入。"
 }

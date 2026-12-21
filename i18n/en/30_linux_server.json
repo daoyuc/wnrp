@@ -7,5 +7,7 @@
  "启用状态切换失败：{err}": "Failed to toggle enable state: {err}",
  "该站点没有 fastcgi_pass（静态 / 纯前端站点无需指定 PHP 版本）": "This site has no fastcgi_pass (static / frontend-only sites do not need a PHP version)",
  "发行版布局（{kind}）下主配置应已 include {path}；Gearbox 不自动改发行版 nginx.conf，请运维确认 include 后重试": "Under distro layout ({kind}), the main config should already include {path}; Gearbox will not rewrite distro nginx.conf — confirm the include and retry",
- "未指定 PHP 端口或 socket": "No PHP port or socket specified"
+ "未指定 PHP 端口或 socket": "No PHP port or socket specified",
+ "当前用户": "current user",
+ "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": "Current user {user} cannot write to {path}. That directory needs write permission; ask operations to grant it, or run the write as an account that already has it."
 }

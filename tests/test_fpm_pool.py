@@ -93,8 +93,25 @@ class ApplyClearTest(unittest.TestCase):
             config=self.cfg, site_key="app.test", php_name="php82",
             vhost_path=self.conf, server_name="app.test", dry_run=True)
         self.assertTrue(res["ok"] and res["dry_run"])
+        self.assertTrue(res.get("writable"))
         self.assertFalse(os.path.exists(res["pool_file"]))
         self.assertIn("127.0.0.1:9000", read(self.conf))
+
+    def test_write_explains_unwritable_pool_dir(self):
+        with mock.patch("core.fpm_pool.directory_writable", return_value=False):
+            dry = fp.apply_pool(
+                config=self.cfg, site_key="app.test", php_name="php82",
+                vhost_path=self.conf, server_name="app.test", dry_run=True)
+            res = fp.apply_pool(
+                config=self.cfg, site_key="app.test", php_name="php82",
+                vhost_path=self.conf, server_name="app.test")
+        self.assertTrue(dry["ok"] and dry["dry_run"])
+        self.assertFalse(dry.get("writable"))
+        self.assertTrue(dry.get("notes"))
+        self.assertIn(self.pool_dir, dry["notes"][0])
+        self.assertFalse(res["ok"], res)
+        self.assertIn(self.pool_dir, res["message"])
+        self.assertFalse(os.path.exists(os.path.join(self.pool_dir, "phpvm-app.test.conf")))
 
     def test_off_backend_rejects(self):
         self.cfg.set_setting("fpm_pool_backend", "off")

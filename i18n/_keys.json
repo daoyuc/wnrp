@@ -7615,6 +7615,18 @@
    "ui/dialogs.py"
   ]
  },
+ "当前用户": {
+  "count": 1,
+  "files": [
+   "core/vhost_manager.py"
+  ]
+ },
+ "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": {
+  "count": 1,
+  "files": [
+   "core/vhost_manager.py"
+  ]
+ },
  "当前目录及上层未找到 {name}": {
   "count": 1,
   "files": [
