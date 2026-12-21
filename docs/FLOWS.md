@@ -146,6 +146,8 @@ site create / write_vhost
   → Debian：ensure_enabled_link（相对 symlink → sites-enabled）
   → include_status：认 sites-enabled / conf.d 为已覆盖
   → 发行版布局未覆盖时 ensure_include **只报告、不改** nginx.conf
+  → `nginx -t`：非 root 时 pid / 日志 / 特权端口的 Permission denied
+     在语法已通过的前提下不视为配置失败（ADR 53）
 
 PhpManager.scan_versions 额外扫 /usr/sbin/php-fpm*
   → backend=fpm + socket=/run/php/phpX.Y-fpm.sock

@@ -57,7 +57,7 @@ class GenerateIniTest(unittest.TestCase):
         body = self._read("php.ini")
         for line in FASTCGI_EXTRA:
             self.assertIn(line, body, "缺少 FastCGI 关键项：%s" % line)
-        self.assertLess(body.index("; ---------- phpvm FastCGI ----------"),
+        self.assertLess(body.index("; ---------- Gearbox FastCGI ----------"),
                         len(body) - 1, "附加块应位于文件末尾")
 
     def test_falls_back_to_minimal_ini(self):
