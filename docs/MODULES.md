@@ -46,7 +46,7 @@
 | 下载安装新版 PHP | `ui/download_dialog.py` | `php_installer.py`、`php_downloader.py` | 新版本目录 + `config.ports` | SHA-256 校验、防穿越解压、端口按 `9000+版本号` 推导；下载走多连接分块并行（服务器支持 Range 时自动启用，单流兜底），分片与单流均断点续传；目标已是 PHP 版本目录时**版本内升级**：整体替换文件、保留用户 `php.ini`、运行中拒绝；落盘失败或新版运行验证失败（`php -v` 失败 / 启动期扩展加载失败）**自动回滚**到旧版本，旧版模块清单缺失只给警告（`php_installer.probe_runtime`） |
 | 终端 `php` 版本切换 | 主窗口顶部下拉 / 对话框 | `path_manager.py` | Win 用户 PATH / posix shell rc | 仅影响新开的终端窗口 |
 | 版本自检 | `ui/dialogs.py` | `health_monitor.py` | — | 3 项：版本解析 / 关键扩展 / 配置加载 |
-| Nginx 启停 / 重载 / 配置检查 | `ui/nginx_panel.py` | `nginx_manager.py`、`nginx_conf.py` | nginx 进程；改 `nginx.conf` 前 `.bak` | 改配置后必须 `nginx -t` 通过才 reload，失败回滚 |
+| Nginx 启停 / 重载 / 配置检查 | `ui/nginx_panel.py` | `nginx_manager.py`、`nginx_conf.py` | nginx 进程；改 `nginx.conf` 前 `.bak` | 改配置后必须 `nginx -t` 通过才 reload，失败回滚。非 root 跑发行版 nginx 时，若语法已通过且 emerg 全是权限不足，视为检查通过（ADR 53） |
 | 站点映射 / 端口同步 / include 检测 | `ui/vhost_panel.py` | `vhost_manager.py` | `vhost/*.conf` + `.bak` | 只改目标 `server` 块；端口与 `config.ports` 强耦合 |
 | 站点搜索过滤 / 行操作扩展 | `ui/vhost_panel.py` | — | 只读（终端 / 复制 / 体检均不改配置） | 顶部搜索框实时过滤（域名 / root / 文件 / PHP / 端口 / 说明）；右键补「在终端打开、复制域名 / URL、体检此站点」 |
 | 既有站点一键 HTTPS | `ui/vhost_panel.py` 右键 / `site secure`（`unsecure`） | `site_service.secure_site/unsecure_site`、`site_templates.apply_https`、`cert_manager.py` | vhost（`.bak`）+ `<nginx>/SSL/` 证书 | 追加 / 移除 443 server 块，保留原站点规则；`nginx -t` 失败回滚 |
@@ -60,7 +60,7 @@
 | Adminer 数据库 GUI | `ui/main_window.py` 设置页 / `adminer` | `adminer.py` | `<数据目录>/adminer/index.php` + 站点配置 | 下载单文件 Adminer 并托管为 `adminer.test`；离线可「用户自备」；写库能力仅限本地开发 |
 | 新建站点向导 / HTTPS 证书 | `ui/site_wizard.py` | `site_service.py`、`site_templates.py`、`cert_manager.py` | vhost + hosts + 证书文件 | 5 步编排，任一步失败可整体回滚 |
 | hosts 写入 / 移除 / 还原 | `ui/vhost_panel.py` 按钮、向导 | `hosts_manager.py` | 系统 hosts + `hosts.phpvm.bak` | 只动 `# >>> phpvm-managed >>>` 块；写入需提权 |
-| Redis 多实例管理 | `ui/redis_panel.py` | `redis_manager.py` | redis 进程 / 日志 | 危险命令需二次确认 |
+| Redis 多实例管理 | `ui/redis_panel.py` | `redis_manager.py` | redis 进程 / 日志 | 发现范围：WNRP `Redis*`、Homebrew keg，以及 posix 上 PATH / 常见路径的发行版 `redis-server`（ADR 53）；危险命令需二次确认 |
 | MySQL 实例管理 | `ui/mysql_panel.py` | `mysql_manager.py` | Windows 服务 / 进程 | 实例发现：环境根 `mysql*` + 自动探测（Windows 服务 bin 路径 / PATH / 常见安装位置）+ `settings.mysql_dirs` 显式指定，`bin` 目录自动上溯；服务模式启停需管理员，非管理员时禁用并提示；「刷新状态」会重新发现实例 |
 | 数据库连接与只读浏览 / 读写（MySQL / SQLite） | `ui/db_panel.py`（行编辑、写确认）、`ui/db_editor.py`（读写徽标）/ `db` 命令组（`write sql`、`row update/delete`） | `core/db/`（`store`、`audit`、`mysql_cli`、`sqlite_file`、`sql_guard`、`writes`、`facade`） | `db_connections.json`（凭据，0600）+ `<数据目录>/db_audit/*.jsonl` | 连接 CRUD（面板对话框 / CLI `--password-stdin`）；只读：库 / 表 / 列 / 筛选分页 / 受控自由 SQL / 审计浏览；读写模式按连接开启（`access_mode`，默认 `readonly`，ADR 47）：写入只经 `facade._run_write`，先写审计再执行，DML only、无 DDL；凭据与审计不进备份包（ADR 28）；模块 key=`db`，站点组 |
 | SQLite 只读查询 | `ui/sqlite_panel.py` | `sqlite_manager.py` | `settings.sqlite_last_db` | 只读（mode=ro + query_only + 关键字白名单）；统一浏览亦可走 `db` 面板 / 命令组（ADR 28） |

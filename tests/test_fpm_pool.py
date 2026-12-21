@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from core import fpm_pool as fp
+from core.config import IS_WIN
 from core.vhost_manager import VhostManager
 from tests.fakes import FakeConfig, SUCCESS, make_layout, read
 
@@ -30,6 +31,7 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(fp.backend(cfg), "off")
 
 
+@unittest.skipIf(IS_WIN, "Windows 不支持系统 PHP-FPM pool 文件后端")
 class ApplyClearTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -61,8 +63,13 @@ class ApplyClearTest(unittest.TestCase):
                 "}\n"
             )
         self.ng.test_output = SUCCESS
+        # apply_pool / clear_pool 内部会新建 VhostManager，必须挂上假 nginx，
+        # 否则 Linux CI 会打到发行版 /etc/nginx 或缺失的 WNRP nginx。
+        self._vm_patch = mock.patch.object(fp, "VhostManager", return_value=self.vm)
+        self._vm_patch.start()
 
     def tearDown(self):
+        self._vm_patch.stop()
         self.tmp.cleanup()
 
     def test_apply_writes_pool_and_switches_fastcgi(self):

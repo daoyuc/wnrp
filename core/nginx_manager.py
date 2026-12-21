@@ -21,6 +21,38 @@ from .i18n import t
 # Windows / 自定义目录布局
 ROOT_NGINX = os.path.join(WNRP_ROOT, "nginx")
 
+#: nginx -t 的 emerg 行（含时间戳前缀）
+_RE_EMERG = re.compile(r"\[emerg\]", re.I)
+
+
+def _nonroot_permission_test_ok(code: int, text: str) -> bool:
+    """非 root 跑发行版 ``nginx -t`` 时，配置语法已通过、失败只因权限。
+
+    Debian/Ubuntu 上普通用户执行 ``nginx -t`` 会依次撞上
+    ``/run/nginx.pid``、``/var/log/nginx/*.log``、绑定 80 端口的
+    ``Permission denied``。语法本身是过的（输出含 ``syntax is ok``），
+    真正以 root / systemd 拉起时 ``sudo nginx -t`` 也能通过。把这类
+    结果当成配置失败会让建站 / 切 PHP / 配额写入全部回滚。
+    """
+    if code == 0:
+        return False
+    low = (text or "").lower()
+    if "syntax is ok" not in low:
+        return False
+    emerg = [ln for ln in (text or "").splitlines() if _RE_EMERG.search(ln)]
+    if not emerg:
+        return False
+    return all("permission denied" in ln.lower() or "(13:" in ln for ln in emerg)
+
+
+def _syntax_ok_success_text(main_conf: str) -> str:
+    """给依赖 ``successful`` / 不含 ``failed`` 的调用方一条可通过的校验文本。"""
+    path = main_conf or "nginx.conf"
+    return (
+        f"nginx: the configuration file {path} syntax is ok\n"
+        f"nginx: configuration file {path} test is successful"
+    )
+
 
 def _locate_nginx() -> tuple[str, str, str]:
     """返回 (exe, 配置目录/前缀, mode)。mode: 'root'（WNRP 布局，用 -p）| 'brew'。"""
@@ -293,15 +325,20 @@ class NginxManager:
         return t("Nginx 重载失败且重启未成功：{text}", text=text or t("未知错误"))
 
     def _pid_path(self) -> str:
-        """nginx 实际使用的 pid 文件路径（来自 nginx.conf 的 pid 指令，缺省 <prefix>/logs/nginx.pid）。"""
-        directive = "logs/nginx.pid"  # nginx 编译期默认
-        conf = os.path.join(self.prefix, "conf", "nginx.conf")
+        """nginx 实际使用的 pid 文件路径（来自生效 nginx.conf 的 pid 指令）。
+
+        缺省：root / Windows 布局为 ``<prefix>/logs/nginx.pid``；发行版 system
+        布局读的是 ``<prefix>/nginx.conf``（如 ``/etc/nginx/nginx.conf``），
+        不能再拼 ``conf/nginx.conf``，否则会落到不存在的路径。
+        """
+        directive = "/run/nginx.pid" if self.mode == "system" else "logs/nginx.pid"
+        conf = self.main_conf
         try:
             with open(conf, encoding="utf-8", errors="ignore") as fh:
                 for line in fh:
                     m = re.search(r"^\s*pid\s+(\S+);", line)
                     if m:
-                        directive = m.group(1)
+                        directive = m.group(1).strip("\"'")
                         break
         except OSError:
             pass
@@ -317,12 +354,21 @@ class NginxManager:
         except OSError:
             pass
 
-    def test_config(self) -> str:
+    def _run_config_test(self) -> tuple[int, str]:
+        """跑 ``nginx -t``，返回 ``(退出码, 合并后的输出)``。"""
         code, out, err_text = pu.run_cmd(self._cmd(["-t"]), timeout=10)
-        text = (out or err_text).strip()
+        text = "\n".join(p for p in (out, err_text) if p).strip()
+        return code, text
+
+    def test_config(self) -> str:
+        code, text = self._run_config_test()
+        if _nonroot_permission_test_ok(code, text):
+            return _syntax_ok_success_text(self.main_conf)
         return text or (t("配置检查通过") if code == 0 else t("配置检查失败"))
 
     def verify_config(self) -> tuple[int, str]:
         """返回 (退出码, 输出)：供写入配置后校验（区分于只回文本的 test_config）。"""
-        code, out, err_text = pu.run_cmd(self._cmd(["-t"]), timeout=10)
-        return code, (out or err_text).strip()
+        code, text = self._run_config_test()
+        if _nonroot_permission_test_ok(code, text):
+            return 0, _syntax_ok_success_text(self.main_conf)
+        return code, text

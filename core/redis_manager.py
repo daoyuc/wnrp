@@ -4,7 +4,8 @@
 约定：
 - 实例 = 含 redis-server（*.exe）的 Redis* 目录（Windows：C:\\wnrp\\Redis*，
   二进制在目录根；mac/Linux：WNRP_ROOT 下 Redis* 目录 + 自动发现 Homebrew
-  redis keg，二进制在 dir/bin）；
+  redis keg，二进制在 dir/bin）；Linux 还会认 PATH / 常见路径上的发行版
+  ``redis-server``（配置 ``/etc/redis/redis.conf`` 等）；
 - 端口从实例配置文件（redis.conf / redis.windows.conf）解析，默认 6379；
   目录内无配置时回退使用 brew 的 /opt/homebrew/etc/redis.conf；
 - 状态判定：进程名（redis-server）与 TCP 监听快照求交集，同端口多实例
@@ -14,6 +15,7 @@
 import glob
 import os
 import re
+import shutil
 import time
 from dataclasses import dataclass
 
@@ -90,12 +92,53 @@ class RedisManager:
 
     def refresh_instances(self) -> list[RedisInstance]:
         self.instances = []
+        seen_servers: set[str] = set()
         for d in self._candidate_dirs():
             server = _locate_exe(d, SERVER_NAME)
             if not server:
                 continue
             self.instances.append(self._build_instance(d, server))
+            seen_servers.add(os.path.realpath(server))
+        sys_inst = self._system_posix_instance(seen_servers)
+        if sys_inst is not None:
+            self.instances.append(sys_inst)
         return self.instances
+
+    def _system_posix_instance(self, seen_servers: set[str]) -> RedisInstance | None:
+        """Linux 发行版 Redis：PATH 或常见路径上的 redis-server。"""
+        if IS_WIN:
+            return None
+        server = shutil.which(SERVER_NAME) or ""
+        if not server:
+            for cand in ("/usr/bin/redis-server", "/usr/sbin/redis-server",
+                         "/usr/local/bin/redis-server"):
+                if os.path.isfile(cand) and os.access(cand, os.X_OK):
+                    server = cand
+                    break
+        if not server:
+            return None
+        real = os.path.realpath(server)
+        if real in seen_servers:
+            return None
+        cli = shutil.which(CLI_NAME) or _locate_exe(os.path.dirname(server), CLI_NAME)
+        conf = ""
+        for path in ("/etc/redis/redis.conf", "/etc/redis.conf",
+                     "/usr/local/etc/redis.conf"):
+            if os.path.isfile(path):
+                conf = path
+                break
+        # Ubuntu 的 /etc/redis 对非 redis 用户不可读（0770），isfile 会失败；
+        # 目录在就记下发行版默认路径，端口读不到时回退 6379。
+        if not conf and os.path.isdir("/etc/redis"):
+            conf = "/etc/redis/redis.conf"
+        return RedisInstance(
+            name="redis",
+            dir=os.path.dirname(server) or server,
+            server=server,
+            cli=cli,
+            conf=conf,
+            port=self._read_port(conf) if conf else 6379,
+        )
 
     def _build_instance(self, d: str, server: str) -> RedisInstance:
         cli = _locate_exe(d, CLI_NAME)

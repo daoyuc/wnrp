@@ -10,7 +10,11 @@ import unittest
 from unittest import mock
 
 from core import i18n as _i18n
-from core.nginx_manager import NginxManager
+from core.nginx_manager import (
+    NginxManager,
+    _nonroot_permission_test_ok,
+    _syntax_ok_success_text,
+)
 
 
 class _Lang(unittest.TestCase):
@@ -104,6 +108,63 @@ class NginxManagerPidFileTest(_Lang):
         stop.assert_not_called()
         start.assert_not_called()
         self.assertIn("平滑重载", msg)
+
+    def test_pid_path_reads_system_layout_main_conf(self):
+        """发行版布局主配置在 prefix/nginx.conf，不在 prefix/conf/nginx.conf。"""
+        with open(os.path.join(self.tmp, "nginx.conf"), "w", encoding="utf-8") as fh:
+            fh.write("pid /run/nginx.pid;\n")
+        m = NginxManager()
+        m.prefix = self.tmp
+        m.exe = "nginx"
+        m.mode = "system"
+        self.assertEqual(m.main_conf, os.path.join(self.tmp, "nginx.conf"))
+        self.assertEqual(m._pid_path(), os.path.normpath("/run/nginx.pid"))
+
+
+class NginxNonrootTestOutputTest(unittest.TestCase):
+    PERM_FAIL = (
+        '2026/12/21 15:33:01 [warn] 1#1: the "user" directive makes sense only '
+        "if the master process runs with super-user privileges, ignored\n"
+        "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\n"
+        '2026/12/21 15:33:01 [emerg] 1#1: open() "/run/nginx.pid" failed '
+        "(13: Permission denied)\n"
+        "nginx: configuration file /etc/nginx/nginx.conf test failed"
+    )
+
+    def test_permission_denied_after_syntax_ok_is_accepted(self):
+        self.assertTrue(_nonroot_permission_test_ok(1, self.PERM_FAIL))
+        text = _syntax_ok_success_text("/etc/nginx/nginx.conf")
+        self.assertIn("successful", text)
+        self.assertNotIn("failed", text)
+
+    def test_real_syntax_error_is_not_accepted(self):
+        bad = (
+            'nginx: [emerg] unexpected "}" in /etc/nginx/nginx.conf:12\n'
+            "nginx: configuration file /etc/nginx/nginx.conf test failed"
+        )
+        self.assertFalse(_nonroot_permission_test_ok(1, bad))
+
+    def test_bind_in_use_is_not_accepted(self):
+        busy = (
+            "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\n"
+            "nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)\n"
+            "nginx: configuration file /etc/nginx/nginx.conf test failed"
+        )
+        self.assertFalse(_nonroot_permission_test_ok(1, busy))
+
+    def test_manager_rewrites_permission_only_failure(self):
+        m = NginxManager()
+        m.exe = "nginx"
+        m.prefix = "/etc/nginx"
+        m.mode = "system"
+        with mock.patch("core.nginx_manager.pu.run_cmd",
+                        return_value=(1, "", self.PERM_FAIL)):
+            out = m.test_config()
+            code, verified = m.verify_config()
+        self.assertIn("successful", out.lower())
+        self.assertNotIn("failed", out.lower())
+        self.assertEqual(code, 0)
+        self.assertIn("successful", verified.lower())
 
 
 if __name__ == "__main__":
