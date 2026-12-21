@@ -329,7 +329,7 @@
 
 - **背景**：本地开发需要复现海底光缆故障一类的弱网（出口带宽极低、高延迟、严重丢包）。直接改系统网络会影响整机，且进程异常退出后可能把机器留在限速状态。
 - **决策**：① **默认站点模式**：`core/net_sim.py` 在 `127.0.0.1` 上提供 TCP 中继，把字节转到本机 nginx 的 80 / 443，保留 `Host` 与 TLS。访问地址为 `http://<域名>:<模拟端口>/`，域名只从 vhost 的 `server_name` 读取。不改系统网络，不需要管理员权限。② **丢包近似**：用户态不能丢弃单个 IP 包。站点模式按概率把一段数据额外延迟约一个重传间隔；丢包率不低于 20% 时，再按较小概率关闭连接以模拟超时。状态中写明这是近似。③ **系统模式**：macOS 用 `dnctl` pipe 与 pf 锚点 `phpvm_netsim`，应用前保存当前规则，恢复时重新载入；Linux 用默认路由网卡上的 `tc netem`，应用前保存 root qdisc 类型并在恢复时还原。Windows 系统模式返回不支持。④ **确认与时限**：系统模式 CLI 必须 `--yes`，并支持 `--dry-run`；GUI 先确认。默认 600 秒，最长 3600 秒。到期后恢复。启动 phpvm 或 CLI 时，若模拟已到期，或系统模式的看护进程已退出，则恢复并清理状态。`netsim restore` 可主动撤销。不在开机时自动开启系统模式。⑤ **提权范围**：仅 macOS 系统模式在用户确认后弹出管理员授权，命令只由已校验参数生成。这是对「提权只用于 hosts」的有限扩展。Linux 无权限时不提权，提示使用 sudo。
-- **影响**：面板 `ui/plugins/net_sim_panel.py` 与 CLI `netsim presets|status|start|stop|restore` 共用上述入口。运行期文件 `net_sim.json`、`net_sim.stop` 与 pf 快照不入库。`tests/test_net_sim.py` 覆盖参数校验、中继转发与限速、系统模式的确认与命令计划；测试不在本机真实启用系统模式。
+- **影响**：面板 `ui/plugins/net_sim_panel.py` 与 CLI `netsim presets|status|start|stop|restore` 共用上述入口。运行期文件 `net_sim.json`、`net_sim.stop` 与 pf 快照不入库。站点模式在 Windows 上探测 / 结束中继进程走 `process_utils`，因为 `os.kill(pid, 0)` 会直接结束进程，且没有 `waitpid` / `WNOHANG`。`tests/test_net_sim.py` 覆盖参数校验、中继转发与限速、系统模式的确认与命令计划；测试不在本机真实启用系统模式。
 
 ## 49. 网站入侵检测默认只读；隔离与封禁必须确认
 

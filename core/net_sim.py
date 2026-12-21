@@ -163,6 +163,10 @@ def pid_alive(pid) -> bool:
         return False
     if pid <= 0:
         return False
+    if sys.platform == "win32":
+        # Windows 的 os.kill(pid, 0) 会 TerminateProcess，不能当存活探测。
+        from . import process_utils
+        return process_utils.is_pid_alive(pid)
     try:
         os.kill(pid, 0)
     except OSError:
@@ -297,8 +301,24 @@ def recover_on_startup() -> None:
         pass
 
 
+def _reap(pid: int) -> None:
+    """posix 上回收已退出的子进程；Windows 没有 waitpid / WNOHANG。"""
+    waitpid = getattr(os, "waitpid", None)
+    flag = getattr(os, "WNOHANG", None)
+    if waitpid is None or flag is None:
+        return
+    try:
+        waitpid(pid, flag)
+    except (OSError, ChildProcessError):
+        pass
+
+
 def _terminate(pid: int) -> None:
     if pid <= 0:
+        return
+    if sys.platform == "win32":
+        from . import process_utils
+        process_utils.kill_pid(pid)
         return
     try:
         os.kill(pid, signal.SIGTERM)
@@ -307,21 +327,13 @@ def _terminate(pid: int) -> None:
     for _ in range(30):
         if not pid_alive(pid):
             break
-        try:
-            waited, _status = os.waitpid(pid, os.WNOHANG)
-            if waited == pid:
-                break
-        except (OSError, ChildProcessError):
-            pass
+        _reap(pid)
         time.sleep(0.1)
     try:
         os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
     except OSError:
         pass
-    try:
-        os.waitpid(pid, os.WNOHANG)
-    except (OSError, ChildProcessError):
-        pass
+    _reap(pid)
 
 
 def _spawn(module_args: list[str]) -> subprocess.Popen:

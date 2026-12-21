@@ -222,6 +222,10 @@ class SystemPlanTest(unittest.TestCase):
             net_sim_system.saved_qdisc_kind("qdisc fq_codel 0: root refcnt 2"),
             "fq_codel")
 
+    def test_pid_alive_sees_current_process(self):
+        self.assertTrue(net_sim.pid_alive(os.getpid()))
+        self.assertFalse(net_sim.pid_alive(0))
+
     def test_linux_restore_recreates_previous_qdisc(self):
         calls = []
 
@@ -230,7 +234,8 @@ class SystemPlanTest(unittest.TestCase):
             return 0, ""
 
         with mock.patch.object(net_sim_system, "_run", side_effect=fake_run), \
-                mock.patch.object(net_sim_system.os, "geteuid", return_value=0):
+                mock.patch.object(net_sim_system.os, "geteuid",
+                                  return_value=0, create=True):
             result = net_sim_system.restore_linux(
                 {"iface": "eth0", "previous_qdisc": "fq_codel"})
         self.assertTrue(result["ok"])
