@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from core import nginx_layout as nl
+from core.config import IS_WIN
 from core.nginx_manager import NginxManager
 from core.vhost_manager import VhostManager
 from tests.fakes import FakeConfig, SUCCESS, read
@@ -67,6 +68,7 @@ class SymlinkEnableTest(unittest.TestCase):
             self.assertFalse(nl.is_site_enabled(layout, conf))
 
 
+@unittest.skipIf(IS_WIN, "Windows 的 site_base 固定走 prefix/conf，发行版 include 探测只在 posix system 布局上成立")
 class DistroIncludeTest(unittest.TestCase):
     def test_sites_enabled_include_counts_as_covered(self):
         with tempfile.TemporaryDirectory() as root:

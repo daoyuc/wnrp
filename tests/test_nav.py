@@ -141,9 +141,12 @@ class SideNavTest(unittest.TestCase):
     def test_keyboard_down_moves_selection(self):
         self.nav.select_key("php")
         self.root.update()
-        self.nav.canvas.focus_set()
-        self.nav.canvas.event_generate("<Down>")
+        self.nav.canvas.focus_force()
         self.root.update()
+        # Windows 上要把按键明确发给已聚焦的 Canvas，<Down> 才会走到绑定
+        self.nav.canvas.event_generate("<KeyPress-Down>")
+        for _ in range(5):
+            self.root.update()
         self.assertEqual(self.nav.current_key(), "redis")
 
     def test_restore_falls_back_to_first_page(self):
