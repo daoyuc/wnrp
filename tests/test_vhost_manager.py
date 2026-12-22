@@ -16,6 +16,8 @@ from core.vhost_manager import (
     nginx_path,
     safe_conf_base,
     valid_domain,
+    file_readable,
+    read_permission_message,
     write_permission_message,
 )
 from tests.fakes import FAILED, SUCCESS, FakeConfig, make_layout, read
@@ -197,6 +199,11 @@ class WritePermissionTest(unittest.TestCase):
         user = current_account()
         if user:
             self.assertIn(user, msg)
+
+    def test_unreadable_file_message(self):
+        self.assertFalse(file_readable(""))
+        msg = read_permission_message("/etc/redis/redis.conf")
+        self.assertIn("/etc/redis/redis.conf", msg)
 
 
 if __name__ == "__main__":

@@ -154,7 +154,10 @@ site create / write_vhost
 PhpManager.scan_versions 额外扫 /usr/sbin/php-fpm*
   → backend=fpm + socket=/run/php/phpX.Y-fpm.sock
   → 建站 / site php：fastcgi_pass unix:…（优先于 TCP 端口）
-  → start：无 systemd unit 则拒绝进程直管（提示配 service_units）
+  → 无 systemd 时，FPM 是否在跑看 php-fpm 进程，不看 config.ports 的 TCP 端口
+  → php check：FPM 用 php-fpm -v/-m，配置加载用同系列 CLI php -c php.ini -r
+  → 扩展列表读 conf.d / mods-available；不改发行版 mods
+  → start / stop：无 systemd unit 则拒绝进程直管（systemd 未运行时说明当前状态）
 ```
 
 **边界**：不是宝塔克隆 —— 不做 FTP / 防火墙 / cron / 一键装栈；远端继续走 SSH（ADR 24）。

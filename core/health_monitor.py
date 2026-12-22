@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from . import process_utils as pu
 from .config import IS_WIN
 from .i18n import t
-from .php_manager import PhpVersion
+from .php_manager import PhpVersion, _fpm_series_from_path
 
 _IS_DARWIN = sys.platform == "darwin"
 
@@ -346,18 +346,16 @@ class HealthMonitor:
     # ---------------------------- 版本自检 ---------------------------- #
     def self_check(self, v: PhpVersion) -> dict:
         """对指定版本执行自检，返回 {version, ini, ok, checks:[...]}。"""
-        exe = os.path.join(v.dir, "php.exe")
-        if not os.path.exists(exe):
-            exe = v.cgi
+        probe, loader = _self_check_binaries(v)
         checks: list[dict] = []
 
-        code, out, err = pu.run_cmd([exe, "-v"], timeout=20)
+        code, out, err = pu.run_cmd([probe, "-v"], timeout=20)
         first = (out or err).strip().splitlines()[0] if (out or err).strip() else ""
         ok_v = code == 0 and "PHP" in first
         checks.append({"name": t("PHP 版本"), "ok": ok_v,
                        "detail": first or (err.strip()[:200] or t("无法获取版本"))})
 
-        code, out, _ = pu.run_cmd([exe, "-m"], timeout=20)
+        code, out, _ = pu.run_cmd([probe, "-m"], timeout=20)
         modules = {m for m in re.findall(r"^([A-Za-z0-9_]+)$", out, re.M)}
         missing = [k for k in KEY_EXTENSIONS if k not in modules]
         checks.append({"name": t("关键扩展"), "ok": not missing,
@@ -365,7 +363,8 @@ class HealthMonitor:
                        else t("{count} 项全部就绪", count=len(KEY_EXTENSIONS))})
 
         ini_name = os.path.basename(v.ini)
-        code, out, err = pu.run_cmd([exe, "-c", v.ini, "-r", "echo 'OK';"], timeout=20)
+        # php-fpm 不接受 -r；配置加载改用同版本 CLI php -c <fpm php.ini>
+        code, out, err = pu.run_cmd([loader, "-c", v.ini, "-r", "echo 'OK';"], timeout=20)
         warn = err.strip()
         load_ok = code == 0 and "OK" in out and "Unable to load" not in warn
         detail = ""
@@ -383,6 +382,60 @@ class HealthMonitor:
             "ok": all(c["ok"] for c in checks),
             "checks": checks,
         }
+
+
+def _is_fpm_version(v: PhpVersion) -> bool:
+    if getattr(v, "backend", "") == "fpm":
+        return True
+    base = os.path.basename(getattr(v, "cgi", "") or "").lower()
+    return "fpm" in base
+
+
+def _php_cli_binary(v: PhpVersion) -> str:
+    """系统 PHP-FPM 对应的 CLI ``php``，找不到则返回空串。"""
+    series = _fpm_series_from_path(getattr(v, "cgi", "") or "")
+    cands: list[str] = []
+    if series:
+        cands.append(f"/usr/bin/php{series}")
+        cands.append(os.path.join(v.dir, f"php{series}"))
+    which = ""
+    try:
+        import shutil
+        which = shutil.which("php") or ""
+    except OSError:
+        which = ""
+    if which:
+        cands.append(which)
+    cands.append("/usr/bin/php")
+    seen: set[str] = set()
+    for path in cands:
+        if not path or path in seen:
+            continue
+        seen.add(path)
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return ""
+
+
+def _self_check_binaries(v: PhpVersion) -> tuple[str, str]:
+    """返回 ``(探测用可执行文件, 加载 php.ini 用的 CLI)``。
+
+    发行版 PHP-FPM 的 ``php-fpm -v`` / ``-m`` 可用，但 ``-r`` 会打出用法说明。
+    配置加载改走同系列的 ``php`` CLI。
+    """
+    win_php = os.path.join(v.dir, "php.exe")
+    posix_php = os.path.join(v.dir, "php")
+    if os.path.exists(win_php):
+        probe = win_php
+    elif os.path.exists(posix_php):
+        probe = posix_php
+    else:
+        probe = v.cgi
+    loader = probe
+    if _is_fpm_version(v):
+        probe = v.cgi or probe
+        loader = _php_cli_binary(v) or probe
+    return probe, loader
 
 
 def _g1(pattern: re.Pattern, text: str, default: str = "") -> str:

@@ -72,6 +72,13 @@ def _nginx_action(a, r: Result, action: str) -> Result:
     r.say(msg or f"nginx {action} 完成")
     r.say(f"当前状态：{'运行中' if running else '已停止'}"
           + (f"（PID {pids}）" if pids else ""))
+    failed = (
+        (action in ("start", "restart", "reload") and not running)
+        or (action == "stop" and running)
+    )
+    if failed:
+        return r.fail(msg or f"nginx {action} 失败",
+                      action=action, running=running, pids=pids)
     return r
 
 

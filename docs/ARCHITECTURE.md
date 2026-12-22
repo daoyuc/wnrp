@@ -178,11 +178,12 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 
 | 模块 | 差异内容 |
 |---|---|
-| `core/process_utils.py` | 进程/端口快照（Win `GetExtendedTcpTable` + `EnumProcesses`；posix `lsof` / `ps`）、开终端、打开路径 |
+| `core/process_utils.py` | 进程/端口快照（Win `GetExtendedTcpTable` + `EnumProcesses`；posix `lsof` / `ps`）、开终端、打开路径。posix `ps` 命令行快照兼容 pid 前导空格（ADR 54） |
 | `core/net_sim.py` | 站点模式中继的存活探测与结束进程：Windows 走 `process_utils`，不用 `os.kill(pid, 0)` / `os.waitpid` |
 | `core/path_manager.py` | 终端 `php` 切换（Win 改用户 PATH 置顶；posix 写 shell rc 的 phpvm 块） |
 | `core/autostart.py` | Win 写 `HKCU\...\Run` 与「启动」目录 vbs；mac 写 LaunchAgent plist |
-| `core/nginx_manager.py` | Win `-p` 前缀模式 vs brew / 发行版 system 布局；vhost / 日志目录由生效配置推导。非 root 的发行版 `nginx -t` 若仅权限失败且语法已通过，视为通过（ADR 53） |
+| `core/nginx_manager.py` | Win `-p` 前缀模式 vs brew / 发行版 system 布局；vhost / 日志目录由生效配置推导。非 root 的发行版 `nginx -t` 若仅权限失败且语法已通过，视为通过；非 root 启动因权限失败时说明原因且不提权（ADR 53 / 54） |
+| `core/access_hint.py` | 当前用户对路径的读写检查与说明；独立模块，避免 nginx_manager 与 vhost_manager 互相引用（ADR 53 / 54） |
 | `core/vhost_manager.py` | 写站点 / 启用目录前检查当前用户可写性；不可写时说明用户、路径与所需写权限，不静默提权（ADR 53） |
 | `core/app_paths.py` | 数据目录可写性判定（包目录 → `~/.phpvm`） |
 | `core/theme.py` | 系统深浅色探测（注册表 / `defaults` / `gsettings`） |

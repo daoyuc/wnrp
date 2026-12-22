@@ -155,5 +155,34 @@ class StopMultiWorkerTest(_LangFixture):
         self.assertIn("未在运行", msg)
 
 
+class FpmNativeStatusTest(_LangFixture):
+    def test_fpm_running_follows_process_name_not_tcp_port(self):
+        pm = PhpManager(FakeConfig())
+        v = PhpVersion(name="php83", display="8.3.6", dir="/usr/sbin",
+                       cgi="/usr/sbin/php-fpm8.3", ini="", port=9083,
+                       backend="fpm", socket="/run/php/php8.3-fpm.sock")
+        with mock.patch.object(pm, "_systemd_unit", return_value=None), \
+                mock.patch.object(php_manager.pu, "get_process_cmd_snapshot",
+                                  return_value={42: "php-fpm: master process (/etc/php/8.3/fpm/php-fpm.conf)"}), \
+                mock.patch.object(php_manager.pu, "is_pid_alive_fast", return_value=True), \
+                mock.patch.object(php_manager.pu, "port_to_pid_fast", return_value=[]):
+            running, pid = pm.get_status(v)
+        self.assertTrue(running)
+        self.assertEqual(pid, 42)
+
+    def test_fpm_start_explains_missing_systemd(self):
+        pm = PhpManager(FakeConfig())
+        v = PhpVersion(name="php83", display="8.3.6", dir="/usr/sbin",
+                       cgi="/usr/sbin/php-fpm8.3", ini="", port=9083,
+                       backend="fpm", socket="/run/php/php8.3-fpm.sock")
+        with mock.patch.object(pm, "_systemd_unit", return_value=None), \
+                mock.patch("core.systemd_service.available", return_value=False), \
+                mock.patch("core.systemd_service.system_state", return_value="offline"):
+            with self.assertRaises(RuntimeError) as cm:
+                pm.start(v)
+        self.assertIn("offline", str(cm.exception))
+        self.assertIn("systemd", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

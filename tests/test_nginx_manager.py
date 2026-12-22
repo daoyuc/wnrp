@@ -168,6 +168,25 @@ class NginxNonrootTestOutputTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("successful", verified.lower())
 
+    def test_system_start_explains_permission_denied(self):
+        lang = _i18n.current_language()
+        _i18n.set_language("zh_CN")
+        self.addCleanup(lambda: _i18n.set_language(lang))
+        m = NginxManager()
+        m.exe = "/usr/sbin/nginx"
+        m.prefix = "/etc/nginx"
+        m.mode = "system"
+        with mock.patch.object(m, "_systemd_unit", return_value=None), \
+                mock.patch.object(m, "_ensure_exe", return_value=None), \
+                mock.patch.object(m, "get_status", return_value=(False, [])), \
+                mock.patch("core.nginx_manager.pu.run_cmd",
+                           return_value=(1, "", 'open() "/var/log/nginx/error.log" failed (13: Permission denied)')), \
+                mock.patch("core.nginx_manager.time.sleep"), \
+                mock.patch("core.nginx_manager.pu.invalidate_process_cache"):
+            msg = m.start()
+        self.assertIn("Permission denied", msg)
+        self.assertIn("不会提权", msg)
+
 
 if __name__ == "__main__":
     unittest.main()
