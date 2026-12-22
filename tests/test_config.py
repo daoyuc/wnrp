@@ -66,6 +66,8 @@ class ConfigAtomicTest(unittest.TestCase):
         fresh = Config(self.path)
         self.assertIn("sqlite", fresh.get_setting("disabled_modules"))
         self.assertIn("keymouse", fresh.get_setting("disabled_modules"))
+        self.assertIn("front_dev", fresh.get_setting("disabled_modules"))
+        self.assertIn("spa_pair", fresh.get_setting("disabled_modules"))
         kept = ["sqlite", "mail"]
         with open(self.path, "w", encoding="utf-8") as f:
             f.write('{"ports": {}, "settings": {"disabled_modules": ["sqlite", "mail"]}}')

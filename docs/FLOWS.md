@@ -427,6 +427,8 @@ CLI 对应 `repos list --only <substr>` / `repos show <name> --files 20`。
 
 **失败分支**：安全软件拦截全局键盘钩子 → 守护进程写 `daemon.log` 并退出，面板显示「后台未运行」+ 诊断提示；
 插件面板导入失败 → warn + 跳过该导航项；非 Windows → `supported()` 为 False，页面显示「当前平台不支持采集」而非报错。
+**TALL / SPA 只读检查**（ADR 55）：`front report` 看 `public/hot`、构建清单和回环端口；`pwa report` 只 GET 文档根里已有的 manifest / Service Worker；`workers list` 只读进程快照；`spa report` 只读 vhost 是否把 `/api` 反代到同项目 Laravel。四条路径都不启动进程、不改配置。
+
 **隐私**：只落 vkCode 与时间戳，不记录字符 / 输入文本 / 窗口标题 / 剪贴板，数据仅在本机且不上传。
 **排查现场**：`<数据目录>/plugins/keymouse/daemon.log` 是守护进程自己的日志（不写共享 `run_log.log`，避免多进程追加截断）。
 

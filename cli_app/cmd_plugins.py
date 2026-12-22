@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""插件管理与只读诊断插件命令：plugin / keymouse / launcher / insights / health / ports / errors / certs / repos。"""
+"""插件管理与只读诊断插件命令：plugin / keymouse / launcher / insights / health / ports / errors / certs / repos / front / pwa / workers / spa。"""
 import sys
 
 from core import modules, plugins
@@ -729,6 +729,87 @@ def cmd_keymouse_daemon(a, r: Result) -> Result:
     return r
 
 
+# --------------------------------------------------------------------------- #
+# front / pwa / workers / spa（只读开发态检查，不启动进程、不改配置）
+# --------------------------------------------------------------------------- #
+def cmd_front_report(a, r: Result) -> Result:
+    from core.plugins.front_dev import scan
+
+    data = scan.report(c.new_config(), only=getattr(a, "domain", "") or "")
+    r.data = data
+    if not data["total"]:
+        r.say(t("没有匹配的站点（检查 --domain 过滤）"))
+        return r
+    r.say(t("前端开发态 {n} 个站点：热更新 {hot} · 需处理 {issues}",
+            n=data["total"], hot=data["vite_dev"], issues=data["issues"]))
+    for it in data["sites"]:
+        live = " livewire" if it.get("livewire") else ""
+        labels = {
+            "vite_dev": t("Vite 热更新"),
+            "vite_stale": t("hot 文件残留"),
+            "built": t("已构建"),
+            "missing_assets": t("缺少前端产物"),
+            "no_vite": t("未使用 Vite"),
+            "static": t("静态站点"),
+        }
+        r.say(f"  {it['domain']:<28}{labels.get(it['mode'], it['mode'])}{live}")
+    return r
+
+
+def cmd_pwa_report(a, r: Result) -> Result:
+    from core.plugins.pwa_ready import scan
+
+    data = scan.report(c.new_config(), only=getattr(a, "domain", "") or "",
+                       scheme=getattr(a, "scheme", "http") or "http",
+                       timeout=getattr(a, "timeout", 2.0) or 2.0)
+    r.data = data
+    if not data["total"]:
+        r.say(t("没有发现带 manifest 或 Service Worker 的站点"))
+        return r
+    r.say(t("PWA 检查 {n} 个站点：就绪 {ready} · 需处理 {issues}",
+            n=data["total"], ready=data["ready"], issues=data["issues"]))
+    for it in data["sites"]:
+        notes = ",".join(it.get("issues") or []) or "ok"
+        r.say(f"  {it['domain']:<28}{notes}")
+    return r
+
+
+def cmd_workers_list(a, r: Result) -> Result:
+    from core.plugins.laravel_workers import scan
+
+    data = scan.report(c.new_config())
+    r.data = data
+    if not data["total"]:
+        r.say(t("没有发现带 artisan 的 Laravel 站点"))
+        return r
+    r.say(t("Laravel 项目 {n} 个：有进程 {running} · 进程总数 {processes}",
+            n=data["total"], running=data["running"],
+            processes=data["processes"]))
+    for it in data["sites"]:
+        r.say(f"  {it['domain']:<28}queue {it['queue']}  schedule {it['schedule']}")
+    for it in data.get("unmatched") or []:
+        r.note(t("未匹配到站点的进程：{pid} {kind}",
+                 pid=it.get("pid"), kind=it.get("kind")))
+    return r
+
+
+def cmd_spa_report(a, r: Result) -> Result:
+    from core.plugins.spa_pair import scan
+
+    data = scan.report(c.new_config(), only=getattr(a, "domain", "") or "")
+    r.data = data
+    if not data["total"]:
+        r.say(t("没有发现 SPA 站点"))
+        return r
+    r.say(t("SPA 配对 {n} 个站点：已配对 {paired} · 需处理 {issues}",
+            n=data["total"], paired=data["paired"], issues=data["issues"]))
+    for it in data["sites"]:
+        notes = ",".join(it.get("issues") or []) or "ok"
+        backend = it.get("backend") or "—"
+        r.say(f"  {it['domain']:<28}{backend:<24}{notes}")
+    return r
+
+
 def register_observe(sub) -> None:
     # insights（nginx access.log 聚合，只读）
     g = sub.add_parser("insights", help="访问日志聚合（只读解析 nginx access.log）",
@@ -820,6 +901,41 @@ def register_observe(sub) -> None:
     _p.add_argument("name", help="项目名（或路径）")
     _p.add_argument("--files", type=int, default=20,
                     help="最多列出多少个变更文件（默认 20，0 = 不列）")
+
+    # front（前端开发态：只读 hot / 构建清单 / 本机端口）
+    g = sub.add_parser("front", help="前端开发态（只读 Vite / 构建产物）",
+                       parents=[COMMON])
+    gs = g.add_subparsers(dest="action", metavar="<action>")
+    _p = _leaf(gs, "report", cmd_front_report, "front.report",
+               "检查站点当前走 Vite 热更新还是已构建产物")
+    _p.add_argument("--domain", default="", help="按域名或项目路径子串过滤")
+
+    # pwa（PWA 就绪：manifest / SW / 缓存头）
+    g = sub.add_parser("pwa", help="PWA 就绪（只读 manifest 与 Service Worker）",
+                       parents=[COMMON])
+    gs = g.add_subparsers(dest="action", metavar="<action>")
+    _p = _leaf(gs, "report", cmd_pwa_report, "pwa.report",
+               "检查站点的 manifest、Service Worker 与缓存策略")
+    _p.add_argument("--domain", default="", help="按域名子串过滤")
+    _p.add_argument("--scheme", choices=("http", "https"), default="http",
+                    help="探测协议（默认 http）")
+    _p.add_argument("--timeout", type=float, default=2.0,
+                    help="单次探测超时秒数（默认 2）")
+
+    # workers（Laravel 队列 / 调度：只读进程快照）
+    g = sub.add_parser("workers", help="Laravel 队列（只读进程列表）",
+                       parents=[COMMON])
+    gs = g.add_subparsers(dest="action", metavar="<action>")
+    _leaf(gs, "list", cmd_workers_list, "workers.list",
+          "列出 Laravel 项目对应的 queue / schedule 进程")
+
+    # spa（SPA 与 API 配对：只读 vhost）
+    g = sub.add_parser("spa", help="SPA 接口配对（只读 vhost 与站点目录）",
+                       parents=[COMMON])
+    gs = g.add_subparsers(dest="action", metavar="<action>")
+    _p = _leaf(gs, "report", cmd_spa_report, "spa.report",
+               "检查 SPA 站点是否把 /api 反代到对应后端")
+    _p.add_argument("--domain", default="", help="按域名子串过滤")
 
 
 def register_manage(sub) -> None:

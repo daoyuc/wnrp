@@ -74,6 +74,10 @@ DEFAULT_SETTINGS = {
         "project_launcher",
         "site_guard",
         "site_health",
+        "front_dev",
+        "pwa_ready",
+        "laravel_workers",
+        "spa_pair",
     ],
     "check_update_on_start": True,  # 启动时静默检查新版本（发现后仅状态栏提示）
     "skipped_version": "",          # 用户点过「跳过此版本」的版本号，启动检查不再提示

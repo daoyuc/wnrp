@@ -132,6 +132,10 @@ python3 cli.py insights report --file access.log --errors --json   # 只读 ngin
 python3 cli.py health sites --json                                  # 只列 vhost 域名，不发起请求
 python3 cli.py health probe --domain gmlbm --json                   # 只读 GET /，不跟随重定向
 python3 cli.py repos list --json                                    # 只读 git status / log，不 fetch
+python3 cli.py front report --json                                  # 只读 Vite / 构建产物，不启动 npm
+python3 cli.py pwa report --json                                    # 只探测 vhost 域名上已有的 manifest / SW
+python3 cli.py workers list --json                                  # 只读 queue / schedule 进程，不启停
+python3 cli.py spa report --json                                    # 只读 SPA 与 /api 反代，不改 vhost
 python3 cli.py repos show phpvm --files 10 --json                   # 单仓库详情与变更文件
 python3 cli.py launcher add --label "Dev server" --command "php -S 127.0.0.1:8000" --dry-run --json
 python3 cli.py launcher open --project demo --id php-v --dry-run --json

@@ -38,6 +38,7 @@
 | `diag` | 一键体检 / 502 诊断（只读） | `all` · `site` |
 | `env` | 输出全部服务快照（nginx / PHP / Redis / MySQL） | — |
 | `errors` | PHP 错误日志（只读尾部） | `report` |
+| `front` | 前端开发态（只读 Vite / 构建产物） | `report` |
 | `guard` | 网站入侵检测与防范 | `block` · `blocks` · `logs` · `purge` · `quarantine` · `restore` · `scan` · `unblock` |
 | `health` | 站点巡检（只读 HTTP(S) 探测 vhost 域名） | `probe` · `sites` |
 | `hosts` | hosts 映射管理 | `add` · `remove` · `restore` · `status` |
@@ -57,16 +58,19 @@
 | `plugin` | 内置插件管理 | `disable` · `enable` · `list` · `status` |
 | `ports` | 端口占用（只读 netstat / lsof） | `list` |
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
+| `pwa` | PWA 就绪（只读 manifest 与 Service Worker） | `report` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
+| `spa` | SPA 接口配对（只读 vhost 与站点目录） | `report` |
 | `sqlite` | SQLite 只读查询 | `columns` · `query` · `tables` |
 | `ssh` | SSH 主机、命令片段与远端文件 | `file`（`cat` · `get` · `ls` · `mkdir` · `put` · `rm` · `stat`） · `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
 | `tune` | 开发环境配置推荐（PHP / Nginx） | `apply` · `suggest` |
 | `update` | 软件更新 | `check` · `download` |
 | `version` | 输出版本与环境路径信息 | — |
+| `workers` | Laravel 队列（只读进程列表） | `list` |
 
 ## 分组与动作
 
@@ -253,6 +257,14 @@
 | `--only` |  |  | 按日志路径子串过滤 |
 | `--top` |  | 10 | 最多列出多少条聚合项 |
 | `--limit` |  | 200 | 最近错误保留条数（默认 200） |
+
+## `front` — 前端开发态（只读 Vite / 构建产物）
+
+### `front report` — 检查站点当前走 Vite 热更新还是已构建产物
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--domain` |  |  | 按域名或项目路径子串过滤 |
 
 ## `guard` — 网站入侵检测与防范
 
@@ -846,6 +858,16 @@
 |---|---|---|---|
 | `--path` |  |  | 项目配置路径或所在目录 |
 
+## `pwa` — PWA 就绪（只读 manifest 与 Service Worker）
+
+### `pwa report` — 检查站点的 manifest、Service Worker 与缓存策略
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--domain` |  |  | 按域名子串过滤 |
+| `--scheme` |  | http | 探测协议（默认 http） |
+| `--timeout` |  | 2.0 | 单次探测超时秒数（默认 2） |
+
 ## `redis` — Redis 管理
 
 ### `redis cmd` — 执行单条命令
@@ -1124,6 +1146,14 @@
 | `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
 | `--dry-run` |  |  | 只报告将做什么 |
 
+## `spa` — SPA 接口配对（只读 vhost 与站点目录）
+
+### `spa report` — 检查 SPA 站点是否把 /api 反代到对应后端
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--domain` |  |  | 按域名子串过滤 |
+
 ## `sqlite` — SQLite 只读查询
 
 ### `sqlite columns` — 查看表结构
@@ -1229,3 +1259,9 @@
 | `--dry-run` |  |  | 只报告将做什么 |
 
 ## `version` — 输出版本与环境路径信息
+
+## `workers` — Laravel 队列（只读进程列表）
+
+### `workers list` — 列出 Laravel 项目对应的 queue / schedule 进程
+
+（无参数）

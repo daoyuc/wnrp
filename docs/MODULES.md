@@ -11,7 +11,7 @@
 ```
 服务  总览(overview) │ PHP 版本管理(php,刚需) │ Nginx 管理(nginx,刚需) │ Redis 管理(redis) │ MySQL 管理(mysql)
 站点  站点映射(vhost,刚需) │ 数据库(db) │ SQLite 数据库(sqlite,新装默认关/已并入数据库)
-诊断  Nginx 日志(log) │ 邮件(mail) │ 运行日志(常驻，不受开关影响) │ 访问日志聚合(access_insights) │ 端口占用(port_scan) │ PHP 错误日志(php_errors) │ 证书到期(cert_watch) │ 弱网模拟(net_sim) │ 入侵检测(site_guard)
+诊断  Nginx 日志(log) │ 邮件(mail) │ 运行日志(常驻，不受开关影响) │ 访问日志聚合(access_insights) │ 端口占用(port_scan) │ PHP 错误日志(php_errors) │ 证书到期(cert_watch) │ 弱网模拟(net_sim) │ 入侵检测(site_guard) │ 前端开发态(front_dev) │ PWA 就绪(pwa_ready) │ Laravel 队列(laravel_workers) │ SPA 接口配对(spa_pair)
 其他  SSH 管理(ssh) │ 键鼠统计(keymouse) │ 项目启动器(project_launcher) │ 站点巡检(site_health) │ Git 工作区(git_status) │ 设置(settings) │ 关于(about)
 ```
 
@@ -100,6 +100,10 @@
 | 入侵检测（可疑文件 / 日志特征 / 隔离与封禁） | `ui/plugins/site_guard_panel.py` / `guard` 命令组 | `core/site_guard.py` | 数据目录 `site_guard/`（隔离文件、最近命中地址、封禁列表） | 扫描根只来自 vhost `root`；扫描和日志检查只读。隔离、恢复、删除和封禁需确认，CLI 需 `--yes`，并支持 `--dry-run`。封禁写入受管 nginx 片段，`nginx -t` 失败则回滚（ADR 49） |
 | 弱网模拟（低带宽 / 高延迟 / 丢包） | `ui/plugins/net_sim_panel.py` / `netsim` 命令组 | `core/net_sim.py`（站点模式 TCP 中继）、`core/net_sim_system.py`（系统模式整形与恢复） | 运行期 `net_sim.json`；上次选择写入 `settings.plugin_settings.net_sim` | 默认站点模式只监听 `127.0.0.1`，域名只来自 vhost；站点模式丢包为延迟近似。系统模式须确认（CLI `--yes`），默认 600 秒、最长 3600 秒，到期自动恢复；Windows 不支持系统模式。站点模式在 Windows 上用 `process_utils` 探测和结束中继进程（ADR 48） |
 | 证书到期（vhost `ssl_certificate` → 剩余天数 / 分级） | `ui/plugins/cert_watch_panel.py` / `certs` 命令组 | `core/plugins/cert_watch/watch.py` | 无（不落库、不写任何文件） | 只读 vhost 的 `ssl_certificate`（`$变量`跳过、相对路径按配置文件目录解析），用**系统 `openssl x509`** 取 `enddate` / `subject` / `issuer`；不联网、不续期、不内置 OpenSSL、找不到 openssl 报 `no_tool`；时间判断用 UTC 时间戳 + `strptime('%b %d %Y %H:%M:%S')`（显式处理双空格日期），不受 locale 影响；分级「已过期 / 7 天内 / 30 天内 / 正常」；双击只打开证书所在目录；无后台进程、自动刷新按 300s 节流（ADR 27） |
+| 前端开发态（Vite 热更新 / 已构建 / 产物缺失） | `ui/plugins/front_dev_panel.py` / `front` 命令组 | `core/plugins/front_dev/scan.py`、`core/plugins/vhost_sites.py` | 无（不落库、不写任何文件） | 只读 `public/hot`、Vite / Mix 清单和本机回环端口；`hot` 内容只用来解析端口，不把其中的 URL 交给浏览器；不启动 npm / Vite（ADR 55） |
+| PWA 就绪（manifest / Service Worker / 缓存头） | `ui/plugins/pwa_ready_panel.py` / `pwa` 命令组 | `core/plugins/pwa_ready/scan.py` | 无（不落库、不写任何文件） | 域名只来自 vhost；路径只来自文档根里实际存在的白名单文件名；只发 GET、不跟随重定向、不走系统代理（ADR 55） |
+| Laravel 队列（queue / schedule / horizon 进程） | `ui/plugins/laravel_workers_panel.py` / `workers` 命令组 | `core/plugins/laravel_workers/scan.py` | 无（不落库、不写任何文件） | 只读进程快照，按工作目录或命令行里的项目路径挂到带 `artisan` 的站点；不启动、不停止进程，不读 `.env`（ADR 55） |
+| SPA 接口配对（静态前端 ↔ Laravel `/api`） | `ui/plugins/spa_pair_panel.py` / `spa` 命令组 | `core/plugins/spa_pair/scan.py` | 无（不落库、不写任何文件） | 只读 vhost 文本与站点目录；同项目、路径包含或 `www.` / `api.` 域名才配对；不改 vhost（ADR 55） |
 
 > 跨模块约定：`core/*` 的全部 HTTPS 请求（PHP 版本/扩展列表、PHP 与 Adminer 下载、软件更新）
 > 统一经 `core/net_ssl.py::ssl_context()` 取 SSL 上下文 —— 系统默认根 + 仓库内置
@@ -129,6 +133,10 @@
 | `port_scan` | 端口占用 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响任何进程（本插件从不杀进程） |
 | `php_errors` | PHP 错误日志 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响日志文件本身（本插件从不清理日志） |
 | `cert_watch` | 证书到期 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响证书与站点（本插件从不续期） |
+| `front_dev` | 前端开发态 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响 Vite / 站点本身 |
+| `pwa_ready` | PWA 就绪 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响站点本身 |
+| `laravel_workers` | Laravel 队列 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响已在跑的 queue / schedule |
+| `spa_pair` | SPA 接口配对 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不改 vhost |
 | `ssh` | SSH 管理 | ❌ | 不建导航项、不实例化 `SshPanel`、不 import `core/ssh_manager`；已保存的主机与片段保留在 `ssh_hosts.json` / `settings.ssh_snippets`，`ssh` 命令组返回「模块已停用」错误 |
 
 插件的 key / 名称来自各 `core/plugins/<name>/` 的 `MANIFEST`，由 `core/modules.py` 在启动期自动并入
