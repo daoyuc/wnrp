@@ -614,8 +614,11 @@ def cmd_keymouse_status(a, r: Result) -> Result:
               + (t(" · 已暂停") if data.get("paused") else ""))
         perm = data.get("permission") or {}
         if perm.get("required"):
-            r.say(t("输入监控授权：{v}",
-                    v=t("已授权") if perm.get("granted") else t("未授权")))
+            granted = bool(perm.get("granted"))
+            label = t("已授权") if granted else t("未授权")
+            if data.get("running") and not granted:
+                label = t("未授权") + "（" + t("后台：{state}", state=t("运行中")) + "）"
+            r.say(t("输入监控授权：{v}", v=label))
     r.say(t("开机自启：{v}", v=t("是") if data.get("autostart") else t("否")))
     db = data.get("db") or {}
     r.say(t("统计库：{path}（{size} 字节）", path=db.get("path", ""),
@@ -753,8 +756,8 @@ def register_observe(sub) -> None:
     _p.add_argument("--domain", default="", help="按域名子串过滤")
     _p.add_argument("--scheme", choices=("http", "https"), default="http",
                     help="探测协议（默认 http）")
-    _p.add_argument("--timeout", type=float, default=5.0,
-                    help="单站点超时秒数（默认 5）")
+    _p.add_argument("--timeout", type=float, default=2.0,
+                    help="单站点超时秒数（默认 2）")
     _p.add_argument("--limit", type=int, default=0,
                     help="最多探测多少个站点（默认全部）")
 

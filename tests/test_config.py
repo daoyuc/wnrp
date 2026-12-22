@@ -61,6 +61,19 @@ class ConfigAtomicTest(unittest.TestCase):
         self.assertEqual(cfg2.get_setting("log_last_source"), "Nginx::error.log")
         self.assertEqual(cfg2.get_setting("mail_php"), "php82")
 
+    def test_new_install_disables_plugins_existing_key_kept(self):
+        from core.config import DEFAULT_SETTINGS
+        fresh = Config(self.path)
+        self.assertIn("sqlite", fresh.get_setting("disabled_modules"))
+        self.assertIn("keymouse", fresh.get_setting("disabled_modules"))
+        kept = ["sqlite", "mail"]
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write('{"ports": {}, "settings": {"disabled_modules": ["sqlite", "mail"]}}')
+        loaded = Config(self.path)
+        self.assertEqual(loaded.get_setting("disabled_modules"), kept)
+        self.assertNotEqual(loaded.get_setting("disabled_modules"),
+                            DEFAULT_SETTINGS["disabled_modules"])
+
 
 if __name__ == "__main__":
     unittest.main()

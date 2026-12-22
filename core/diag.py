@@ -234,16 +234,60 @@ def check_https_cert(entry: VhostEntry) -> DiagItem:
     )
 
 
+_ERROR_LOG_CACHE: dict[tuple, list[str] | None] = {}
+
+
+def _read_tail_lines(path: str, max_lines: int) -> list[str]:
+    """只读文件末尾若干行，避免对几百 MB 的 error.log 做全量 readlines。"""
+    max_lines = max(1, int(max_lines))
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        size = f.tell()
+        block = 8192
+        data = b""
+        while size > 0 and data.count(b"\n") <= max_lines:
+            step = min(block, size)
+            size -= step
+            f.seek(size)
+            data = f.read(step) + data
+            if size == 0:
+                break
+    text = data.decode("utf-8", errors="replace")
+    lines = text.splitlines()
+    return lines[-max_lines:]
+
+
+def _error_log_tail(logs_dir: str, max_lines: int) -> list[str] | None:
+    """同一进程内复用 error.log 尾部，避免 diag all 对每个站点重读一遍。"""
+    log_path = os.path.join(logs_dir, "error.log")
+    try:
+        st = os.stat(log_path)
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    key = (logs_dir, int(max_lines), stamp)
+    if key in _ERROR_LOG_CACHE:
+        return _ERROR_LOG_CACHE[key]
+    if stamp is None:
+        _ERROR_LOG_CACHE[key] = None
+        return None
+    try:
+        lines = _read_tail_lines(log_path, max_lines)
+    except OSError:
+        _ERROR_LOG_CACHE[key] = None
+        return None
+    _ERROR_LOG_CACHE[key] = lines
+    return lines
+
+
 def check_error_log(entry: VhostEntry, logs_dir: str, max_lines: int = 80) -> DiagItem:
     if not logs_dir:
         return DiagItem(t("错误日志"), LEVEL_SKIP, t("无日志目录，跳过"))
-    log_path = os.path.join(logs_dir, "error.log")
-    if not os.path.exists(log_path):
-        return DiagItem(t("错误日志"), LEVEL_SKIP, t("未找到 error.log，跳过"))
-    try:
-        with open(log_path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.readlines()[-max_lines:]
-    except OSError:
+    lines = _error_log_tail(logs_dir, max_lines)
+    if lines is None:
+        log_path = os.path.join(logs_dir, "error.log")
+        if not os.path.exists(log_path):
+            return DiagItem(t("错误日志"), LEVEL_SKIP, t("未找到 error.log，跳过"))
         return DiagItem(t("错误日志"), LEVEL_SKIP, t("无法读取 error.log，跳过"))
     domains = [d.lower() for d in entry.server_name.split()]
     hits = []

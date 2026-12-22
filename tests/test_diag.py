@@ -134,6 +134,14 @@ class DiagChecksTest(_ZhCN, unittest.TestCase):
         self.assertEqual(diag.check_error_log(_entry(server_name="app.test"),
                                              "/no/log/dir").level, diag.LEVEL_SKIP)
 
+        big_dir = tempfile.mkdtemp()
+        big_log = os.path.join(big_dir, "error.log")
+        with open(big_log, "w") as f:
+            f.write(("noise line\n" * 5000))
+            f.write("2026/01/01 00:00:00 [error] app.test 502 Bad Gateway\n")
+        it = diag.check_error_log(_entry(server_name="app.test"), big_dir, max_lines=8)
+        self.assertIn("502", it.detail)
+
 
 class DiagOrchestrateTest(_ZhCN, unittest.TestCase):
     def _dep(self, tmp, php_running=True):

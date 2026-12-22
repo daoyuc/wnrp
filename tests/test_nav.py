@@ -15,6 +15,8 @@ import unittest
 
 from tests import tk_support
 
+load_tests = tk_support.load_module_in_fresh_interpreter("tests.test_nav")
+
 try:
     import tkinter as tk
     from tkinter import ttk

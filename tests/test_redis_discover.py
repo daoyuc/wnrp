@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Redis 实例发现：WNRP / Homebrew 之外，Linux 还要认出⬇发行版 redis-server。"""
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -23,7 +24,14 @@ class SystemRedisDiscoverTest(unittest.TestCase):
             if os.path.isdir("/etc/redis"):
                 self.assertEqual(inst.conf, "/etc/redis/redis.conf")
         else:
-            self.assertEqual(mgr.instances, [])
+            # 空 WNRP 根仍可能发现 Homebrew redis keg；PATH 上的 redis-server
+            # 也会被 _system_posix_instance 认出来。只有两边都没有时才应为空。
+            which = shutil.which("redis-server")
+            if mgr.instances:
+                self.assertTrue(all(i.server for i in mgr.instances))
+            else:
+                self.assertFalse(which)
+                self.assertEqual(mgr.instances, [])
 
     def test_skips_system_redis_when_binary_missing(self):
         real_isfile = os.path.isfile

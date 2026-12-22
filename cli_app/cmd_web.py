@@ -22,11 +22,6 @@ from core import (
 )
 from core.config import Config
 from core.i18n import t
-from core.mysql_manager import MysqlManager
-from core.nginx_manager import NginxManager
-from core.php_manager import PhpManager
-from core.redis_manager import RedisManager
-from core.vhost_manager import nginx_path, safe_conf_base, valid_domain
 from . import common as c
 from .common import (
     COMMON,
@@ -249,6 +244,9 @@ def cmd_project_apply(a, r: Result) -> Result:
         project = project_config.load_project(path)
     except project_config.ProjectConfigError as e:
         return r.fail(str(e))
+    from core.mysql_manager import MysqlManager
+    from core.nginx_manager import NginxManager
+    from core.redis_manager import RedisManager
     cfg = c.new_config()
     res = project_config.apply_project(
         project, cfg, c.new_vhost_manager(cfg), _php_manager(cfg),
@@ -342,6 +340,8 @@ def _emit_diag(r: Result, entry, items) -> None:
 
 def _ready_deps(cfg):
     """构造诊断所需的就绪数据（站点 / PHP 版本 / nginx 状态），避免每个站点重复扫描。"""
+    from core.nginx_manager import NginxManager
+    from core.php_manager import PhpManager
     vm = c.new_vhost_manager(cfg)
     pm = PhpManager(cfg)
     pm.scan_versions()
@@ -408,6 +408,7 @@ def _plan_site(a, r: Result):
     if not doms:
         r.fail("请提供 --domain（可多个，空格分隔）")
         return None
+    from core.vhost_manager import nginx_path, safe_conf_base, valid_domain
     bad = [d for d in doms if not valid_domain(d)]
     if bad:
         r.fail("域名不合法：" + "、".join(bad))

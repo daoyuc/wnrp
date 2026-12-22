@@ -82,7 +82,7 @@
 | 打包与发布 | `packaging/build.py`、`packaging/phpvm.iss` | `.github/workflows/release.yml` | `dist/` | 打 tag 自动构建双平台并发布 Release |
 | 状态栏整机内存槽位 | 主窗口底部状态栏（`ui/main_window_monitor.py::MonitorMixin._refresh_memory()`） | `core/system_memory.py` | 只读（不写文件、不缓存进程状态） | Windows `GlobalMemoryStatusEx` / Linux `/proc/meminfo` / macOS `sysctl`+`vm_stat`；每 8s 由 worker 采集、只经 `_post()` 回主线程写 `StringVar`；取不到显示「内存 —」而非报错；与 `core/resource_monitor.py` 的「phpvm 管理进程 RSS/CPU」不是一回事 |
 | 插件框架（发现 / 开关 / 设置 / 后台拉起） | 设置页「功能模块」（自动并入） | `core/plugins/__init__.py`、`base.py`、`settings.py`、`core/modules.py` | `settings.disabled_modules`、`settings.plugin_settings` | 内置目录只声明 `MANIFEST: PluginSpec`，`pkgutil` + `importlib` 发现；单插件导入失败只 warn、不阻断启动；设置页与启动快照无需各写一遍枚举 |
-| 键鼠统计（今日 / 本周 / 本月 / 本年 / 全部） | `ui/plugins/keymouse_panel.py` / `plugin`、`keymouse` 命令组 | `core/plugins/keymouse/`（`collector`、`store`、`stats`、`daemon`、`keymap`） | `<数据目录>/plugins/keymouse/stats.db` + `daemon.*` / `paused` | 独立守护进程写库，GUI / CLI 只读 `mode=ro`；Windows / macOS 采集（macOS 需「输入监控」授权）；只落 vkCode + 时间戳；插件停用后守护进程 ≤60s 自行退出 |
+| 键鼠统计（今日 / 本周 / 本月 / 本年 / 全部） | `ui/plugins/keymouse_panel.py` / `plugin`、`keymouse` 命令组 | `core/plugins/keymouse/`（`collector`、`store`、`stats`、`daemon`、`keymap`） | `<数据目录>/plugins/keymouse/stats.db` + `daemon.*` / `paused` | 独立守护进程写库，GUI / CLI 只读 `mode=ro`；Windows / macOS 采集（macOS 需「输入监控」授权）；只落 vkCode + 时间戳；单例靠 `daemon.lock` 排他文件锁，停止时清掉同库孤儿进程；插件停用后守护进程 ≤60s 自行退出 |
 | 项目启动器（本地项目 → 站点 / 命令 / 编辑器 → 浏览器、终端或 IDE） | `ui/plugins/project_launcher_panel.py` / `launcher` 命令组 | `core/plugins/project_launcher/`（`projects`、`commands`、`editor`）、`core/process_utils.py::open_terminal()` | `settings.plugin_settings.project_launcher.www_dir` / `custom_commands` / `editor` / `recent` / `recent_first` | 只读扫描 `www_dir`（默认 `<WNRP_ROOT>/www`，可在面板或 `launcher set-www` 改）+ vhost root 并去重；站点 URL 只由 vhost 的 `server_name` 生成（`launcher browse` / 面板按钮、双击、右键），命令只来自内置白名单或用户手动添加，编辑器只来自内置探测或用户模板且按 argv 启动（不拼 shell），**绝不读 `.phpvm.json` 当命令或 URL 来源**（ADR 16 / ADR 19）；无后台进程、无自动执行 |
 | 访问日志聚合（access.log → 状态码 / 热门路径 / 错误请求） | `ui/plugins/access_insights_panel.py` / `insights` 命令组 | `core/plugins/access_insights/aggregate.py` | 无（不落库、不写任何文件） | 只读 nginx 自身日志目录里的 `*access*.log`（含轮转），文件名只能从候选列表里选、`realpath` 前缀校验；解析失败的行计入 `skipped`；**不读项目内任何文件**；无后台进程、无自动执行（ADR 17） |
 | 站点巡检（vhost 域名 → 状态码 / 耗时 / 证书剩余天数） | `ui/plugins/site_health_panel.py` / `health` 命令组 | `core/plugins/site_health/probe.py` | 无（不落库、不写任何文件） | 待探测地址只由 nginx vhost 的 `server_name` 生成（泛解析 / `_` / 非法域名 / 禁用站点跳过），只发 `GET /`、**不跟随重定向**、不带 Cookie、**不经系统代理**（`http.client` 直连），响应体最多读 64 KB；HTTPS 证书校验失败（本地自签）降级不校验并标 `insecure`；无后台进程；面板自动刷新按 60s 节流（ADR 20） |
@@ -119,7 +119,7 @@
 | `redis` | Redis 管理 | ❌ | 不建导航项、不实例化 `RedisManager`、不导入该模块代码 |
 | `mysql` | MySQL 管理 | ❌ | 同上 |
 | `db` | 数据库 | ❌ | 不建导航项、不实例化 `DbPanel`；已保存连接与审计文件保留，`db` 命令组仍可用 |
-| `sqlite` | SQLite 数据库（legacy） | ❌ | 自由 SQL 旧页；能力已并入 `db`，**新装默认写入 `disabled_modules`**；升级用户若配置里已有该键则保持原样 |
+| `sqlite` | SQLite 数据库（legacy） | ❌ | 自由 SQL 旧页；能力已并入 `db`，**新装默认写入 `disabled_modules`**；升级用户若配置里已有该键则保持原样。新装同时默认停用全部内置插件，已有该键的配置不会被覆盖 |
 | `log` | Nginx 日志 | ❌ | 同上 |
 | `keymouse` | 键鼠统计 | ❌ | 不建插件导航项、不拉起后台记录进程；已在运行的守护进程下一轮配置检查（≤60s）自行 flush 并退出 |
 | `project_launcher` | 项目启动器 | ❌ | 不建插件导航项；无后台进程需停止，已添加的自定义命令保留在 `plugin_settings` 中 |

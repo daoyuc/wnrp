@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """CLI 公共基础设施：Result、公共参数、schema 自描述、通用查找与格式化。"""
+from __future__ import annotations
+
 import argparse
 import os
 import sys
@@ -7,12 +9,36 @@ from dataclasses import dataclass, field
 
 from core import modules
 from core.config import Config
-from core.mysql_manager import MysqlManager
-from core.nginx_manager import NginxManager
-from core.php_manager import PhpManager
-from core.redis_manager import RedisManager
-from core.service_group import ServiceGroup
-from core.vhost_manager import VhostManager
+
+# schema 只装配 argparse，不必在 import 时拉起全部 manager。
+# 名字仍挂在本模块上，测试可以 patch.object(cli_app.common, "VhostManager", ...)。
+_LAZY_ATTRS = {
+    "MysqlManager": ("core.mysql_manager", "MysqlManager"),
+    "NginxManager": ("core.nginx_manager", "NginxManager"),
+    "PhpManager": ("core.php_manager", "PhpManager"),
+    "RedisManager": ("core.redis_manager", "RedisManager"),
+    "ServiceGroup": ("core.service_group", "ServiceGroup"),
+    "VhostManager": ("core.vhost_manager", "VhostManager"),
+}
+
+
+def _lazy(name: str):
+    cached = globals().get(name)
+    if cached is not None:
+        return cached
+    spec = _LAZY_ATTRS.get(name)
+    if spec is None:
+        raise AttributeError(name)
+    import importlib
+    obj = getattr(importlib.import_module(spec[0]), spec[1])
+    globals()[name] = obj
+    return obj
+
+
+def __getattr__(name: str):
+    if name in _LAZY_ATTRS:
+        return _lazy(name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 COMMON = argparse.ArgumentParser(add_help=False)
 COMMON.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
@@ -47,7 +73,7 @@ def new_config() -> Config:
 
 
 def new_vhost_manager(cfg: Config) -> VhostManager:
-    return VhostManager(cfg)
+    return _lazy("VhostManager")(cfg)
 
 
 def human_size(size: int) -> str:
@@ -102,7 +128,7 @@ def _flag(args, name: str, default=False):
 # 通用工具
 # --------------------------------------------------------------------------- #
 def _php_manager(cfg, refresh: bool = True, fast: bool = True) -> PhpManager:
-    pm = PhpManager(cfg)
+    pm = _lazy("PhpManager")(cfg)
     pm.scan_versions()
     if refresh:
         pm.resolve(refresh_status=True, fast=fast)
@@ -149,7 +175,7 @@ def _pick_php(pm: PhpManager, name: str, r: Result):
 
 
 def _nginx(cfg=None) -> NginxManager:
-    return NginxManager(cfg)
+    return _lazy("NginxManager")(cfg)
 
 
 def _nginx_dict(ng: NginxManager, with_version: bool = True) -> dict:
@@ -173,7 +199,7 @@ def _nginx_dict(ng: NginxManager, with_version: bool = True) -> dict:
 
 
 def _redis_dict(inst, mgr: RedisManager | None = None) -> dict:
-    mgr = mgr or RedisManager()
+    mgr = mgr or _lazy("RedisManager")()
     running, pids = mgr.get_status(inst)
     return {
         "name": inst.name,
@@ -189,7 +215,7 @@ def _redis_dict(inst, mgr: RedisManager | None = None) -> dict:
 
 def _mysql_dict(inst, mgr: MysqlManager | None = None) -> dict:
     """实例 → JSON 契约；复用已构造的 manager 可避免重复探测实例列表。"""
-    mgr = mgr or MysqlManager()
+    mgr = mgr or _lazy("MysqlManager")()
     running, pids = mgr.get_status(inst)
     return {
         "name": inst.name,
@@ -238,7 +264,7 @@ def _site_dict(e) -> dict:
         "php_version": e.php_version,
         "disabled": bool(e.disabled),
         "note": e.note,
-        "url": VhostManager.site_url(e),
+        "url": _lazy("VhostManager").site_url(e),
     }
 
 
@@ -295,9 +321,12 @@ def _test_output_ok(output: str) -> bool:
 
 def _service_group(cfg: Config) -> ServiceGroup:
     """按模块开关实例化服务编排（与 main.py 的开机自启逻辑一致）。"""
-    redis_mgr = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
-    mysql_mgr = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
-    return ServiceGroup(PhpManager(cfg), NginxManager(cfg), redis_mgr, mysql_mgr)
+    redis_mgr = (_lazy("RedisManager")(config=cfg)
+                 if modules.is_enabled("redis", cfg) else None)
+    mysql_mgr = (_lazy("MysqlManager")(config=cfg)
+                 if modules.is_enabled("mysql", cfg) else None)
+    return _lazy("ServiceGroup")(
+        _lazy("PhpManager")(cfg), _lazy("NginxManager")(cfg), redis_mgr, mysql_mgr)
 
 
 def _php_target(a, r: Result):

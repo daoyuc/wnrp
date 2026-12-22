@@ -23,7 +23,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 ```
 ┌── 入口层 ─────────────────────────────────────────────────────────────┐
 │ main.py            GUI 入口：单实例锁 → 语言 → --start-all 分支 → 建窗口 │
-│ cli.py + cli_app/  命令行入口与领域命令包：argparse → core.*（不 import tkinter）│
+│ cli.py + cli_app/  命令行入口与领域命令包：argparse → core.*（不 import tkinter）；schema 装配时不预加载各 manager │
 │ core/crash_watchdog.py  自愈守护进程入口（可直接被 spawn 成独立进程）    │
 │ core/plugins/keymouse/daemon.py  插件后台记录进程（独立 pythonw 进程）   │
 │ phpvm.bat / phpvm.command  双击启动（Windows 用 pythonw，无控制台）      │
@@ -83,7 +83,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 | 自愈守护进程 | `core/crash_watchdog.py`（被 `spawn()` 以 `pythonw` 拉起） | 与 GUI 生命周期解耦地轮询崩溃事件与进程失联，按防抖/限次策略重启 php-cgi | 用 `crash_watchdog.lock` 单例；关闭自愈开关后守护进程自行退出，不杀进程 |
 | 单实例保护 | `main.py` | Windows 命名互斥体 `Global\wnrp_phpvm_singleton_mutex`；posix `/tmp/phpvm_singleton.sock` | 第二实例提示后退出并写一条 warn 日志；「重启」功能用 `PHPVM_RESTART=1` 抢锁 |
 | 无界面服务启动 | `main.py --start-all` → `core/service_group.py` | 登录/启动时静默拉起 Nginx / Redis / MySQL / 按范围挑选的 PHP | 不创建窗口、不占单例锁；结果追加到 `autostart_services.log` |
-| 插件后台记录进程 | `core/plugins/keymouse/daemon.py`（`pythonw` + `CREATE_NO_WINDOW` 拉起） | Win32 `WH_KEYBOARD_LL` 钩子 → 内存聚合 → 每 2s / 600 事件批量写 SQLite；主窗口退出后继续运行 | 钩子回调零 I/O（只 `deque.append` + `CallNextHookEx`）；`daemon.lock` 的 PID + `daemon.heartbeat` 新鲜度判单例；插件停用后 ≤60s 自行退出；日志写自己的 `daemon.log`，不写共享 `run_log.log` |
+| 插件后台记录进程 | `core/plugins/keymouse/daemon.py`（`pythonw` + `CREATE_NO_WINDOW` 拉起） | Win32 `WH_KEYBOARD_LL` 钩子 → 内存聚合 → 每 2s / 600 事件批量写 SQLite；主窗口退出后继续运行 | 钩子回调零 I/O（只 `deque.append` + `CallNextHookEx`）；`daemon.lock` 排他文件锁 + PID，兼容旧进程的 PID + `daemon.heartbeat` 新鲜度；`stop` 会清掉仍挂在本数据目录 `stats.db` 上的孤儿进程；插件停用后 ≤60s 自行退出；日志写自己的 `daemon.log`，不写共享 `run_log.log` |
 
 > 记日志的接口只有 `run_log.info/ok/warn/error(scope, message)`，`scope` 取值见 `README.md`「运行日志页」。
 
@@ -150,7 +150,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 | `db_connections.json` / `.bak` | 数据库连接清单（含 MySQL 密码） | `core/db/store.py` | POSIX `0600`；**不进 `config.json`、不进备份导出包与安装包**（ADR 28） |
 | `<数据目录>/db_audit/*.jsonl` | 数据库写操作审计（按月追加） | `core/db/audit.py` | POSIX `0600`；写路径必须先追加成功才允许执行；不存密码（ADR 28；读写模式见 ADR 47） |
 | `ssh_known_hosts` | 已显式确认的主机指纹（OpenSSH known_hosts 格式） | `core/ssh_manager.py` | 首次连接一律拒绝，用户确认指纹后才写入；`PHPVM_SSH_HOSTS` 可把主机清单指向别处（测试用） |
-| `<数据目录>/plugins/keymouse/` | `stats.db`（WAL，日桶 + 分钟桶）+ `daemon.lock`（PID）/ `daemon.heartbeat` / `daemon.stop` / `paused` / `daemon.log(.1)` | 键鼠统计后台守护进程；面板与 CLI 只读 | 运行期文件，不入库；只落 vkCode 与时间戳，不记录输入内容 / 窗口标题；保留期默认 730 天 |
+| `<数据目录>/plugins/keymouse/` | `stats.db`（WAL，日桶 + 分钟桶，守护进程定期 checkpoint）+ `daemon.lock`（排他锁 + PID）/ `daemon.heartbeat` / `daemon.stop` / `paused` / `daemon.log(.1)` | 键鼠统计后台守护进程；面板与 CLI 只读 | 运行期文件，不入库；只落 vkCode 与时间戳，不记录输入内容 / 窗口标题；保留期默认 730 天 |
 | `C:\wnrp\{php*,nginx,Redis*,mysql}` | 被管理的真实程序本体 | 用户 / 安装器 | 环境的默认事实来源；根路径可用 `WNRP_ROOT` 覆盖。MySQL 例外：除环境根 `mysql*` 外还会自动探测环境根之外的安装（Windows 服务 bin 路径 / PATH / 常见位置），并可用 `settings.mysql_dirs` 显式指定 |
 
 **强耦合提醒**：`config.json` 的端口 ↔ 各 vhost 的 `fastcgi_pass 127.0.0.1:<端口>` 必须一致，

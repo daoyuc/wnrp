@@ -297,7 +297,7 @@ CLI 等价：`python3 cli.py site sync-port --old 9082 --new 9083 --reload`。
  ├─ 主窗口 _build() 末尾：按 enabled_specs(config) 延迟 import ui/plugins/*_panel.py
  │    └─ 面板进 _plugin_panels + _refresh_panels()（定时刷新 / 主题重绘）
  ├─ after(2600ms) ensure_backgrounds(config) → keymouse.ensure_daemon()
- │    └─ daemon.spawn()：pythonw + CREATE_NO_WINDOW；daemon.lock(PID) + daemon.heartbeat 判活，幂等
+ │    └─ daemon.spawn()：pythonw + CREATE_NO_WINDOW；daemon.lock 排他文件锁判活（兼容旧 PID+心跳），幂等；测试进程设 `PHPVM_FORBID_DAEMON_SPAWN=1` 禁止真拉起
  └─ 关闭主窗口：不杀守护进程，记录继续
 
 采集（独立进程，Windows / macOS）
@@ -311,8 +311,10 @@ CLI 等价：`python3 cli.py site sync-port --old 9082 --new 9083 --reload`。
    ├─ 过滤 LLKHF_INJECTED 注入事件；只计「抬起→按下」跳变（排除长按自动重复）
    └─ 主循环每 2s / 攒够 600 事件：内存聚合 → 一个事务 upsert
         key_day(day,vk,count) + typing_minute(ts_minute,presses,peak_kpm)（WAL）
+        配置检查周期（≤60s）对 stats.db 做 WAL checkpoint，避免 -wal 长期大于主库
  暂停：写 <数据目录>/plugins/keymouse/paused（≤1s 生效，flush 后停钩子）
  停止：写 daemon.stop；停用插件：下一轮配置检查（≤60s）自行 flush 并退出
+ 权限：每心跳复核「输入监控」；tap 被挂起则立即 flush 退出。探针未授权但 tap 仍启用时，超过 60 秒无按键也退出
  钩子看护：每 5s 检查、每 60s 重装一次（句柄丢失立即重装、正在打字时推迟），
            兜住回调超时被系统静默移除的低层钩子；失败只在状态翻转时记一条日志
  保留期：默认 730 天，每 24h 清理一次
@@ -371,7 +373,7 @@ CLI 等价：`python3 cli.py site sync-port --old 9082 --new 9083 --reload`。
  ├─ sites()：VhostManager().scan() → 每个 server_name 展开为域名
  │    ├─ 跳过 *.x 泛解析、`_` 默认 server、非法域名、已禁用站点（.conf.disabled）
  │    └─ 去重 + 按域名排序 → http(s)://<domain>/
- ├─ probe(url, timeout=5)
+ ├─ probe(url, timeout=2)
  │    ├─ http.client 直连（不经系统代理），connect → GET /（UA 固定、Connection: close）
  │    ├─ 不跟随重定向：3xx 原样记 status + Location
  │    ├─ 响应体最多读 64 KB 用于计数，读完立即 close

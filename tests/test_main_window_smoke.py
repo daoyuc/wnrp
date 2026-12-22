@@ -20,6 +20,9 @@ from core.php_manager import PhpManager
 from core.redis_manager import RedisManager
 from tests import tk_support
 
+load_tests = tk_support.load_module_in_fresh_interpreter(
+    "tests.test_main_window_smoke")
+
 try:  # 仅「没有 tkinter」（极简安装）才跳过整个模块
     import tkinter as tk  # noqa: F401
 
@@ -94,7 +97,9 @@ class MainWindowSmokeTest(unittest.TestCase):
     def _build(self):
         cfg = self.cfg
         with mock.patch.object(MainWindow, "_init_tray", lambda self: None), \
-                mock.patch("ui.update_dialog.UpdateBanner.start", lambda self: None):
+                mock.patch("ui.update_dialog.UpdateBanner.start", lambda self: None), \
+                mock.patch.object(MainWindow, "_start_plugin_backgrounds",
+                                  lambda self: None):
             self.app = MainWindow(PhpManager(cfg), NginxManager(),
                                   RedisManager(), MysqlManager(), cfg)
         return self.app

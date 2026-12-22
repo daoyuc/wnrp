@@ -4535,7 +4535,7 @@
   ]
  },
  "后台：{state}": {
-  "count": 3,
+  "count": 4,
   "files": [
    "cli_app/cmd_plugins.py"
   ]
@@ -9901,7 +9901,7 @@
   ]
  },
  "未授权": {
-  "count": 1,
+  "count": 2,
   "files": [
    "cli_app/cmd_plugins.py"
   ]
@@ -13583,7 +13583,7 @@
   ]
  },
  "运行中": {
-  "count": 11,
+  "count": 12,
   "files": [
    "ui/dialogs.py",
    "ui/mail_panel.py",

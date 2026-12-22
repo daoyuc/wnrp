@@ -3,6 +3,7 @@
 import types
 import unittest
 
+from core.i18n import set_language, t
 from ui.tray_menu import build_tray_menu
 
 
@@ -28,6 +29,10 @@ class _FakePhpMgr:
 
 
 class TrayMenuBuilderTest(unittest.TestCase):
+    def setUp(self):
+        # 断言走 t()，避免测试进程 locale 为英文时找不到「停」「托盘」子串
+        set_language("zh_CN")
+
     def test_builds_sections_and_respects_disabled_managers(self):
         calls = []
         php82 = types.SimpleNamespace(name="php82", display="8.2.1", port=9082, running=True, pid=4321)
@@ -49,7 +54,7 @@ class TrayMenuBuilderTest(unittest.TestCase):
 
         # 触发 Nginx 子菜单里的「停止」
         nginx_sub = next(it for it in items if it.get("label") == "Nginx")
-        stop_item = next(x for x in nginx_sub["items"] if x.get("enabled") and x.get("cmd") and "停" in x.get("label", ""))
+        stop_item = next(x for x in nginx_sub["items"] if x.get("enabled") and x.get("cmd") and x.get("label") == t("停止"))
         stop_item["cmd"]()
         self.assertEqual(calls[-1], ("nginx", "stop", None))
 
@@ -68,7 +73,7 @@ class TrayMenuBuilderTest(unittest.TestCase):
         )
         sub_labels = [it["label"] for it in items if it.get("type") == "submenu"]
         self.assertEqual(sub_labels, ["Nginx", "Redis [6379]", "MySQL [mysql8]"])
-        hide_item = next(it for it in items if it.get("type") == "item" and "托盘" in it.get("label", ""))
+        hide_item = next(it for it in items if it.get("type") == "item" and it.get("label") == t("隐藏到托盘"))
         self.assertFalse(hide_item["enabled"])
 
 

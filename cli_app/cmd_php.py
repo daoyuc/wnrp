@@ -13,8 +13,6 @@ from core.php_extension import (
     list_local_extensions,
     read_enabled_exts,
 )
-from core.service_group import sync_crash_watch
-from core.vhost_manager import VhostManager
 from . import common as c
 from .common import (
     COMMON,
@@ -128,6 +126,7 @@ def _php_batch(a, r: Result, action: str) -> Result:
             done.append(v.name)
             results.append({"name": v.name, "ok": True, "message": msg})
     # 与 GUI 一致：停止后解除崩溃自愈看护，否则守护进程会把它们重新拉起
+    from core.service_group import sync_crash_watch
     sync_crash_watch(done, action != "stop")
     r.ok = ok_all
     r.data = {"action": action, "results": results}
@@ -169,6 +168,7 @@ def cmd_php_port(a, r: Result) -> Result:
     conflict = next((k for k, p in cfg.ports.items() if p == new and k != v.name), None)
     if conflict:
         return r.fail(f"端口 {new} 已被 {conflict} 占用", conflict=conflict)
+    from core.vhost_manager import VhostManager
     vm = VhostManager(cfg)
     hits = vm.entries_with_port(old) if old != new else []
     if a.dry_run:

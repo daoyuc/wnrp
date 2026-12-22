@@ -4,8 +4,6 @@ import os
 
 from core import adminer, mail_catcher, modules
 from core.i18n import t
-from core.mysql_manager import MysqlManager
-from core.redis_manager import RedisManager
 from core.sqlite_manager import SqliteManager
 from . import common as c
 from .common import (
@@ -158,6 +156,7 @@ def cmd_redis_list(a, r: Result) -> Result:
     if not modules.is_enabled("redis", cfg):
         return r.fail("Redis 模块已停用（settings.disabled_modules），"
                       "如需使用请在 GUI 设置页启用或 config set settings.disabled_modules []")
+    from core.redis_manager import RedisManager
     mgr = RedisManager(config=cfg)
     insts = mgr.refresh_instances()
     r.data = {"count": len(insts), "instances": [_redis_dict(i, mgr) for i in insts]}
@@ -171,6 +170,7 @@ def _redis_target(a, r: Result):
     cfg = c.new_config()
     if not modules.is_enabled("redis", cfg):
         return None, r.fail("Redis 模块已停用（settings.disabled_modules）")
+    from core.redis_manager import RedisManager
     mgr = RedisManager(config=cfg)
     inst = _pick(mgr.refresh_instances(), a.name, r, "Redis")
     return mgr, inst
@@ -263,6 +263,7 @@ def cmd_mysql_list(a, r: Result) -> Result:
     cfg = c.new_config()
     if not modules.is_enabled("mysql", cfg):
         return r.fail("MySQL 模块已停用（settings.disabled_modules）")
+    from core.mysql_manager import MysqlManager
     mgr = MysqlManager(config=cfg)
     insts = mgr.refresh_instances()
     r.data = {"count": len(insts), "instances": [_mysql_dict(i, mgr) for i in insts]}
@@ -277,6 +278,7 @@ def _mysql_target(a, r: Result):
     cfg = c.new_config()
     if not modules.is_enabled("mysql", cfg):
         return None, r.fail("MySQL 模块已停用（settings.disabled_modules）")
+    from core.mysql_manager import MysqlManager
     mgr = MysqlManager(config=cfg)
     inst = _pick(mgr.refresh_instances(), a.name, r, "MySQL")
     return mgr, inst

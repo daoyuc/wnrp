@@ -9,6 +9,8 @@ from unittest import mock
 from core import i18n as _i18n
 from tests import tk_support
 
+load_tests = tk_support.load_module_in_fresh_interpreter("tests.test_ui_ux_fixes")
+
 
 class _TkBase(unittest.TestCase):
     def setUp(self):

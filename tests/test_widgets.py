@@ -4,6 +4,8 @@ import unittest
 
 from core import theme as core_theme
 from tests import tk_support
+
+load_tests = tk_support.load_module_in_fresh_interpreter("tests.test_widgets")
 from ui.widgets import parse_metric_number
 
 

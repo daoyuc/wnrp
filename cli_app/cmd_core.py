@@ -16,12 +16,6 @@ from core import (
 )
 from core.config import Config, WNRP_ROOT
 from core.i18n import t
-from core.mysql_manager import MysqlManager
-from core.nginx_manager import NginxManager
-from core.php_manager import PhpManager
-from core.redis_manager import RedisManager
-from core.service_group import PHP_SCOPES, scope_label
-from core.vhost_manager import VhostManager
 from . import common as c
 from .common import (
     COMMON,
@@ -81,9 +75,11 @@ def cmd_env(a, r: Result) -> Result:
         "php": [_php_dict(v) for v in pm.versions],
     }
     if modules.is_enabled("redis", cfg):
+        from core.redis_manager import RedisManager
         redis_mgr = RedisManager(config=cfg)
         data["redis"] = [_redis_dict(i, redis_mgr) for i in redis_mgr.refresh_instances()]
     if modules.is_enabled("mysql", cfg):
+        from core.mysql_manager import MysqlManager
         mysql_mgr = MysqlManager(config=cfg)
         data["mysql"] = [_mysql_dict(i, mysql_mgr) for i in mysql_mgr.instances]
     r.data = data
@@ -196,6 +192,7 @@ def cmd_config_set(a, r: Result) -> Result:
         cfg.set_port(name, port)
         r.data = {"key": a.key, "value": port, "old": old}
         r.say(f"已设置 ports.{name} = {port}（原 {old}）")
+        from core.vhost_manager import VhostManager
         vm = VhostManager(cfg)
         hits = vm.entries_with_port(old) if old != port else []
         if hits:
@@ -222,6 +219,10 @@ def cmd_config_set(a, r: Result) -> Result:
 
 def cmd_overview_summary(a, r: Result) -> Result:
     cfg = c.new_config()
+    from core.mysql_manager import MysqlManager
+    from core.nginx_manager import NginxManager
+    from core.redis_manager import RedisManager
+    from core.vhost_manager import VhostManager
     nginx = NginxManager(cfg)
     php = _php_manager(cfg)
     redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
@@ -251,6 +252,9 @@ def cmd_overview_summary(a, r: Result) -> Result:
 # --------------------------------------------------------------------------- #
 def cmd_monitor_snapshot(a, r: Result) -> Result:
     cfg = c.new_config()
+    from core.mysql_manager import MysqlManager
+    from core.nginx_manager import NginxManager
+    from core.redis_manager import RedisManager
     nginx = NginxManager(cfg)
     php = _php_manager(cfg)
     redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
@@ -281,6 +285,7 @@ def _php_scope_arg(raw: str | None) -> tuple[str, list[str] | None]:
     「按 PHP 页勾选」，名单取自 settings.autostart_php_versions）；给出的是
     版本名（如 php82,php85）时 scope 回落 "all"、由 names 精确指定（未知版本名只告警）。
     """
+    from core.service_group import PHP_SCOPES
     text = (raw or "").strip()
     if not text:
         return "all", None
@@ -301,6 +306,7 @@ def cmd_services_start(a, r: Result) -> Result:
                   "php_names": [v.name for v in targets],
                   "php_skipped": [v.name for v in skipped]}
         r.say("[dry-run] 将按顺序启动 PHP → Redis → MySQL → Nginx")
+        from core.service_group import scope_label
         r.say(f"PHP（{scope_label(scope)}）："
               + ("、".join(v.name for v in targets) or "（无）"))
         if skipped:

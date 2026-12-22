@@ -60,9 +60,21 @@ DEFAULT_SETTINGS = {
     "last_page": "",              # 主窗口上次停留的导航页 key（重启恢复，失效回落首页）
     "log_last_source": "",        # 日志页上次选择的来源（分组::标签，重启恢复）
     "mail_php": "",               # 邮件捕获页上次选择的 PHP 版本名
-    # 新装默认关掉旧「SQLite 数据库」页（已并入「数据库」）；升级用户若配置里
-    # 已有 disabled_modules 键则保持原样，不会被默认值覆盖。
-    "disabled_modules": ["sqlite"],
+    # 新装默认关掉旧「SQLite 数据库」页（已并入「数据库」）以及非核心插件；
+    # 升级用户若配置里已有 disabled_modules 键则保持原样，不会被默认值覆盖。
+    "disabled_modules": [
+        "sqlite",
+        "access_insights",
+        "cert_watch",
+        "git_status",
+        "keymouse",
+        "net_sim",
+        "php_errors",
+        "port_scan",
+        "project_launcher",
+        "site_guard",
+        "site_health",
+    ],
     "check_update_on_start": True,  # 启动时静默检查新版本（发现后仅状态栏提示）
     "skipped_version": "",          # 用户点过「跳过此版本」的版本号，启动检查不再提示
     "theme": "system",              # 界面主题：light / dark / aurora / system（跟随系统外观，见 core/theme.py）

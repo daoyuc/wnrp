@@ -21,5 +21,46 @@ import tempfile
 _DATA_DIR = tempfile.mkdtemp(prefix="phpvm-tests-")
 os.environ.setdefault("PHPVM_HOME", _DATA_DIR)
 os.environ.setdefault("PHPVM_CONFIG", os.path.join(_DATA_DIR, "config.json"))
+# GUI 测试会建主窗口，2600ms 后会 ensure_backgrounds；测试进程里禁止真拉守护进程，
+# 否则 start_new_session 的 daemon 会在 unittest 退出后继续占着临时目录（真机泄漏过）。
+os.environ.setdefault("PHPVM_FORBID_DAEMON_SPAWN", "1")
+
+
+def _reap_test_keymouse_daemons() -> None:
+    """只结束打开了本测试数据目录 stats.db 的键鼠守护进程，绝不碰生产库。"""
+    home = os.path.abspath(os.environ.get("PHPVM_HOME") or _DATA_DIR)
+    marker = os.path.join(home, "plugins", "keymouse", "stats.db")
+    try:
+        import subprocess
+        out = subprocess.check_output(
+            ["ps", "-axo", "pid=,command="], text=True, timeout=8)
+    except Exception:  # noqa: BLE001
+        return
+    for raw in out.splitlines():
+        line = raw.strip()
+        if "keymouse/daemon.py" not in line.replace("\\", "/"):
+            continue
+        try:
+            pid = int(line.split(None, 1)[0])
+        except (TypeError, ValueError):
+            continue
+        try:
+            lsof = subprocess.check_output(
+                ["lsof", "-p", str(pid)], text=True, timeout=8,
+                stderr=subprocess.DEVNULL)
+        except Exception:  # noqa: BLE001
+            continue
+        if marker in lsof:
+            try:
+                os.kill(pid, 15)
+            except OSError:
+                pass
+
+
+def _cleanup_test_home() -> None:
+    _reap_test_keymouse_daemons()
+    shutil.rmtree(_DATA_DIR, ignore_errors=True)
+
+
 # 注册在 run_log 的 atexit 冲刷之后执行（atexit 为后进先出）
-atexit.register(lambda: shutil.rmtree(_DATA_DIR, ignore_errors=True))
+atexit.register(_cleanup_test_home)

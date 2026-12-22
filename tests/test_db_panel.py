@@ -12,6 +12,8 @@ from core import i18n as _i18n
 from core import modules
 from core.db import facade, mysql_cli, store
 from tests import tk_support
+
+load_tests = tk_support.load_module_in_fresh_interpreter("tests.test_db_panel")
 from ui import db_sql_utils as sqlu
 
 

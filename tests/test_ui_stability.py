@@ -21,6 +21,10 @@ import unittest
 from unittest import mock
 
 from tests.test_main_window_smoke import MainWindow, _has_display
+from tests import tk_support
+
+load_tests = tk_support.load_module_in_fresh_interpreter(
+    "tests.test_ui_stability")
 
 try:
     import tkinter as tk
@@ -57,7 +61,9 @@ class DrainContractTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         with mock.patch.object(MainWindow, "_init_tray", lambda self: None), \
-                mock.patch("ui.update_dialog.UpdateBanner.start", lambda self: None):
+                mock.patch("ui.update_dialog.UpdateBanner.start", lambda self: None), \
+                mock.patch.object(MainWindow, "_start_plugin_backgrounds",
+                                  lambda self: None):
             self.app = MainWindow(PhpManager(self.cfg), NginxManager(),
                                   RedisManager(), MysqlManager(), self.cfg)
 

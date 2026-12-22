@@ -235,12 +235,13 @@ class KeymousePanel(ttk.Frame):
         if not ok_platform:
             self._empty_btn.configure(text=t("当前平台不支持采集"))
             self._empty_btn.state(["disabled"])
+        elif running:
+            # 与状态行同一口径：进程已在跑就显示采集中，不把探针未授权当成已停采
+            self._empty_btn.configure(text=t("采集中"))
+            self._empty_btn.state(["disabled"])
         elif perm.get("required") and not perm.get("granted"):
             self._empty_btn.configure(text=t("去授权"))
             self._empty_btn.state(["!disabled"])
-        elif running:
-            self._empty_btn.configure(text=t("采集中"))
-            self._empty_btn.state(["disabled"])
         else:
             self._empty_btn.configure(text=t("启动后台记录"))
             self._empty_btn.state(["!disabled"])
@@ -259,14 +260,15 @@ class KeymousePanel(ttk.Frame):
             self._btn_daemon.state(["disabled"])
             return
         perm = state.get("permission") or {}
-        if perm.get("required") and not perm.get("granted"):
-            self._dot.configure(foreground=theme.WARN)
-            self._status_text.set(t("未授权：需允许「输入监控」"))
-            self._btn_daemon.configure(text=t("去授权"))
-            self._btn_daemon.state(["!disabled"])
-            self._btn_pause.state(["disabled"])
-            return
+        # 探针按当前进程判定；已在跑的守护进程可能仍在落库，不能把未授权当成已停采
         if not running:
+            if perm.get("required") and not perm.get("granted"):
+                self._dot.configure(foreground=theme.WARN)
+                self._status_text.set(t("未授权：需允许「输入监控」"))
+                self._btn_daemon.configure(text=t("去授权"))
+                self._btn_daemon.state(["!disabled"])
+                self._btn_pause.state(["disabled"])
+                return
             self._dot.configure(foreground=theme.GRAY)
             self._status_text.set(t("后台未运行"))
             self._btn_daemon.configure(text=t("启动后台记录"))
