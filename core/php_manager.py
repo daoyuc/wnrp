@@ -509,6 +509,8 @@ class PhpManager:
             active, pids = unit.status()
             v.running, v.pid = active, (pids[0] if pids else None)
             return v.running, v.pid
+        if getattr(v, "backend", "cgi") == "fpm":
+            return self._fpm_native_status(v)
         pids = pu.port_to_pid_fast(v.port)
         if not pids:
             v.running, v.pid = False, None
@@ -525,6 +527,30 @@ class PhpManager:
         v.running, v.pid = False, None
         return v.running, v.pid
 
+    def _fpm_native_status(self, v: PhpVersion) -> tuple[bool, int | None]:
+        """无 systemd 时，按 FPM 进程（及 socket）判断是否在跑。
+
+        发行版 PHP-FPM 听 unix socket，不占用 ``config.ports`` 里的 TCP 端口；
+        继续按端口探测会把已经起来的 FPM 报成未运行。
+        """
+        base = os.path.basename(v.cgi or "").lower()
+        series = _fpm_series_from_path(v.cgi or "")
+        needles = [n for n in (base, f"php-fpm{series}" if series else "",
+                               f"/etc/php/{series}/fpm" if series else "") if n]
+        cmds = pu.get_process_cmd_snapshot()
+        pid = None
+        if cmds:
+            for cand, cmd in cmds.items():
+                text = (cmd or "").lower()
+                if any(n in text for n in needles) and pu.is_pid_alive_fast(cand):
+                    pid = cand
+                    break
+        sock = (getattr(v, "socket", "") or "").strip()
+        sock_ok = bool(sock) and os.path.exists(sock)
+        running = bool(pid) or (cmds is None and sock_ok)
+        v.running, v.pid = running, pid if running else None
+        return v.running, v.pid
+
     def refresh_all_status(self, versions: list[PhpVersion] | None = None, fast: bool = True) -> None:
         """一次进程/端口快照内批量刷新全部版本状态。
 
@@ -534,7 +560,8 @@ class PhpManager:
         versions = versions if versions is not None else self.versions
         if not versions:
             return
-        if any(self._systemd_unit(v) for v in versions):
+        if any(self._systemd_unit(v) or getattr(v, "backend", "cgi") == "fpm"
+               for v in versions):
             for v in versions:
                 self.get_status(v, fast=fast)
             return
@@ -578,16 +605,28 @@ class PhpManager:
             "PHP_FCGI_MAX_REQUESTS": "1000",
         }
 
+    def _require_fpm_systemd(self, v: PhpVersion) -> None:
+        """系统 PHP-FPM 只能走 systemd；没有可用 unit 时说明原因。"""
+        from . import systemd_service
+        if not systemd_service.available():
+            state = systemd_service.system_state() or t("不可用")
+            raise RuntimeError(t(
+                "[{name}] 是系统 PHP-FPM，需由 systemd 管理；"
+                "当前环境的 systemd 未在运行（{state}）。"
+                "请在 systemd 可用的环境中操作，Gearbox 不会改进程直管。",
+                name=v.name, state=state))
+        raise RuntimeError(t(
+            "[{name}] 是系统 PHP-FPM，需由 systemd 管理；"
+            "请确认已安装对应 unit，或在 settings.service_units 中指定"
+            "（如 {{\"php82\": \"php8.2-fpm.service\"}}）",
+            name=v.name))
+
     def start(self, v: PhpVersion) -> str:
         unit = self._systemd_unit(v)
         if unit:
             return unit.start()
         if getattr(v, "backend", "cgi") == "fpm":
-            raise RuntimeError(t(
-                "[{name}] 是系统 PHP-FPM，需由 systemd 管理；"
-                "请确认已安装对应 unit，或在 settings.service_units 中指定"
-                "（如 {{\"php82\": \"php8.2-fpm.service\"}}）",
-                name=v.name))
+            self._require_fpm_systemd(v)
         running, pid = self.get_status(v)
         if running:
             return t("[{name}] 已在运行（PID {pid}，端口 {port}）",
@@ -627,6 +666,8 @@ class PhpManager:
         unit = self._systemd_unit(v)
         if unit:
             return unit.stop()
+        if getattr(v, "backend", "cgi") == "fpm":
+            self._require_fpm_systemd(v)
         pids = pu.port_to_pid(v.port)
         if not pids:
             return t("[{name}] 未在运行（端口 {port} 无监听）", name=v.name, port=v.port)
@@ -742,5 +783,10 @@ class PhpManager:
                     result[key] = line.split("=", 1)[1].strip()
                     break
 
+        try:
+            from .php_extension import read_enabled_exts
+            enabled_ext = sorted(read_enabled_exts(v.ini)) or enabled_ext
+        except Exception:  # noqa: BLE001 —— 扩展清单失败时仍返回主 ini 解析结果
+            pass
         result["__extensions__"] = enabled_ext
         return result

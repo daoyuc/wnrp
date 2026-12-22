@@ -9,5 +9,11 @@
  "发行版布局（{kind}）下主配置应已 include {path}；Gearbox 不自动改发行版 nginx.conf，请运维确认 include 后重试": "發行版佈局（{kind}）下主設定應已 include {path}；Gearbox 不自動改發行版 nginx.conf，請運維確認 include 後重試",
  "未指定 PHP 端口或 socket": "未指定 PHP 連接埠或 socket",
  "当前用户": "目前使用者",
- "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": "目前使用者 {user} 不能寫入 {path}。需要該目錄的寫入權限；請讓維運授權，或改用有權限的帳號執行寫入。"
+ "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": "目前使用者 {user} 不能寫入 {path}。需要該目錄的寫入權限；請讓維運授權，或改用有權限的帳號執行寫入。",
+ "当前用户 {user} 不能写入 {path}。需要该文件的写权限；请让运维授权，或改用有权限的账号执行写入。": "目前使用者 {user} 不能寫入 {path}。需要該檔案的寫入權限；請讓維運授權，或改用有權限的帳號執行寫入。",
+ "当前用户 {user} 不能读取 {path}。需要该文件的读权限；请让运维授权，或改用有权限的账号执行。": "目前使用者 {user} 不能讀取 {path}。需要該檔案的讀取權限；請讓維運授權，或改用有權限的帳號執行。",
+ "[{name}] 无法启动：{detail}": "[{name}] 無法啟動：{detail}",
+ "当前用户 {user} 不能按发行版方式启动 Nginx。发行版 Nginx 需要写入 pid / 日志并绑定特权端口；请用 root 或 systemd 启动，Gearbox 不会提权。": "目前使用者 {user} 不能按發行版方式啟動 Nginx。發行版 Nginx 需要寫入 pid / 日誌並綁定特權連接埠；請用 root 或 systemd 啟動，Gearbox 不會提權。",
+ "[{name}] 是系统 PHP-FPM，需由 systemd 管理；当前环境的 systemd 未在运行（{state}）。请在 systemd 可用的环境中操作，Gearbox 不会改进程直管。": "[{name}] 是系統 PHP-FPM，需由 systemd 管理；目前環境的 systemd 未在執行（{state}）。請在 systemd 可用的環境中操作，Gearbox 不會改行程直管。",
+ "Debian/Ubuntu 的 PHP 扩展由 {confd} 管理，Gearbox 不改发行版 mods。请安装对应软件包，或用 phpquery / phpenmod 启停。": "Debian/Ubuntu 的 PHP 擴充由 {confd} 管理，Gearbox 不改發行版 mods。請安裝對應軟體包，或用 phpquery / phpenmod 啟停。"
 }

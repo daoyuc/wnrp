@@ -38,3 +38,20 @@ class SystemRedisDiscoverTest(unittest.TestCase):
                 mock.patch("os.access", return_value=False):
             mgr = rm.RedisManager.__new__(rm.RedisManager)
             self.assertIsNone(mgr._system_posix_instance(set()))
+
+    def test_start_explains_unreadable_conf(self):
+        from core import i18n as _i18n
+        lang = _i18n.current_language()
+        _i18n.set_language("zh_CN")
+        self.addCleanup(lambda: _i18n.set_language(lang))
+        inst = rm.RedisInstance(
+            name="redis", dir="/usr/bin", server="/usr/bin/redis-server",
+            cli="/usr/bin/redis-cli", conf="/etc/redis/redis.conf", port=6379)
+        mgr = rm.RedisManager.__new__(rm.RedisManager)
+        mgr.config = None
+        with mock.patch.object(mgr, "_systemd_unit", return_value=None), \
+                mock.patch("os.path.exists", return_value=True), \
+                mock.patch("core.access_hint.file_readable", return_value=False):
+            msg = mgr.start(inst)
+        self.assertIn("/etc/redis/redis.conf", msg)
+        self.assertIn("不能读取", msg)

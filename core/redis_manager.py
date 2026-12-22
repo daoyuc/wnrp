@@ -271,6 +271,10 @@ class RedisManager:
             return (t("[{name}] 未找到配置文件，无法启动。\n请在 {dir} 放置 redis.conf，"
                       "或安装 Homebrew redis 并配置对应 /etc/redis.conf。",
                       name=inst.name, dir=inst.dir))
+        from .access_hint import file_readable, read_permission_message
+        if not file_readable(inst.conf):
+            return t("[{name}] 无法启动：{detail}",
+                     name=inst.name, detail=read_permission_message(inst.conf))
         running, pids = self.get_status(inst)
         if running:
             return t("[{name}] 已在运行（PID {pids}，端口 {port}）",

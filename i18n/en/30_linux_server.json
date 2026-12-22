@@ -9,5 +9,11 @@
  "发行版布局（{kind}）下主配置应已 include {path}；Gearbox 不自动改发行版 nginx.conf，请运维确认 include 后重试": "Under distro layout ({kind}), the main config should already include {path}; Gearbox will not rewrite distro nginx.conf — confirm the include and retry",
  "未指定 PHP 端口或 socket": "No PHP port or socket specified",
  "当前用户": "current user",
- "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": "Current user {user} cannot write to {path}. That directory needs write permission; ask operations to grant it, or run the write as an account that already has it."
+ "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": "Current user {user} cannot write to {path}. That directory needs write permission; ask operations to grant it, or run the write as an account that already has it.",
+ "当前用户 {user} 不能写入 {path}。需要该文件的写权限；请让运维授权，或改用有权限的账号执行写入。": "Current user {user} cannot write to {path}. That file needs write permission; ask operations to grant it, or run the write as an account that already has it.",
+ "当前用户 {user} 不能读取 {path}。需要该文件的读权限；请让运维授权，或改用有权限的账号执行。": "Current user {user} cannot read {path}. That file needs read permission; ask operations to grant it, or run as an account that already has it.",
+ "[{name}] 无法启动：{detail}": "[{name}] could not start: {detail}",
+ "当前用户 {user} 不能按发行版方式启动 Nginx。发行版 Nginx 需要写入 pid / 日志并绑定特权端口；请用 root 或 systemd 启动，Gearbox 不会提权。": "Current user {user} cannot start distro Nginx. Distro Nginx needs to write the pid file and logs and bind privileged ports; start it as root or via systemd. Gearbox will not elevate.",
+ "[{name}] 是系统 PHP-FPM，需由 systemd 管理；当前环境的 systemd 未在运行（{state}）。请在 systemd 可用的环境中操作，Gearbox 不会改进程直管。": "[{name}] is system PHP-FPM and must be managed by systemd; systemd is not running in this environment ({state}). Use an environment where systemd is available. Gearbox will not switch to direct process control.",
+ "Debian/Ubuntu 的 PHP 扩展由 {confd} 管理，Gearbox 不改发行版 mods。请安装对应软件包，或用 phpquery / phpenmod 启停。": "Debian/Ubuntu PHP extensions are managed by {confd}; Gearbox does not edit distro mods. Install the matching package, or enable/disable with phpquery / phpenmod."
 }

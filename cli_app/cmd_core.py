@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """核心系统命令：version / env / schema / config / overview / monitor / services / update / module。"""
 import json
+import os
 import sys
 
 from core import (
@@ -308,7 +309,40 @@ def cmd_services_start(a, r: Result) -> Result:
     msg = group.start_all(php_scope=scope, php_names=names)
     r.data = {"action": "start_all", "php_scope": scope, "message": msg}
     r.say(msg)
+    down = _services_still_down(cfg, scope, names)
+    if down:
+        return r.fail(msg, action="start_all", php_scope=scope, down=down)
     return r
+
+
+def _services_still_down(cfg, scope, names) -> list[str]:
+    """start-all 之后仍未运行的服务名。缺省安装的组件才检查。"""
+    down: list[str] = []
+    try:
+        group = _service_group(cfg)
+        targets, _skipped = group.php_targets(scope, names)
+        for v in targets:
+            running, _pid = group.php_mgr.get_status(v)
+            if not running:
+                down.append(v.name)
+        if group.redis_mgr is not None:
+            for inst in group.redis_mgr.refresh_instances():
+                running, _pids = group.redis_mgr.get_status(inst)
+                if not running:
+                    down.append(inst.name)
+        if group.mysql_mgr is not None:
+            for inst in group.mysql_mgr.instances or []:
+                running, _pids = group.mysql_mgr.get_status(inst)
+                if not running:
+                    down.append(getattr(inst, "name", "mysql"))
+        ng = group.nginx_mgr
+        if ng is not None and os.path.exists(getattr(ng, "exe", "") or ""):
+            running, _pids = ng.get_status()
+            if not running:
+                down.append("nginx")
+    except Exception:  # noqa: BLE001 —— 状态复核失败时不掩盖原始启动摘要
+        return down
+    return down
 
 
 def cmd_services_systemd_status(a, r: Result) -> Result:

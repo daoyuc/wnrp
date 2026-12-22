@@ -86,10 +86,13 @@ _COMMON_DESC = {
 # 规范化 / 解析
 # --------------------------------------------------------------------------- #
 def _norm(s: str) -> str:
-    """extension 值规范化：php_redis.dll / php_redis / redis → redis。"""
-    s = (s or "").strip().lower()
+    """extension 值规范化：php_redis.dll / redis.so / php_redis / redis → redis。"""
+    s = (s or "").strip().strip("\"'").lower().replace("\\", "/")
+    s = os.path.basename(s)
     if s.endswith(".dll"):
         s = s[:-4]
+    elif s.endswith(".so"):
+        s = s[:-3]
     if s.startswith("php_"):
         s = s[4:]
     return s
@@ -116,8 +119,11 @@ def scan_ext_dir(php_dir: str) -> list[ExtInfo]:
     return infos
 
 
-def read_enabled_exts(ini_path: str) -> set[str]:
-    """解析 ini 中已启用的扩展（规范化键集合）。"""
+_RE_EXT_LINE = re.compile(
+    r"^\s*(?:zend_)?extension\s*=\s*(\S+)", re.IGNORECASE)
+
+
+def _enabled_in_ini_file(ini_path: str) -> set[str]:
     enabled: set[str] = set()
     try:
         with open(ini_path, "rb") as f:
@@ -127,10 +133,96 @@ def read_enabled_exts(ini_path: str) -> set[str]:
     for line in raw.decode("latin-1").splitlines():
         if line.lstrip().startswith(";"):
             continue
-        m = re.match(r"^\s*extension\s*=\s*(\S+)", line, re.IGNORECASE)
+        m = _RE_EXT_LINE.match(line)
         if m:
             enabled.add(_norm(m.group(1)))
     return enabled
+
+
+def debian_mods_dir(ini_path: str) -> str:
+    """Debian/Ubuntu 的 ``mods-available`` 目录；不是该布局时返回空串。"""
+    if not ini_path:
+        return ""
+    folder = os.path.dirname(os.path.abspath(ini_path))
+    base = os.path.basename(folder)
+    series = os.path.dirname(folder) if base in (
+        "fpm", "cli", "apache2", "cgi", "embed", "phpdbg") else folder
+    mods = os.path.join(series, "mods-available")
+    return mods if os.path.isdir(mods) else ""
+
+
+def debian_conf_dir(ini_path: str) -> str:
+    """与 php.ini 同级的 ``conf.d``；不存在则返回空串。"""
+    if not ini_path:
+        return ""
+    confd = os.path.join(os.path.dirname(os.path.abspath(ini_path)), "conf.d")
+    return confd if os.path.isdir(confd) else ""
+
+
+def read_enabled_exts(ini_path: str) -> set[str]:
+    """解析 ini 中已启用的扩展（规范化键集合）。
+
+    Debian/Ubuntu 把扩展放在同级 ``conf.d/*.ini``，主 php.ini 里通常没有
+    ``extension=`` 行；这里把 conf.d 一并算进去。
+    """
+    enabled = _enabled_in_ini_file(ini_path)
+    confd = debian_conf_dir(ini_path)
+    if not confd:
+        return enabled
+    try:
+        names = sorted(os.listdir(confd))
+    except OSError:
+        return enabled
+    for name in names:
+        if name.endswith(".ini"):
+            enabled |= _enabled_in_ini_file(os.path.join(confd, name))
+    return enabled
+
+
+def scan_debian_mods(ini_path: str) -> list[ExtInfo]:
+    """列出 Debian/Ubuntu ``mods-available`` 里的扩展，并按 conf.d 标记启用。"""
+    mods = debian_mods_dir(ini_path)
+    if not mods:
+        return []
+    enabled = read_enabled_exts(ini_path)
+    infos: list[ExtInfo] = []
+    try:
+        names = sorted(os.listdir(mods))
+    except OSError:
+        return []
+    for fname in names:
+        if not fname.endswith(".ini"):
+            continue
+        key = _norm(fname[:-4])
+        infos.append(ExtInfo(
+            key=key,
+            dll=fname,
+            path=os.path.join(mods, fname),
+            enabled=key in enabled,
+            desc=_COMMON_DESC.get(key, ""),
+        ))
+    return infos
+
+
+def list_local_extensions(php_dir: str, ini_path: str = "") -> list[ExtInfo]:
+    """本地扩展清单：优先 Windows ``ext/*.dll``，否则读 Debian mods-available。"""
+    infos = scan_ext_dir(php_dir)
+    if infos:
+        enabled = read_enabled_exts(ini_path) if ini_path else set()
+        for info in infos:
+            info.enabled = info.key in enabled
+        return infos
+    return scan_debian_mods(ini_path)
+
+
+def debian_extension_message(ini_path: str) -> str:
+    """发行版扩展不能按 Windows 方式改 php.ini 时的说明。"""
+    confd = debian_conf_dir(ini_path) or os.path.join(
+        os.path.dirname(ini_path or ""), "conf.d")
+    return t(
+        "Debian/Ubuntu 的 PHP 扩展由 {confd} 管理，Gearbox 不改发行版 mods。"
+        "请安装对应软件包，或用 phpquery / phpenmod 启停。",
+        confd=confd)
 
 
 # --------------------------------------------------------------------------- #

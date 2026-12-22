@@ -260,7 +260,17 @@ class NginxManager:
         running, pids = self.get_status()
         if running:
             return t("Nginx 启动成功（PID {pids}）", pids=", ".join(map(str, pids)))
-        return t("Nginx 启动失败：{detail}", detail=err_text.strip() or out.strip() or t("未知错误"))
+        detail = err_text.strip() or out.strip() or t("未知错误")
+        msg = t("Nginx 启动失败：{detail}", detail=detail)
+        if self.mode == "system" and "permission denied" in detail.lower():
+            from .access_hint import current_account
+            user = current_account() or t("当前用户")
+            msg += "\n" + t(
+                "当前用户 {user} 不能按发行版方式启动 Nginx。"
+                "发行版 Nginx 需要写入 pid / 日志并绑定特权端口；"
+                "请用 root 或 systemd 启动，Gearbox 不会提权。",
+                user=user)
+        return msg
 
     def stop(self) -> str:
         unit = self._systemd_unit()

@@ -254,6 +254,12 @@
    "ui/redis_panel.py"
   ]
  },
+ "Debian/Ubuntu 的 PHP 扩展由 {confd} 管理，Gearbox 不改发行版 mods。请安装对应软件包，或用 phpquery / phpenmod 启停。": {
+  "count": 1,
+  "files": [
+   "core/php_extension.py"
+  ]
+ },
  "Docker 容器": {
   "count": 1,
   "files": [
@@ -1252,6 +1258,18 @@
   "count": 1,
   "files": [
    "ui/mail_panel.py"
+  ]
+ },
+ "[{name}] 无法启动：{detail}": {
+  "count": 1,
+  "files": [
+   "core/redis_manager.py"
+  ]
+ },
+ "[{name}] 是系统 PHP-FPM，需由 systemd 管理；当前环境的 systemd 未在运行（{state}）。请在 systemd 可用的环境中操作，Gearbox 不会改进程直管。": {
+  "count": 1,
+  "files": [
+   "core/php_manager.py"
   ]
  },
  "[{name}] 是系统 PHP-FPM，需由 systemd 管理；请确认已安装对应 unit，或在 settings.service_units 中指定（如 {{\"php82\": \"php8.2-fpm.service\"}}）": {
@@ -2484,10 +2502,11 @@
   ]
  },
  "不可用": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/php_panel_table.py",
-   "ui/plugins/site_health_panel.py"
+   "ui/plugins/site_health_panel.py",
+   "core/php_manager.py"
   ]
  },
  "不在响应头暴露 nginx 版本号（顺便少几十字节）": {
@@ -7616,15 +7635,34 @@
   ]
  },
  "当前用户": {
+  "count": 4,
+  "files": [
+   "core/access_hint.py",
+   "core/nginx_manager.py"
+  ]
+ },
+ "当前用户 {user} 不能写入 {path}。需要该文件的写权限；请让运维授权，或改用有权限的账号执行写入。": {
   "count": 1,
   "files": [
-   "core/vhost_manager.py"
+   "core/access_hint.py"
   ]
  },
  "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": {
   "count": 1,
   "files": [
-   "core/vhost_manager.py"
+   "core/access_hint.py"
+  ]
+ },
+ "当前用户 {user} 不能按发行版方式启动 Nginx。发行版 Nginx 需要写入 pid / 日志并绑定特权端口；请用 root 或 systemd 启动，Gearbox 不会提权。": {
+  "count": 1,
+  "files": [
+   "core/nginx_manager.py"
+  ]
+ },
+ "当前用户 {user} 不能读取 {path}。需要该文件的读权限；请让运维授权，或改用有权限的账号执行。": {
+  "count": 1,
+  "files": [
+   "core/access_hint.py"
   ]
  },
  "当前目录及上层未找到 {name}": {
@@ -8268,7 +8306,7 @@
   ]
  },
  "提示": {
-  "count": 10,
+  "count": 11,
   "files": [
    "ui/dialogs.py",
    "ui/download_dialog.py",

@@ -12,7 +12,6 @@
 - include_status() 自动检测「生效 nginx.conf 是否 include 了站点目录」，
   ensure_include() 未覆盖时注入绝对路径 include（经备份，可回滚）。
 """
-import getpass
 import os
 import re
 
@@ -20,6 +19,15 @@ from dataclasses import dataclass
 
 from . import file_backup
 from . import nginx_layout as nl
+from .access_hint import (  # noqa: F401 - 既有调用方仍从本模块取权限 helper
+    current_account,
+    directory_writable,
+    file_readable,
+    file_writable,
+    is_permission_error,
+    read_permission_message,
+    write_permission_message,
+)
 from .config import Config
 from .i18n import t
 from .nginx_manager import NginxManager
@@ -63,48 +71,6 @@ def safe_conf_base(domain: str) -> str:
 def nginx_path(p: str) -> str:
     """把路径转成 nginx 配置里要求的正斜杠写法。"""
     return p.replace("\\", "/")
-
-
-def current_account() -> str:
-    """当前进程用户名；取不到时返回空串。"""
-    try:
-        name = (getpass.getuser() or "").strip()
-        if name:
-            return name
-    except Exception:  # noqa: BLE001 - 无登录名的环境仍继续报路径
-        pass
-    return (os.environ.get("USER") or os.environ.get("USERNAME") or "").strip()
-
-
-def directory_writable(path: str) -> bool:
-    """``path`` 或其最近已存在的父目录是否允许当前用户写入。"""
-    if not path:
-        return False
-    probe = os.path.abspath(path)
-    while probe and not os.path.exists(probe):
-        parent = os.path.dirname(probe)
-        if parent == probe:
-            return False
-        probe = parent
-    try:
-        return os.path.isdir(probe) and os.access(probe, os.W_OK)
-    except OSError:
-        return False
-
-
-def write_permission_message(path: str) -> str:
-    """目录不可写时的说明：当前用户、路径、需要写权限。"""
-    user = current_account() or t("当前用户")
-    return t(
-        "当前用户 {user} 不能写入 {path}。需要该目录的写权限；"
-        "请让运维授权，或改用有权限的账号执行写入。",
-        user=user, path=path)
-
-
-def is_permission_error(err: BaseException) -> bool:
-    if isinstance(err, PermissionError):
-        return True
-    return isinstance(err, OSError) and getattr(err, "errno", None) in (1, 13)
 
 
 @dataclass

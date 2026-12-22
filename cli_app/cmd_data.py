@@ -199,6 +199,13 @@ def _redis_action(a, r: Result, action: str) -> Result:
               "running": running, "pids": pids}
     r.say(msg or f"Redis {action} 完成")
     r.say(f"当前状态：{'运行中' if running else '已停止'}")
+    failed = (
+        (action in ("start", "restart") and not running)
+        or (action == "stop" and running)
+    )
+    if failed:
+        return r.fail(msg or f"Redis {action} 失败",
+                      name=inst.name, action=action, running=running, pids=pids)
     return r
 
 

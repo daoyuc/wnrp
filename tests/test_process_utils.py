@@ -124,6 +124,14 @@ class StartHiddenEnvTest(unittest.TestCase):
         self.assertEqual(child_env["PHPVM_TEST_BASE"], "1",
                          "附加 env 必须与当前环境合并，而不是整体替换")
 
+    def test_posix_ps_snapshot_accepts_padded_pid(self):
+        sample = "      1 /sbin/init\n   4242 nginx: master process /usr/sbin/nginx\n"
+        with mock.patch.object(pu, "IS_WIN", False), \
+                mock.patch.object(pu, "run_cmd", return_value=(0, sample, "")):
+            snap = pu.get_process_cmd_snapshot(force=True)
+        self.assertEqual(snap[1], "/sbin/init")
+        self.assertIn("nginx: master", snap[4242])
+
     def test_no_env_means_inherit(self):
         with mock.patch.object(pu, "IS_WIN", False), \
                 mock.patch.object(pu.subprocess, "Popen") as popen:

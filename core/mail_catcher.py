@@ -338,6 +338,9 @@ def enable(v) -> tuple[bool, str, str]:
     if not ini or not os.path.exists(ini):
         return False, t("[{name}] 还没有生效的 php.ini，请先生成后再开启邮件捕获。",
                         name=getattr(v, "name", "?")), ""
+    from .access_hint import file_writable, file_write_permission_message
+    if not file_writable(ini):
+        return False, file_write_permission_message(ini), ""
     name = getattr(v, "name", "?")
     if mode() == "smtp":
         ok, msg = mail_sink.start(smtp_port())
@@ -365,6 +368,9 @@ def disable(v) -> tuple[bool, str, str]:
     ini = getattr(v, "ini", "") or ""
     if not ini or not os.path.exists(ini):
         return False, t("配置文件不存在：{path}", path=ini or "—"), ""
+    from .access_hint import file_writable, file_write_permission_message
+    if not file_writable(ini):
+        return False, file_write_permission_message(ini), ""
     if mode() == "smtp":
         host, port = active_smtp(ini)
         if not (host.strip().lower() in ("127.0.0.1", "localhost")

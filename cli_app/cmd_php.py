@@ -6,7 +6,13 @@ from core import php_changelog, xdebug
 from core.config import Config, WNRP_ROOT
 from core.health_monitor import HealthMonitor
 from core.i18n import t
-from core.php_extension import apply_extensions, read_enabled_exts, scan_ext_dir
+from core.php_extension import (
+    apply_extensions,
+    debian_extension_message,
+    debian_mods_dir,
+    list_local_extensions,
+    read_enabled_exts,
+)
 from core.service_group import sync_crash_watch
 from core.vhost_manager import VhostManager
 from . import common as c
@@ -228,8 +234,8 @@ def cmd_php_check(a, r: Result) -> Result:
     if not res["ok"]:
         r.data["error"] = "自检未通过"
     r.say(f"{v.name}（PHP {res['version']}）自检：{'通过' if res['ok'] else '存在问题'}")
-    for c in res["checks"]:
-        r.say(f"  {'✓' if c['ok'] else '✗'} {c['name']}：{c['detail']}")
+    for item in res["checks"]:
+        r.say(f"  {'✓' if item['ok'] else '✗'} {item['name']}：{item['detail']}")
     return r
 
 
@@ -239,8 +245,10 @@ def cmd_php_ext_list(a, r: Result) -> Result:
     v = _pick_php(pm, a.name, r)
     if v is None:
         return r
-    infos = scan_ext_dir(v.dir)
-    data = {"name": v.name, "ext_dir": os.path.join(v.dir, "ext"),
+    infos = list_local_extensions(v.dir, v.ini)
+    debian = bool(debian_mods_dir(v.ini))
+    ext_dir = debian_mods_dir(v.ini) if debian else os.path.join(v.dir, "ext")
+    data = {"name": v.name, "ext_dir": ext_dir,
             "count": len(infos),
             "extensions": [{"key": i.key, "file": i.dll, "enabled": bool(i.enabled),
                             "desc": i.desc} for i in infos]}
@@ -267,6 +275,15 @@ def cmd_php_ext_set(a, r: Result) -> Result:
         return r.fail("请用 --enable / --disable 指定扩展（逗号分隔）")
     if enable & disable:
         return r.fail("同一扩展不能同时启用与禁用：" + "、".join(sorted(enable & disable)))
+    if debian_mods_dir(v.ini):
+        msg = debian_extension_message(v.ini)
+        if a.dry_run:
+            r.data = {"dry_run": True, "ini": v.ini, "enable": sorted(enable),
+                      "disable": sorted(disable), "debian_mods": True}
+            r.say("[dry-run] " + msg)
+            r.note(msg)
+            return r
+        return r.fail(msg, ini=v.ini)
     if a.dry_run:
         r.data = {"dry_run": True, "ini": v.ini, "enable": sorted(enable),
                   "disable": sorted(disable)}
