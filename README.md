@@ -79,7 +79,7 @@
 
 **安装包（推荐）**
 
-- macOS：下载 `phpvm-<版本>-macos.dmg`，把 `phpvm.app` 拖入「应用程序」（首次打开若提示来源不明，右键「打开」）
+- macOS：下载 `phpvm-<版本>-macos.dmg`，把 `phpvm.app` 拖入「应用程序」（首次打开若提示来源不明，右键「打开」）。同一份安装包用于 Apple Silicon 与 Intel
 - Windows：下载 `phpvm-<版本>-windows-setup.exe` 双击安装
 - 安装版启动后会静默检查新版本，可在「关于」页一键升级
 
@@ -92,7 +92,7 @@ python3 main.py --start-all    # 无界面启动整套服务（供开机自启�
 ```
 
 依赖 Python 3.10+ 与 tkinter（macOS 可 `brew install python-tk@3.13`），**核心无需第三方包**。
-唯一可选依赖是 SSH 管理用的 `paramiko`：源码运行 `pip install -r requirements.txt`，安装包已自带 `vendor/`；
+唯一可选依赖是 SSH 管理用的 `paramiko`：源码运行 `pip install -r requirements.txt`，安装包已自带 `vendor/`（macOS 另含 `vendor-arm64` 与 `vendor-x86_64`）；
 未安装时只有「SSH 管理」页签与 `ssh` 命令组提示安装，其余功能不受影响。
 
 ## 命令行入口（`cli.py`）
@@ -182,9 +182,9 @@ vhost 里的 `fastcgi_pass 127.0.0.1:<端口>` 决定站点由哪个 PHP 版本�
 
 ## macOS / Linux 支持
 
-- 环境根目录默认 `~/wnrp`；PHP 扫描 Homebrew keg，Nginx / Redis 识别 brew 安装，终端 `php` 切换维护 `~/.zshrc` 与 `~/.bash_profile` 的托管块
+- 环境根目录默认 `~/wnrp`；PHP 扫描 Homebrew keg（Apple Silicon 为 `/opt/homebrew`，Intel 为 `/usr/local`），Nginx / Redis 识别 brew 安装，终端 `php` 切换维护 `~/.zshrc` 与 `~/.bash_profile` 的托管块
 - hosts 写入经 `osascript` 请求系统授权；崩溃检测解析 `~/Library/Logs/DiagnosticReports` 下的 `php-cgi-*.ips`
-- 安装包：`python3 packaging/build.py macos` 产出 `.dmg`；用户数据落 `~/.phpvm`，升级不丢配置
+- 安装包：`python3 packaging/build.py macos` 产出 `.dmg`，同一份同时带两种 Mac CPU 的 SSH 依赖；用户数据落 `~/.phpvm`，升级不丢配置
 - 尚未支持：macOS 菜单栏托盘；在线安装 PHP / 扩展在 mac 改为 brew / pecl 引导
 
 ## 开源许可证

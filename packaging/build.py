@@ -6,6 +6,9 @@
 :func:`_install_vendor` 在构建时 ``pip install --target <包>/vendor`` 装进安装包，
 入口脚本 ``main.py`` 会把 ``vendor`` 插入 ``sys.path``。因此**按平台各自构建**：
 macOS 产出的 vendor 是 macOS wheel，Windows 产出的才是 Windows wheel，不可混用。
+macOS 还要覆盖两种 CPU：构建时额外写入 ``vendor-arm64`` 与 ``vendor-x86_64``，
+``main.py`` 按 ``platform.machine()`` 选用对应目录；``vendor/`` 仍保留构建机架构，
+供旧版入口回退。
 
 用法::
 
@@ -34,6 +37,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import struct
@@ -141,6 +145,79 @@ def _install_vendor(dest: str) -> str:
     return vendor
 
 
+# macOS 安装包同时服务 Apple Silicon 与 Intel。cffi 的 wheel 按 CPU 分开，
+# 只装构建机架构时，另一侧启动后 import paramiko 会因 .so 架构不符而失败。
+MACOS_VENDOR_ARCHES = ("arm64", "x86_64")
+_MACOS_WHEEL_PLATFORM = {
+    "arm64": "macosx_11_0_arm64",
+    "x86_64": "macosx_10_13_x86_64",
+}
+
+
+def normalize_mac_arch(machine: str) -> str:
+    """把 ``platform.machine()`` / ``uname -m`` 收成 arm64 或 x86_64；无法识别返回空串。"""
+    name = (machine or "").strip().lower()
+    if name in ("arm64", "aarch64"):
+        return "arm64"
+    if name in ("x86_64", "amd64", "x64"):
+        return "x86_64"
+    return ""
+
+
+def _vendor_ready(path: str) -> bool:
+    return os.path.isdir(os.path.join(path, "paramiko"))
+
+
+def _install_macos_arch_vendors(dest: str) -> None:
+    """在 macOS 包里补齐另一 CPU 的 vendor，并把本机架构复制为 ``vendor-<arch>``。
+
+    失败只告警：本机架构的 ``vendor/`` 仍可用，另一侧 SSH 降级为安装提示。
+    """
+    vendor = os.path.join(dest, VENDOR_DIR)
+    if not _vendor_ready(vendor):
+        return
+    native = normalize_mac_arch(platform.machine())
+    if native not in MACOS_VENDOR_ARCHES:
+        _log(f"警告：无法识别构建机架构 {platform.machine()!r}，跳过另一 CPU 的 vendor")
+        return
+    native_dir = os.path.join(dest, f"vendor-{native}")
+    shutil.rmtree(native_dir, ignore_errors=True)
+    shutil.copytree(vendor, native_dir)
+    _log(f"已复制本机架构依赖到 vendor-{native}")
+
+    req = os.path.join(ROOT, REQUIREMENTS)
+    pyver = f"{sys.version_info.major}.{sys.version_info.minor}"
+    abi = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    for arch in MACOS_VENDOR_ARCHES:
+        if arch == native:
+            continue
+        target = os.path.join(dest, f"vendor-{arch}")
+        shutil.rmtree(target, ignore_errors=True)
+        cmd = [
+            sys.executable, "-m", "pip", "install", "--target", target,
+            "--platform", _MACOS_WHEEL_PLATFORM[arch],
+            "--python-version", pyver,
+            "--implementation", "cp",
+            "--abi", abi,
+            "--only-binary=:all:",
+            "-r", req, "--no-compile", "--disable-pip-version-check", "--quiet",
+        ]
+        _log(f"安装 {arch} 第三方依赖：" + " ".join(cmd))
+        try:
+            result = subprocess.run(cmd, capture_output=True, check=False)
+        except OSError as e:
+            _log(f"警告：无法为 {arch} 安装依赖（{e}），该 CPU 上 SSH 可能不可用")
+            shutil.rmtree(target, ignore_errors=True)
+            continue
+        if result.returncode != 0 or not _vendor_ready(target):
+            tail = result.stderr.decode("utf-8", "replace").strip().splitlines()[-3:]
+            _log(f"警告：{arch} 依赖安装失败，该 CPU 上 SSH 可能不可用：" + " / ".join(tail))
+            shutil.rmtree(target, ignore_errors=True)
+            continue
+        shutil.rmtree(os.path.join(target, "bin"), ignore_errors=True)
+        _log(f"已安装 {arch} 第三方依赖到 {target}")
+
+
 def _inject_version(dest: str, ver: str) -> None:
     """把版本号写进构建副本的 core/version.py（不改动仓库源码）。"""
     path = os.path.join(dest, "core", "version.py")
@@ -171,18 +248,34 @@ def _reset_dir(path: str) -> None:
 # macOS
 # --------------------------------------------------------------------------- #
 LAUNCHER = """#!/bin/sh
-# Gearbox macOS 启动器：优先挑与 vendor wheel 的 ABI 同小版本的 Python
-# （vendor 由构建机的 sys.executable 安装，cffi / cryptography 是 cp3x 专用 wheel）
+# Gearbox macOS 启动器：优先挑与 vendor wheel 的 ABI 同小版本、且 CPU 与本机一致的 Python
+# （vendor 由构建机的 sys.executable 安装，cffi 是 cp3x 且按 CPU 分开的 wheel）
 HERE="$(cd "$(dirname "$0")/../Resources/phpvm" && pwd)"
 PYTAG="{py}"
-CANDS="/opt/homebrew/opt/python@3.13/bin/python3.13 /opt/homebrew/opt/python@3.12/bin/python3.12 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3 python3"
+CANDS="/opt/homebrew/opt/python@3.13/bin/python3.13 /opt/homebrew/opt/python@3.12/bin/python3.12 /usr/local/opt/python@3.13/bin/python3.13 /usr/local/opt/python@3.12/bin/python3.12 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3 python3"
+HOSTARCH="$(uname -m 2>/dev/null || true)"
+case "$HOSTARCH" in
+    arm64|aarch64) HOSTARCH=arm64 ;;
+    x86_64|amd64) HOSTARCH=x86_64 ;;
+    *) HOSTARCH="" ;;
+esac
 
-# 第一轮：vendor 存在时只接受同小版本，避免「装了但 import paramiko 失败」
+has_vendor() {{
+    [ -d "$HERE/vendor" ] && return 0
+    [ -n "$HOSTARCH" ] && [ -d "$HERE/vendor-$HOSTARCH" ] && return 0
+    [ -d "$HERE/vendor-arm64" ] || [ -d "$HERE/vendor-x86_64" ]
+}}
+
+# 第一轮：vendor 存在时只接受同小版本，且解释器 CPU 与本机一致，避免 Rosetta Python 加载错架构 wheel
 for cand in $CANDS; do
     if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import tkinter" >/dev/null 2>&1; then
-        if [ -d "$HERE/vendor" ]; then
+        if has_vendor; then
             ver=$("$cand" -c 'import sys;print("%d.%d" % sys.version_info[:2])' 2>/dev/null) || continue
             [ "$ver" = "$PYTAG" ] || continue
+            if [ -n "$HOSTARCH" ]; then
+                pyarch=$("$cand" -c 'import platform;m=platform.machine().lower();print("arm64" if m in ("arm64","aarch64") else "x86_64" if m in ("x86_64","amd64") else m)' 2>/dev/null) || continue
+                [ "$pyarch" = "$HOSTARCH" ] || continue
+            fi
         fi
         exec "$cand" "$HERE/main.py" "$@"
     fi
@@ -287,6 +380,8 @@ def build_macos(ver: str, out_dir: str, with_dmg: bool = True) -> list[str]:
 
     _copy_sources(res_pkg, POSIX_EXTRA)
     _install_vendor(res_pkg)
+    if sys.platform == "darwin":
+        _install_macos_arch_vendors(res_pkg)
     _inject_version(res_pkg, ver)
 
     launcher = os.path.join(contents, "MacOS", APP_NAME)

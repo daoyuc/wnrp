@@ -79,7 +79,7 @@ Each PHP version is started and stopped precisely by port, so versions never int
 
 **Installer (recommended)**
 
-- macOS: download `phpvm-<version>-macos.dmg` and drag `phpvm.app` into Applications (right-click → Open if Gatekeeper warns)
+- macOS: download `phpvm-<version>-macos.dmg` and drag `phpvm.app` into Applications (right-click → Open if Gatekeeper warns). The same disk image covers Apple Silicon and Intel
 - Windows: download `phpvm-<version>-windows-setup.exe` and run the installer
 - Installer builds check for updates silently on launch and can upgrade from the Settings page
 
@@ -164,9 +164,9 @@ Exposes read-only capabilities (environment snapshot / site list and details / 5
 
 ## macOS / Linux Support
 
-- Environment root defaults to `~/wnrp`; PHP scans Homebrew kegs, Nginx / Redis detect brew installs, and terminal `php` switching maintains the managed block in `~/.zshrc` and `~/.bash_profile`
+- Environment root defaults to `~/wnrp`; PHP scans Homebrew kegs (`/opt/homebrew` on Apple Silicon, `/usr/local` on Intel), Nginx / Redis detect brew installs, and terminal `php` switching maintains the managed block in `~/.zshrc` and `~/.bash_profile`
 - hosts writes request system authorization via `osascript`; crash detection parses `php-cgi-*.ips` under `~/Library/Logs/DiagnosticReports`
-- Packaging: `python3 packaging/build.py macos` produces a `.dmg`; user data lives in `~/.phpvm`, so upgrades keep your config
+- Packaging: `python3 packaging/build.py macos` produces a `.dmg` that carries SSH wheels for both Mac CPUs; user data lives in `~/.phpvm`, so upgrades keep your config
 - Not yet supported: macOS menu-bar tray; online PHP / extension installs fall back to brew / pecl guidance on mac
 
 ## License

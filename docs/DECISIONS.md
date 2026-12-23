@@ -178,8 +178,8 @@
 ## 23. SSH 传输用 paramiko，但保持「缺依赖也能启动」
 
 - **背景**：SSH 管理需要真实握手、密码 / 私钥认证、远端执行与输出回显，标准库没有 SSH 客户端；调用系统 `ssh` 命令行无法拿到结构化的主机指纹与退出码，也无法在不把密码写进 argv 的前提下做认证。另一方面，`cli.py` 与 `AGENTS.md` 长期承诺「不依赖第三方库即可运行」，安装包也是「按平台构建、不带虚拟环境」。
-- **决策**：引入 `paramiko>=3.4,<4.0`，作为**唯一**第三方依赖写进根目录 `requirements.txt`。三条配套约束：① `core/ssh_manager.py` 里 paramiko **只在函数内 import**，`available()` 先探测、缺依赖时抛 `ParamikoMissing`，上层转成带 `install_hint()` 的可读错误；② 面板与 CLI 顶层绝不 import paramiko，因此缺依赖时 GUI 照常启动、其余命令不受影响；③ 打包由 `packaging/build.py::_install_vendor()` 在**目标平台**执行 `pip install --target <包>/vendor -r requirements.txt`，`main.py` 启动时把 `vendor/` 插到 `sys.path` 最前，失败只告警不阻断构建（SSH 模块退化为提示安装）。
-- **影响**：安装包体积增加数 MB（cryptography / bcrypt / pynacl 的 wheel），且**必须按平台各自构建**——macOS 包里不能塞 Windows wheel；`requirements.txt` 同时打进安装包，vendor 缺失时就地补装。升级 paramiko 主版本要重跑 `tests/test_ssh_manager.py`（尤其指纹策略与认证参数）。任何时候都不许把 import 提到模块顶层，否则「缺依赖也能启动」即刻失效。
+- **决策**：引入 `paramiko>=3.4,<4.0`，作为**唯一**第三方依赖写进根目录 `requirements.txt`。三条配套约束：① `core/ssh_manager.py` 里 paramiko **只在函数内 import**，`available()` 先探测、缺依赖时抛 `ParamikoMissing`，上层转成带 `install_hint()` 的可读错误；② 面板与 CLI 顶层绝不 import paramiko，因此缺依赖时 GUI 照常启动、其余命令不受影响；③ 打包由 `packaging/build.py::_install_vendor()` 在**目标平台**执行 `pip install --target <包>/vendor -r requirements.txt`，`main.py` 启动时把 `vendor/` 插到 `sys.path` 最前，失败只告警不阻断构建（SSH 模块退化为提示安装）。macOS 再由 `_install_macos_arch_vendors()` 写入 `vendor-arm64` 与 `vendor-x86_64`，`main.py` 按 `platform.machine()` 选用对应目录。
+- **影响**：安装包体积增加数 MB（cryptography / bcrypt / pynacl 的 wheel），且**必须按平台各自构建**——macOS 包里不能塞 Windows wheel。同一份 macOS dmg 同时带 Apple Silicon 与 Intel 的 SSH wheel，因为 `cffi` 等扩展按 CPU 分开，GitHub `macos-latest` 只产出构建机架构。启动器优先选择与本机 CPU 一致的 Python，并同时查找 `/opt/homebrew` 与 `/usr/local` 下的版本化解释器。`requirements.txt` 同时打进安装包，vendor 缺失时就地补装。升级 paramiko 主版本要重跑 `tests/test_ssh_manager.py`（尤其指纹策略与认证参数）以及 `tests/test_build_macos.py`。任何时候都不许把 import 提到模块顶层，否则「缺依赖也能启动」即刻失效。
 
 ## 24. SSH 凭据独立存放、指纹必须显式信任、片段永不自动执行
 

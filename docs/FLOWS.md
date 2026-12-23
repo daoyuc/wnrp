@@ -9,6 +9,7 @@
 
 ```
 python/phpvm.bat 启动
+ ├─ 注入 vendor（macOS 安装包优先 vendor-arm64 / vendor-x86_64，否则 vendor/）
  ├─ _install_excepthook()                     未捕获异常 → run_log.error + traceback
  ├─ 单实例：Win CreateMutexW / posix socket 锁
  │    └─ 已存在实例且 PHPVM_RESTART≠1 → 弹框提示 + 写 warn 日志 → 退出
@@ -580,7 +581,7 @@ CLI 可先 `--dry-run`。GUI 嵌在 `SshPanel` Notebook，切主机不自动连�
 | 改配置没生效 | php.ini 类需重启该版本；nginx 类需 reload；模块改动在设置页点「立即重启」；语言切换对话框可选立即重启 |
 | php-cgi 反复崩溃 | 崩溃详情对话框 + `recover_history.json`；Windows 事件查看器；本机 php85 记得 JIT 必须关闭 |
 | CLI 行为与界面不一致 | 先 `python3 cli.py schema --json` 核对参数契约（文档只写典型用法） |
-| SSH 提示「缺少依赖 paramiko」 | 开发态 `pip install -r requirements.txt`；安装包看 `<包目录>/vendor/paramiko` 是否存在（vendor 装失败构建日志里有 warn），或就地 `pip install -r requirements.txt`（流程 9） |
+| SSH 提示「缺少依赖 paramiko」 | 开发态 `pip install -r requirements.txt`；安装包看 `<包目录>/vendor/paramiko` 以及 macOS 的 `vendor-arm64` / `vendor-x86_64` 是否存在（vendor 装失败构建日志里有 warn），或就地 `pip install -r requirements.txt`（流程 9） |
 | SSH 首次连接被拒 / 指纹变了 | 面板弹窗确认指纹（或 `--trust-host`）后写入 `ssh_known_hosts`；指纹变化需先手工删掉该行再确认 |
 | SSH 连上但远端执行没输出 | 看 `exit_status` 与 `stderr`（`exit_status=-1` 表示超时被截断）；`truncated=true` 说明超过 256 KB 上限 |
 | 键鼠统计一直显示「后台未运行」 | `<数据目录>/plugins/keymouse/daemon.log`（钩子是否被安全软件拦截）→ `daemon.lock` 的 PID 与 `daemon.heartbeat` 是否新鲜 → 设置页是否启用了「键鼠统计」模块（流程 8） |

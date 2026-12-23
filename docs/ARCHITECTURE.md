@@ -16,7 +16,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 | 文案全 i18n | 界面与日志文案统一 `t("中文原文")`，词条表在 `i18n/<lang>/*.json`（5 语言） |
 | 跨平台收敛 | 平台差异集中在少数模块，其余代码平台无关（见 §6） |
 | 插件声明式注册 | 内置插件只导出 `MANIFEST: PluginSpec`（面板路径 + 后台脚本 + 默认设置 + 平台），框架用 `pkgutil` + `importlib` 发现；单插件导入失败只 warn、不阻断启动（`core/plugins/__init__.py`） |
-| 第三方依赖最小化 | 只有 SSH 管理需要 `paramiko`（`requirements.txt` 是唯一清单），且**全部在函数内延迟导入**：未安装时 GUI 与其余命令照常运行，SSH 相关命令返回可读的缺依赖错误；打包时按平台装进安装包 `vendor/`，由 `main.py` 注入 `sys.path`（[ADR 23](DECISIONS.md)） |
+| 第三方依赖最小化 | 只有 SSH 管理需要 `paramiko`（`requirements.txt` 是唯一清单），且**全部在函数内延迟导入**：未安装时 GUI 与其余命令照常运行，SSH 相关命令返回可读的缺依赖错误；打包时按平台装进安装包 `vendor/`，macOS 另备 `vendor-arm64` 与 `vendor-x86_64`，由 `main.py` 按 CPU 注入 `sys.path`（[ADR 23](DECISIONS.md)） |
 
 ## 2. 分层与依赖方向
 
@@ -69,7 +69,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 - `ui/` 可以 import `core/`；`core/` **不得** import `ui/`，也不得 import `tkinter`。
 - `cli.py` 只依赖标准库与 `core/*`；测试（`tests/`）同样只碰 `core/*` + 临时目录。
 - 第三方包只允许出现在 `core/ssh_manager.py` 的**函数内**导入（`paramiko`），顶层 import
-  会破坏「缺依赖也能启动」的承诺；打包后的 `vendor/` 由 `main.py` 注入 `sys.path`，源码运行时无需该目录。
+  会破坏「缺依赖也能启动」的承诺；打包后的 `vendor/` 由 `main.py` 注入 `sys.path`，macOS 安装包再按 CPU 选用 `vendor-arm64` 或 `vendor-x86_64`，源码运行时无需该目录。
 - 新增跨平台分支时，优先放进 `process_utils.py` / `path_manager.py` / `autostart.py` /
   `nginx_manager.py` / `app_paths.py` / `theme.py`，不要散落到业务模块。
 
@@ -207,7 +207,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 | 新增一个设置项 | `core/config.py` 的 `DEFAULT_SETTINGS`（否则 `config set` 会拒绝）+ 界面/自启路径读取 |
 | 新增一个桌面集成/写系统文件的能力 | 守 §5 铁律；备份走 `core/file_backup.py` |
 | 新增界面文案 | `t()` 包裹 → `python _i18n_scan.py --report` → 补 4 语言词条 |
-| 新增第三方依赖 | 写进根目录 `requirements.txt`（构建时 `packaging/build.py::_install_vendor()` 装进安装包 `vendor/`）→ 只在函数内 import → 缺失时给出 `install_hint()` 文案而不是抛栈；任何涉及凭据的依赖都要重新审 `EXCLUDE_NAMES` |
+| 新增第三方依赖 | 写进根目录 `requirements.txt`（构建时 `packaging/build.py::_install_vendor()` 装进安装包 `vendor/`，macOS 再补 `vendor-arm64` / `vendor-x86_64`）→ 只在函数内 import → 缺失时给出 `install_hint()` 文案而不是抛栈；任何涉及凭据的依赖都要重新审 `EXCLUDE_NAMES` |
 | 新增单元测试 | `tests/test_<模块>.py`（标准库 unittest，用 `tests/fakes.py` 的临时目录 + 假 nginx，禁止碰真实配置与 hosts） |
 | 新增一个内置插件 | `core/plugins/<name>/`（`MANIFEST: PluginSpec` + 逻辑 + 可选 `daemon.py`）+ `ui/plugins/<name>_panel.py`（实现 `auto_refresh()` / `refresh_theme()`）+ `cli_app/cmd_plugins.py` 命令组；`MANIFEST.key` 由 `core/modules.py` 自动并入模块开关，`ui/main_window.py` 自动把插件面板收进 `_refresh_panels()`；新装把新 key 写入 `DEFAULT_SETTINGS["disabled_modules"]`，已有该键的配置不覆盖；后台脚本经 `ensure_backgrounds()` 幂等拉起，改完命令跑 `python3 _docs_cli.py` |
 
