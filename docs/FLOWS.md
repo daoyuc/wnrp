@@ -426,8 +426,36 @@ CLI 对应 `health sites` / `health probe --domain <substr> --scheme https`。
 CLI 对应 `repos list --only <substr>` / `repos show <name> --files 20`。
 
 **失败分支**：安全软件拦截全局键盘钩子 → 守护进程写 `daemon.log` 并退出，面板显示「后台未运行」+ 诊断提示；
-插件面板导入失败 → warn + 跳过该导航项；非 Windows → `supported()` 为 False，页面显示「当前平台不支持采集」而非报错。
-**TALL / SPA 只读检查**（ADR 55）：`front report` 看 `public/hot`、构建清单和回环端口；`pwa report` 只 GET 文档根里已有的 manifest / Service Worker；`workers list` 只读进程快照；`spa report` 只读 vhost 是否把 `/api` 反代到同项目 Laravel。四条路径都不启动进程、不改配置。
+插件面板导入失败 → warn + 跳过该导航项；Linux 上 `supported()` 为 False，页面显示「当前平台不支持采集」而非报错。
+
+**TALL / SPA 四个只读插件**（ADR 55）同样无后台进程。站点清单共用 `core/plugins/vhost_sites.py`：
+域名只来自 vhost `server_name`；项目根看文档根本身及其上一级的 `artisan` / `composer.json` /
+`package.json` / `vite.config.*`，文档根名为 `public` / `site-dist` / `dist` / `build` / `html`
+时优先上溯；不读 `.phpvm.json`。面板共用 `ui/plugins/scan_table.py`；
+`self.shell = ScanTable(...)` 完成后再 `refresh()`，否则构造失败会被惰性页工厂吞掉，右侧变成空白页。
+
+```
+front report
+ ├─ public/hot 存在且回环端口在听 → vite_dev
+ ├─ hot 还在但端口没听 → vite_stale
+ ├─ Vite / Mix 清单，或 SPA dist 只有 index.html → built
+ └─ 有 vite / mix 工程却没有产物 → missing_assets
+
+pwa report
+ ├─ 文档根出现白名单 manifest / SW 才列入
+ ├─ GET 只打「vhost 域名 + 该文件名」，不跟随重定向、不走系统代理
+ └─ HTTP 且域名不是 localhost / 127.0.0.1 / ::1 → insecure_context；SW 被长缓存 → worker_cached
+
+workers list
+ └─ 只读 ps / lsof（Windows 用 CIM）找 artisan queue|schedule|horizon
+      按 cwd 或命令行里的项目路径挂到带 artisan 的站点；不启停进程
+
+spa report
+ └─ 无 PHP、有 index.html 的站点：产物目录先收到项目目录，再按同项目 / 路径包含 / www.|api. 域名配对
+      再读 vhost 是否有 location /api 与 proxy_pass；不改配置
+```
+
+CLI 对应 `front report` / `pwa report [--scheme https]` / `workers list` / `spa report`。
 
 **隐私**：只落 vkCode 与时间戳，不记录字符 / 输入文本 / 窗口标题 / 剪贴板，数据仅在本机且不上传。
 **排查现场**：`<数据目录>/plugins/keymouse/daemon.log` 是守护进程自己的日志（不写共享 `run_log.log`，避免多进程追加截断）。

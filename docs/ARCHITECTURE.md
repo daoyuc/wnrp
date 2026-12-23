@@ -122,10 +122,18 @@ worker 只 `queue.put()`，主窗口的 `_post()` 也**只入队、不碰 `after
 最多读 64 KB；HTTPS 证书校验失败（本地自签）降级为不校验并标 `insecure`
 （边界见 [ADR 20](DECISIONS.md)）。
 
-Git 工作区插件同样不起后台进程，但它是唯一会**起子进程**的插件：每个仓库两次
+Git 工作区插件同样不起后台进程，但会**起子进程**：每个仓库两次
 `git` 调用（`status --porcelain=v2 --branch` + `log -1`），4 线程并发、单仓库 6s 超时，
 面板同样 60s 节流。命令一律 argv 直传、`--no-optional-locks`、`GIT_TERMINAL_PROMPT=0`，
-只读不写、不 fetch（边界见 [ADR 22](DECISIONS.md)）。
+只读不写、不 fetch（边界见 [ADR 22](DECISIONS.md)）。端口占用、Laravel 队列同样只在刷新时
+起只读探测子进程（`lsof` / `ps`），不常驻。
+
+TALL / SPA 四个只读插件（`front_dev` / `pwa_ready` / `laravel_workers` / `spa_pair`）
+也不起后台进程。站点清单共用 `core/plugins/vhost_sites.py`：域名仍只来自 vhost
+`server_name`，项目根只看文档根及其上一级标志文件，不采信 `.phpvm.json`。
+`pwa_ready` 的 GET 路径只能是文档根里实际存在的白名单文件名；`laravel_workers`
+只读进程快照；四个面板共用 `ui/plugins/scan_table.py`，首次 `refresh()` 必须在
+面板把 `self.shell` 赋完之后调用（边界见 [ADR 55](DECISIONS.md)）。
 
 SSH 管理面板（`ui/ssh_panel.py`）是唯一做**外向网络连接**的页面，同样不起后台进程、
 不在刷新路径上探测：`auto_refresh()` 只重读本地数据（`ssh_hosts.json` 与片段），
@@ -195,13 +203,13 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 | 要做的事 | 落点 |
 |---|---|
 | 新增一个服务管理器（如 Memcached） | `core/<name>_manager.py`（纯逻辑）+ `ui/<name>_panel.py`（导航页）+ 在 `core/modules.py` 注册可选模块 + `main.py` 按开关实例化 |
-| 新增一个 CLI 命令 | `cli.py` 内加 `cmd_*` + `build_parser()` 里 `_leaf(...)`；随后跑 `python3 _docs_cli.py` 重新生成 `docs/CLI.md`（`tests/test_docs.py` 会校验一致性），契约以 `schema --json` 为准 |
+| 新增一个 CLI 命令 | `cli_app/cmd_*.py` 内加处理器与 argparse 注册（`cli.py` 只装配）；随后跑 `python3 _docs_cli.py` 重新生成 `docs/CLI.md`（`tests/test_docs.py` 会校验一致性），契约以 `schema --json` 为准 |
 | 新增一个设置项 | `core/config.py` 的 `DEFAULT_SETTINGS`（否则 `config set` 会拒绝）+ 界面/自启路径读取 |
 | 新增一个桌面集成/写系统文件的能力 | 守 §5 铁律；备份走 `core/file_backup.py` |
 | 新增界面文案 | `t()` 包裹 → `python _i18n_scan.py --report` → 补 4 语言词条 |
 | 新增第三方依赖 | 写进根目录 `requirements.txt`（构建时 `packaging/build.py::_install_vendor()` 装进安装包 `vendor/`）→ 只在函数内 import → 缺失时给出 `install_hint()` 文案而不是抛栈；任何涉及凭据的依赖都要重新审 `EXCLUDE_NAMES` |
 | 新增单元测试 | `tests/test_<模块>.py`（标准库 unittest，用 `tests/fakes.py` 的临时目录 + 假 nginx，禁止碰真实配置与 hosts） |
-| 新增一个内置插件 | `core/plugins/<name>/`（`MANIFEST: PluginSpec` + 逻辑 + 可选 `daemon.py`）+ `ui/plugins/<name>_panel.py`（实现 `auto_refresh()` / `refresh_theme()`）+ `cli.py` 命令组；`MANIFEST.key` 由 `core/modules.py` 自动并入模块开关，`ui/main_window.py` 自动把插件面板收进 `_refresh_panels()`；后台脚本经 `ensure_backgrounds()` 幂等拉起，改完命令跑 `python3 _docs_cli.py` |
+| 新增一个内置插件 | `core/plugins/<name>/`（`MANIFEST: PluginSpec` + 逻辑 + 可选 `daemon.py`）+ `ui/plugins/<name>_panel.py`（实现 `auto_refresh()` / `refresh_theme()`）+ `cli_app/cmd_plugins.py` 命令组；`MANIFEST.key` 由 `core/modules.py` 自动并入模块开关，`ui/main_window.py` 自动把插件面板收进 `_refresh_panels()`；新装把新 key 写入 `DEFAULT_SETTINGS["disabled_modules"]`，已有该键的配置不覆盖；后台脚本经 `ensure_backgrounds()` 幂等拉起，改完命令跑 `python3 _docs_cli.py` |
 
 > 架构层的新增/变更（新层、新进程、新运行期文件、新横切约定）必须同步更新本文件；
 > 功能落点变化同步更新 [`MODULES.md`](MODULES.md)；流程变化同步更新 [`FLOWS.md`](FLOWS.md)。

@@ -65,7 +65,13 @@
 - **入侵检测**：扫描站点目录中的可疑脚本，检查访问日志中的攻击特征；隔离文件和封禁来源地址都需要确认，nginx 校验失败会回滚（ADR 49）
 - **弱网模拟**：站点模式在本机模拟端口上转发到 nginx，施加低带宽、延迟与丢包近似，不改系统网络；系统模式在确认后限制整机出口，到期自动恢复。CLI 为 `netsim`（ADR 48）
 - **站点巡检**：从 nginx vhost 的 `server_name` 生成待探测域名，只发 `GET /` 做一次可用性探测，给出状态码、耗时、页面大小与证书剩余天数（本地自签站点降级探测并标注「自签」）；自动刷新按 60 秒节流。地址只来自 vhost、不跟随重定向、不带 Cookie、不经系统代理，结果不落库（ADR 20）
-- **前端开发态 / PWA 就绪 / Laravel 队列 / SPA 接口配对**：四个只读插件，分别检查 Vite 热更新还是已构建产物、manifest 与 Service Worker 缓存、queue / schedule 进程是否在跑、SPA 是否把 `/api` 反代到对应 Laravel。不启动 Node 或队列，不改 nginx（ADR 55）
+- **端口占用**：只读列出本机 TCP 监听端口、进程名与 PID，不杀进程。CLI 为 `ports list`（ADR 25）
+- **PHP 错误日志**：只读聚合各版本 `error_log` 与站点日志尾部，不清理日志。CLI 为 `errors report`（ADR 26）
+- **证书到期**：只读解析 vhost 的 `ssl_certificate`，给出剩余天数。不联网、不续期。CLI 为 `certs list`（ADR 27）
+- **前端开发态**：按站点检查当前是 Vite 热更新、已构建产物，还是 `public/hot` 残留 / 缺少前端产物；顺带标出项目是否依赖 Livewire。只读 `hot`、构建清单和本机回环端口，不启动 npm / Vite。CLI 为 `front report`（ADR 55）
+- **PWA 就绪**：只检查文档根里已有的 manifest 与 Service Worker，并对 vhost 域名发 GET，看安全上下文和缓存头。不跟随重定向、不走系统代理、不改 nginx。CLI 为 `pwa report`（ADR 55）
+- **Laravel 队列**：只读列出 `queue:work` / `schedule:work` / `horizon` 进程，并按工作目录挂到带 `artisan` 的站点。不启动、不停止进程，不读 `.env`。CLI 为 `workers list`（ADR 55）
+- **SPA 接口配对**：找出无 PHP 的静态前端，看它是否和同项目 Laravel 配对，以及 vhost 有没有把 `/api` 反代出去。只报告，不改配置。CLI 为 `spa report`（ADR 55）
 - **Git 工作区**：把本地项目的 Git 状态汇总到一屏 —— 当前分支、未提交文件数（暂存 / 修改 / 未跟踪 / 冲突）、与上游的领先 / 落后、最后提交时间与标题，双击直接在该目录打开终端。仓库来源是「项目启动器」的扫描目录加上环境根下的仓库，**只跑 `git status` / `git log` 两条只读命令**：不 fetch、不 pull、不提交，也不写 index；自动刷新按 60 秒节流（ADR 22）
 - **SSH 管理**：主机清单（名称 / 地址 / 端口 / 用户名 / 密码或私钥 + 口令 / 标签 / 备注）与命令片段库（可关联多台主机或设为通用，按主机与标签筛选、复制）。「测试连接」真实握手并回显耗时、服务端标识与指纹 —— **首次必须手动确认指纹**后才记为可信，不做静默信任；「打开终端」用系统终端建会话，密码在终端窗口内输入；选中片段可在远端执行并回显 stdout / stderr 与退出码（默认 30 秒超时、每个流 256 KB 上限并标注截断）。凭据单独存 `ssh_hosts.json`（POSIX 0600，不进 `config.json`、不进备份导出包），片段存设置随备份迁移；片段**永不自动执行**。**保存与连通性无关**：主机信息填完点「确定」就存下来，即便当时连不上、密码或私钥还没拿到 —— 这类主机在详情里标「凭据未配置」，等真有凭据时再编辑补上。私钥认证没选文件时，自动从 `~/.ssh` 按 `id_ed25519` → `id_ecdsa` → `id_rsa` → `id_dsa` 的顺序挑一个现成的填进表单（只是默认值，路径可见可改，仍不启用 ssh-agent）。片段库开箱自带 20 条常用运维命令（负载 / 内存 / 磁盘 / 端口 / Nginx / PHP-FPM / Redis / MySQL / Docker 等，全是只读探测，不绑主机），首次进入时写入、可改可删，删掉不会自动回来（ADR 23 / 24）；点击主机可在详情区按需拉取一次只读系统概览（运行时长 / 负载 / 内存 / 交换 / 各分区磁盘 / 网络累计收发），不装 agent、不存历史，想看最新点「刷新状态」（ADR 23 / 24 ⑦）。SSH 面板 Notebook 有「远端文件」页（选主机 → 刷新浏览 / 预览 / 下载上传 / 建目录 / 删空目录或文件，覆盖与删除需确认）；CLI 对称提供 `ssh file ls|stat|cat|get|put|mkdir|rm`（ADR 45）
 
@@ -101,7 +107,7 @@ python3 cli.py schema --json    # 全部命令 / 参数 / 默认值的自描述�
 - 任意命令加 `--json`：stdout 只有一个 `{"ok", "command", "data", "warnings"}` 文档（字段名英文，稳定契约）
 - 退出码：`0` 成功 / `1` 业务失败（见 `data.error`）/ `2` 参数用法错误
 - 安全默认：写操作支持 `--dry-run`；删除需 `--yes`；Redis 危险命令需 `--force`；改动前自动备份 `.bak`
-- 覆盖 PHP / Nginx / 站点 / hosts / Redis / MySQL / SQLite / 数据库连接（`db`）/ 服务编排 / 体检 / 日志 / 备份 / 项目配置 / Adminer / 插件（`plugin`）/ 键鼠统计（`keymouse`）/ 项目启动器（`launcher`）/ 访问日志聚合（`insights`）/ 站点巡检（`health`）/ Git 工作区（`repos`）/ 前端开发态（`front`）/ PWA 就绪（`pwa`）/ Laravel 队列（`workers`）/ SPA 配对（`spa`）/ SSH 管理（`ssh`）等分组
+- 覆盖 PHP / Nginx / 站点 / hosts / Redis / MySQL / SQLite / 数据库连接（`db`）/ 服务编排 / 体检 / 日志 / 备份 / 项目配置 / Adminer / 插件（`plugin`）/ 键鼠统计（`keymouse`）/ 项目启动器（`launcher`）/ 访问日志聚合（`insights`）/ 站点巡检（`health`）/ Git 工作区（`repos`）/ 端口占用（`ports`）/ PHP 错误日志（`errors`）/ 证书（`certs`）/ 弱网模拟（`netsim`）/ 入侵检测（`guard`）/ 前端开发态（`front`）/ PWA 就绪（`pwa`）/ Laravel 队列（`workers`）/ SPA 配对（`spa`）/ SSH 管理（`ssh`）等分组
 
 SSH 管理常用命令（密码只从 stdin 读，绝不进命令行）：
 
