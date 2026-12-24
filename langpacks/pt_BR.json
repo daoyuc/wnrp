@@ -2560,6 +2560,13 @@
   "＋ 新建站点向导…": "+ Novo Site Wizard…",
   "，存在警告": ", com advertências",
   "，有缺失": ", itens faltando",
-  "，点击「一键同步」执行": ", clique em \"Sincronizar agora\" para aplicar"
+  "，点击「一键同步」执行": ", clique em \"Sincronizar agora\" para aplicar",
+  "Nginx 日志": "Logs do Nginx",
+  "总览仪表盘": "Painel de visão geral",
+  "邮件捕获": "Captura de e-mail",
+  "服务健康、站点告警与最近运行": "Saúde dos serviços, alertas do site e atividade recente",
+  "模块、自启、外观与维护": "Módulos, inicialização, aparência e manutenção",
+  "刚需保持开启。取消勾选后，对应页面下次启动不再加载。": "Módulos obrigatórios permanecem ativos. Páginas desmarcadas não carregam na próxima inicialização.",
+  "{mem} · CPU {cpu}": "{mem} · CPU {cpu}"
  }
 }

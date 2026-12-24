@@ -16,9 +16,6 @@ import io
 import json
 import sys
 
-from core import mcp as mcp_mod
-from core import version as version_mod
-
 from .common import COMMON, Result, _leaf, get_root_parser
 
 #: 工具表：name / description / inputSchema 直接用于 ``tools/list``；
@@ -185,6 +182,9 @@ def cmd_mcp_serve(a, r: Result) -> Result:
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
+
+    from core import mcp as mcp_mod
+    from core import version as version_mod
 
     server = mcp_mod.McpServer(
         PUBLIC_TOOLS, _dispatch,

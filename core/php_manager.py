@@ -15,6 +15,7 @@
   ``/run/php/phpX.Y-fpm.sock``），backend=fpm，启停走 systemd（ADR 30/43）。
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -23,7 +24,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from . import process_utils as pu
+from . import app_paths, file_backup, process_utils as pu
 from .config import Config, IS_WIN, WNRP_ROOT, brew_prefixes
 from .i18n import t
 
@@ -453,9 +454,61 @@ class PhpManager:
                     v.running, v.pid = self.get_status(v, fast=fast)
         return self.versions
 
-    # 版本号缓存：{可执行文件绝对路径: (版本号, 失败原因, mtime)}，mtime 未变即复用
+    # 版本号缓存：{可执行文件绝对路径: (版本号, 失败原因, mtime)}，mtime 未变即复用。
+    # 进程内缓存之外再落盘，CLI 每次都是新进程，避免重复拉起 php -v。
     _VERSION_CACHE: dict[str, tuple[str, str, float]] = {}
     _VERSION_CACHE_LOCK: threading.Lock = threading.Lock()
+    _VERSION_CACHE_IO: threading.Lock = threading.Lock()
+    _VERSION_CACHE_LOADED = False
+    _VERSION_CACHE_DIRTY = False
+
+    @classmethod
+    def _version_cache_path(cls) -> str:
+        return app_paths.data_file("php_version_cache.json")
+
+    @classmethod
+    def _load_version_cache(cls) -> None:
+        if cls._VERSION_CACHE_LOADED:
+            return
+        with cls._VERSION_CACHE_LOCK:
+            if cls._VERSION_CACHE_LOADED:
+                return
+            cls._VERSION_CACHE_LOADED = True
+        path = cls._version_cache_path()
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+        except (OSError, ValueError):
+            return
+        if not isinstance(raw, dict):
+            return
+        loaded: dict[str, tuple[str, str, float]] = {}
+        for exe, item in raw.items():
+            if not isinstance(exe, str) or not isinstance(item, list) or len(item) != 3:
+                continue
+            version, why, mtime = item
+            if isinstance(version, str) and isinstance(why, str) and isinstance(mtime, (int, float)):
+                loaded[exe] = (version, why, float(mtime))
+        with cls._VERSION_CACHE_LOCK:
+            for exe, item in loaded.items():
+                cls._VERSION_CACHE.setdefault(exe, item)
+
+    @classmethod
+    def _save_version_cache(cls) -> None:
+        # 落盘串行：并发探测时后写的快照必须覆盖先写的，避免旧快照把新条目冲掉。
+        with cls._VERSION_CACHE_IO:
+            if not cls._VERSION_CACHE_DIRTY:
+                return
+            with cls._VERSION_CACHE_LOCK:
+                payload = {exe: [ver, why, mtime]
+                           for exe, (ver, why, mtime) in cls._VERSION_CACHE.items()}
+                cls._VERSION_CACHE_DIRTY = False
+            try:
+                file_backup.atomic_write_json(
+                    cls._version_cache_path(), payload, indent=None)
+            except OSError:
+                with cls._VERSION_CACHE_LOCK:
+                    cls._VERSION_CACHE_DIRTY = True
 
     def _probe_version(self, v: PhpVersion) -> tuple[str, str]:
         """运行 ``php -v``：返回 ``(版本号, 失败原因)``，成功时原因为空串。
@@ -463,6 +516,7 @@ class PhpManager:
         失败原因取输出的首条有效行（如 Homebrew 升级 icu 后的 dyld 缺库），
         比只显示「未知」更利于定位；版本号与原因一起按 mtime 缓存。
         """
+        self._load_version_cache()
         exe = os.path.join(os.path.dirname(v.cgi), CLI_NAME)
         if not os.path.exists(exe):
             exe = v.cgi
@@ -483,6 +537,10 @@ class PhpManager:
             version, why = t("未知"), error_hint(text) or t("无法执行：{exe}", exe=exe)
         with self._VERSION_CACHE_LOCK:
             self._VERSION_CACHE[exe] = (version, why, mtime)
+            # 布尔标志必须写在类上：self.X = True 只会造出实例属性，
+            # 类方法 _save_version_cache 读到的仍是 False，缓存永远不落盘。
+            PhpManager._VERSION_CACHE_DIRTY = True
+        self._save_version_cache()
         return version, why
 
     def parse_version(self, v: PhpVersion) -> str:

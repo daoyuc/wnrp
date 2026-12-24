@@ -3,7 +3,6 @@
 import sys
 
 from ..base import PluginSpec
-from . import scan
 
 MANIFEST = PluginSpec(
     key="pwa_ready",
@@ -21,3 +20,11 @@ def supported(platform: str = "") -> bool:
 
 
 __all__ = ["MANIFEST", "supported", "scan"]
+
+
+def __getattr__(name: str):
+    # 发现阶段只读 MANIFEST；扫描实现等面板 / CLI 真正用到再导入。
+    if name == "scan":
+        import importlib
+        return importlib.import_module(__name__ + ".scan")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

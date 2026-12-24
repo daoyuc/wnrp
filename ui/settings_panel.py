@@ -12,14 +12,14 @@ from . import theme
 from . import widgets as w
 from .layout import auto_wrap
 
-THEME_MODES = (theme_prefs.LIGHT, theme_prefs.DARK, theme_prefs.AURORA, theme_prefs.SYSTEM)
+THEME_MODES = theme.THEME_MODES
 WRAP_PAD_PAGE = 44
 WRAP_PAD_HALF = 56
 
 
 def theme_label(mode: str) -> str:
     """外观模式的展示名（经 i18n 翻译）。"""
-    return t(theme_prefs.MODE_LABELS.get(theme_prefs.normalize(mode), "跟随系统"))
+    return theme.theme_label(mode)
 
 
 class SettingsPanel(ttk.Frame):
@@ -62,7 +62,7 @@ class SettingsPanel(ttk.Frame):
 
         w.PageHeader(
             self, title=t("设置"),
-            subtitle=t("模块开关、开机自启、外观与环境维护"),
+            subtitle=t("模块、自启、外观与维护"),
         )
         nb = ttk.Notebook(self)
         nb.pack(fill="both", expand=True)
@@ -83,8 +83,7 @@ class SettingsPanel(ttk.Frame):
         auto_wrap(
             ttk.Label(
                 host,
-                text=t("刚需默认开启。「SQLite 数据库」已并入「数据库」，新装默认关闭；"
-                       "取消勾选后对应页面下次启动不再加载，改完点「立即重启」即可。"),
+                text=t("刚需保持开启。取消勾选后，对应页面下次启动不再加载。"),
                 style="SubTitle.TLabel",
             ),
             host, pad=WRAP_PAD_PAGE,

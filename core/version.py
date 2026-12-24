@@ -11,6 +11,7 @@
 """
 import os
 import re
+import sys
 
 APP_NAME = "phpvm"  # 技术标识：安装包文件名 / .app / CLI prog（勿改）
 APP_DISPLAY_NAME = "Gearbox"  # 面向用户的产品名
@@ -44,6 +45,19 @@ _VERSION_RE = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+]([0-9A-Za-z.\-
 def version() -> str:
     """当前运行版本（安装包内为构建时注入的版本）。"""
     return os.environ.get("PHPVM_BUILD_VERSION") or APP_VERSION
+
+
+def platform_key() -> str:
+    """当前平台标识（与 PLATFORM_SUFFIX 的键一致）。
+
+    放在 version 而不是 updater：``env`` / ``version`` 只需要这个字符串，
+    不必为它加载 urllib / ssl。
+    """
+    if sys.platform.startswith("win"):
+        return "windows"
+    if sys.platform == "darwin":
+        return "macos"
+    return "linux"
 
 
 def parse(text: str) -> tuple[int, int, int, str] | None:

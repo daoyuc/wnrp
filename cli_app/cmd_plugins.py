@@ -4,13 +4,17 @@ import sys
 
 from core import modules, plugins
 from core.i18n import t
-from core.plugins.access_insights import aggregate as access_insights
-from core.plugins.git_status import repos as git_repos
 from . import common as c
 from .common import COMMON, Result, _leaf, human_size
 
 
+def _access_insights():
+    from core.plugins.access_insights import aggregate
+    return aggregate
+
+
 def cmd_insights_files(a, r: Result) -> Result:
+    access_insights = _access_insights()
     files = access_insights.access_logs()
     r.data = {"dir": access_insights.logs_dir(), "files": files}
     if not files:
@@ -23,6 +27,7 @@ def cmd_insights_files(a, r: Result) -> Result:
 
 
 def cmd_insights_report(a, r: Result) -> Result:
+    access_insights = _access_insights()
     rep = access_insights.report(a.file or "", lines=a.lines, top=a.top)
     if not rep.get("ok"):
         if rep.get("error") == "not_found":
@@ -245,7 +250,8 @@ def cmd_certs_renew(a, r: Result) -> Result:
 # repos（Git 工作区：只读 status / log，不 fetch / pull / 提交）
 # --------------------------------------------------------------------------- #
 def _git_repos():
-    return git_repos
+    from core.plugins.git_status import repos
+    return repos
 
 
 def cmd_repos_list(a, r: Result) -> Result:
@@ -894,8 +900,9 @@ def register_observe(sub) -> None:
     _p.add_argument("--only", default="", help="按项目名或路径子串过滤")
     _p.add_argument("--limit", type=int, default=0,
                     help="最多查询多少个项目（默认全部）")
-    _p.add_argument("--timeout", type=float, default=git_repos.DEFAULT_TIMEOUT,
-                    help=f"单仓库超时秒数（默认 {git_repos.DEFAULT_TIMEOUT:g}）")
+    # 与 core.plugins.git_status.repos.DEFAULT_TIMEOUT 一致
+    _p.add_argument("--timeout", type=float, default=6.0,
+                    help="单仓库超时秒数（默认 6）")
     _p = _leaf(gs, "show", cmd_repos_show, "repos.show",
                "查看单个项目的详情与变更文件")
     _p.add_argument("name", help="项目名（或路径）")

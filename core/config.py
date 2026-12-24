@@ -133,16 +133,24 @@ DEFAULT_SETTINGS = {
 }
 
 
+_BREW_PREFIX_CACHE: tuple[str, list[str]] | None = None
+
+
 def brew_prefixes() -> list[str]:
     """返回存在的 Homebrew 前缀根（仅 posix；Windows 返回空）。
 
     用于 mac/Linux 自动发现 brew 安装的 php/nginx/redis。常见前缀：
     /opt/homebrew（Apple Silicon）、/usr/local（Intel）、/home/linuxbrew/.linuxbrew。
+    同一进程内前缀几乎不变，按 ``HOMEBREW_PREFIX`` 缓存，避免反复 ``isdir``。
     """
+    global _BREW_PREFIX_CACHE
     if IS_WIN:
         return []
+    env = os.environ.get("HOMEBREW_PREFIX", "")
+    if _BREW_PREFIX_CACHE is not None and _BREW_PREFIX_CACHE[0] == env:
+        return list(_BREW_PREFIX_CACHE[1])
     cands = [
-        os.environ.get("HOMEBREW_PREFIX", ""),
+        env,
         "/opt/homebrew",
         "/usr/local",
         "/home/linuxbrew/.linuxbrew",
@@ -152,7 +160,14 @@ def brew_prefixes() -> list[str]:
         c = c.rstrip("/")
         if c and c not in out and os.path.isdir(os.path.join(c, "opt")):
             out.append(c)
+    _BREW_PREFIX_CACHE = (env, list(out))
     return out
+
+
+def clear_brew_prefix_cache() -> None:
+    """测试或前缀变化后丢弃缓存。"""
+    global _BREW_PREFIX_CACHE
+    _BREW_PREFIX_CACHE = None
 
 
 def _derive_port(name: str) -> int:

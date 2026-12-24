@@ -2,9 +2,8 @@
 """数据与开发辅助服务命令：adminer / mail / redis / mysql / sqlite / db。"""
 import os
 
-from core import adminer, mail_catcher, modules
+from core import modules
 from core.i18n import t
-from core.sqlite_manager import SqliteManager
 from . import common as c
 from .common import (
     COMMON,
@@ -21,6 +20,7 @@ from .common import (
 
 
 def cmd_adminer_status(a, r: Result) -> Result:
+    from core import adminer
     st = adminer.status(c.new_config())
     r.data = st
     r.say(t("Adminer 文件：{path}（{state}）", path=st["file"],
@@ -31,6 +31,7 @@ def cmd_adminer_status(a, r: Result) -> Result:
 
 
 def cmd_adminer_install(a, r: Result) -> Result:
+    from core import adminer
     cfg = c.new_config()
     res = adminer.install(cfg, domain=a.domain, php=getattr(a, "php", None),
                           hosts=a.hosts, dry_run=a.dry_run)
@@ -50,6 +51,7 @@ def cmd_adminer_install(a, r: Result) -> Result:
 
 def cmd_adminer_open(a, r: Result) -> Result:
     import webbrowser
+    from core import adminer
     st = adminer.status(c.new_config())
     r.data = st
     if not st["installed"] or not st["hosted"]:
@@ -65,6 +67,7 @@ def cmd_adminer_open(a, r: Result) -> Result:
 
 
 def cmd_mail_list(a, r: Result) -> Result:
+    from core import mail_catcher
     mails = mail_catcher.list_mails(limit=a.limit)
     r.data = {"count": len(mails), "mail_dir": mail_catcher.mail_dir(), "mails": mails}
     if not mails:
@@ -78,6 +81,7 @@ def cmd_mail_list(a, r: Result) -> Result:
 
 
 def cmd_mail_show(a, r: Result) -> Result:
+    from core import mail_catcher
     mails = mail_catcher.list_mails(limit=100000)
     if not mails:
         return r.fail(t("暂无捕获到的邮件"))
@@ -97,6 +101,7 @@ def cmd_mail_show(a, r: Result) -> Result:
 
 
 def cmd_mail_clear(a, r: Result) -> Result:
+    from core import mail_catcher
     if not a.yes:
         return r.fail(t("清空捕获到的邮件需加 --yes 确认"))
     n = mail_catcher.clear_mails()
@@ -106,6 +111,7 @@ def cmd_mail_clear(a, r: Result) -> Result:
 
 
 def cmd_mail_status(a, r: Result) -> Result:
+    from core import mail_catcher
     _, v = _php_target(a, r)
     if v is None:
         return r
@@ -126,6 +132,7 @@ def cmd_mail_status(a, r: Result) -> Result:
 
 
 def _mail_toggle(a, r: Result, on: bool) -> Result:
+    from core import mail_catcher
     _, v = _php_target(a, r)
     if v is None:
         return r
@@ -336,6 +343,7 @@ def cmd_mysql_log(a, r: Result) -> Result:
 
 
 def _sqlite_open(path: str):
+    from core.sqlite_manager import SqliteManager
     mgr = SqliteManager()  # 不传 config：避免写入 settings.sqlite_last_db
     mgr.open(path)
     return mgr
@@ -822,7 +830,7 @@ def register_mail_adminer(sub) -> None:
     _leaf(gs, "status", cmd_adminer_status, "adminer.status", "查看 Adminer 安装 / 托管状态")
     p = _leaf(gs, "install", cmd_adminer_install, "adminer.install",
               "下载 Adminer 并托管为站点（默认 adminer.test）")
-    p.add_argument("--domain", default=adminer.DEFAULT_DOMAIN, help="站点域名（默认 adminer.test）")
+    p.add_argument("--domain", default="adminer.test", help="站点域名（默认 adminer.test）")
     p.add_argument("--php", help="用于托管站点的 PHP 版本名（默认最新 / 在跑的）")
     p.add_argument("--hosts", action="store_true", help="同时写入 hosts（可能需要系统授权）")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")

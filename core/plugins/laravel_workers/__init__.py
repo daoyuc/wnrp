@@ -3,7 +3,6 @@
 import sys
 
 from ..base import PluginSpec
-from . import scan
 
 MANIFEST = PluginSpec(
     key="laravel_workers",
@@ -20,3 +19,10 @@ def supported(platform: str = "") -> bool:
 
 
 __all__ = ["MANIFEST", "supported", "scan"]
+
+
+def __getattr__(name: str):
+    if name == "scan":
+        import importlib
+        return importlib.import_module(__name__ + ".scan")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

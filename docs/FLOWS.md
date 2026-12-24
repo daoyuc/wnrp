@@ -19,7 +19,7 @@ python/phpvm.bat 启动
  ├─ _enable_high_dpi()                       必须在创建 Tk 根窗口之前
  ├─ 按 modules.is_enabled() 决定是否实例化 Redis / MySQL manager（停用则不 import）
  ├─ MainWindow(...)  ← 建窗口 → _build() → 8s 轮询 _tick() → 托盘 → 启动静默检查更新
- │     ├─ _build() 只构造「上次停留的那页」；其余页面登记为 LazyPage 占位，
+ │     ├─ _build() 只构造「上次停留的那页」；其余页面（含邮件、设置、关于）登记为 LazyPage 占位，
  │     │    首次点开才构造（面板 __init__ 里的首次加载随之推迟，见 ADR 33）
  │     ├─ _build() 末尾按 plugins.enabled_specs() 登记插件页签（同样惰性，见流程 8）
  │     ├─ after(1200ms) _refresh_nav_states()：worker 扫 PHP 版本 + 各服务状态

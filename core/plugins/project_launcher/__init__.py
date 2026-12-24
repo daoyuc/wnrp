@@ -13,7 +13,6 @@
 import sys
 
 from ..base import PluginSpec
-from . import commands, editor, projects
 
 MANIFEST = PluginSpec(
     key="project_launcher",
@@ -32,3 +31,10 @@ def supported(platform: str = "") -> bool:
 
 
 __all__ = ["MANIFEST", "supported", "commands", "editor", "projects"]
+
+
+def __getattr__(name: str):
+    if name in ("commands", "editor", "projects"):
+        import importlib
+        return importlib.import_module(f"{__name__}.{name}")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

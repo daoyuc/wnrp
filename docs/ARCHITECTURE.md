@@ -15,7 +15,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 | 模块可停用 | 可选功能可在配置里停用，停用后**不建导航项（左侧导航）、不实例化 manager、不加载其代码**（`core/modules.py`） |
 | 文案全 i18n | 界面与日志文案统一 `t("中文原文")`，词条表在 `i18n/<lang>/*.json`（5 语言） |
 | 跨平台收敛 | 平台差异集中在少数模块，其余代码平台无关（见 §6） |
-| 插件声明式注册 | 内置插件只导出 `MANIFEST: PluginSpec`（面板路径 + 后台脚本 + 默认设置 + 平台），框架用 `pkgutil` + `importlib` 发现；单插件导入失败只 warn、不阻断启动（`core/plugins/__init__.py`） |
+| 插件声明式注册 | 内置插件只导出 `MANIFEST: PluginSpec`（面板路径 + 后台脚本 + 默认设置 + 平台），框架用 `pkgutil` + `importlib` 发现；发现阶段只读声明，扫描 / 聚合实现等面板或 CLI 真正用到再导入。单插件导入失败只 warn、不阻断启动（`core/plugins/__init__.py`） |
 | 第三方依赖最小化 | 只有 SSH 管理需要 `paramiko`（`requirements.txt` 是唯一清单），且**全部在函数内延迟导入**：未安装时 GUI 与其余命令照常运行，SSH 相关命令返回可读的缺依赖错误；打包时按平台装进安装包 `vendor/`，macOS 另备 `vendor-arm64` 与 `vendor-x86_64`，由 `main.py` 按 CPU 注入 `sys.path`（[ADR 23](DECISIONS.md)） |
 
 ## 2. 分层与依赖方向
@@ -77,7 +77,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 
 | 角色 | 载体 | 职责 | 约束 |
 |---|---|---|---|
-| 界面主线程 | Tk 主循环（`ui/main_window.py`） | 绘制与事件分发；每 **8 秒** `_tick()` 触发一轮状态刷新（面板内部自己排队异步执行），崩溃告警约 8 个 tick 查一次 | 主线程里禁止做阻塞 IO（启停服务、扫描端口一律下沉到 worker） |
+| 界面主线程 | Tk 主循环（`ui/main_window.py`） | 绘制与事件分发；每 **8 秒** `_tick()` 触发一轮状态刷新（面板内部自己排队异步执行），崩溃告警约 8 个 tick 查一次；启动后关闭循环 GC，由主线程每 2 秒 `gc.collect()` | 主线程里禁止做阻塞 IO（启停服务、扫描端口一律下沉到 worker）；Tk 对象不得在 worker 线程析构 |
 | 面板 worker 线程 | 各 `*_panel.py` / `main_window` 中的 `threading.Thread(daemon=True)` | 启停服务、扫描版本、写配置等耗时动作 | 只允许 `queue.put()`：**worker 里连 `after()` 都不能调**（启动期主线程还没进 `mainloop()`，会抛 `RuntimeError: main thread is not in main loop` 并丢掉首屏结果）；渲染一律由主线程 drain 从队列取 —— 各面板用 `_drain()`，主窗口用 `_post(fn)` + `_drain_ui()`（通用回调队列，见 `main_window.py`） |
 | 日志写盘线程 | `core/run_log.py` 单写线程 + `atexit` 冲刷 | 调用方只入内存/队列（零磁盘 IO），批量落盘、超 1MB 轮转 | 队列满即丢弃，日志系统不阻塞业务 |
 | 自愈守护进程 | `core/crash_watchdog.py`（被 `spawn()` 以 `pythonw` 拉起） | 与 GUI 生命周期解耦地轮询崩溃事件与进程失联，按防抖/限次策略重启 php-cgi | 用 `crash_watchdog.lock` 单例；关闭自愈开关后守护进程自行退出，不杀进程 |
@@ -147,6 +147,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 | 文件 / 位置 | 内容 | 谁写 | 备注 |
 |---|---|---|---|
 | `config.json` | 端口映射 `ports` + 设置 `settings`（语言、主题、模块开关、自启动范围…） | `core/config.py` | 包目录可写时就在仓库根；只读安装态自动改用 `~/.phpvm`（`core/app_paths.py`） |
+| `php_version_cache.json` | `php -v` 解析结果，按可执行文件 mtime 失效 | `core/php_manager.py` | 运行期缓存，不入库；损坏时忽略并重新探测 |
 | `run_log.log` / `.1` | phpvm 自身运行轨迹（启停结果、异常、环境快照） | `core/run_log.py` | 内存保留最近 2000 条；`PHPVM_RUN_LOG=0` 可整体关闭 |
 | `recover_history.json` | 自愈决策历史（判定与结果） | `core/recover_history.py` | GUI「崩溃详情 → 自愈历史」可查 |
 | `crash_watchdog.json` / `.lock` / `.log` | 守护进程看护清单、单例锁、守护自身日志 | `core/crash_watchdog.py` | 均为运行期文件，不入库 |

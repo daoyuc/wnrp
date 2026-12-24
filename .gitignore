@@ -20,6 +20,7 @@ recover_history.json
 # 安装包构建也会自带模板（packaging/build.py）。历史上被误提交过，这里按仓库根
 # 精确忽略，避免误伤其它目录的同名文件；已追踪的需 git rm --cached 才会生效
 /config.json
+/php_version_cache.json
 
 # SSH 管理：主机凭据与主机指纹都是本机私有数据，不入库、不进备份包
 # 开发态的数据目录就是仓库根，故按仓库根精确忽略（含 .bak 备份）

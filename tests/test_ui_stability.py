@@ -84,6 +84,11 @@ class DrainContractTest(unittest.TestCase):
     def test_dispatch_error_keeps_drain_alive(self):
         """单条消息处理抛异常不得冒到 Tk 回调，drain 链必须继续。"""
         panel = self.app.mail_panel
+        # 邮件页现在是 LazyPage：patch.object 必须打在真实面板上，
+        # 否则 _drain 仍走内部面板自己的 _dispatch，桩函数接不到。
+        ensure = getattr(panel, "ensure", None)
+        if callable(ensure):
+            panel = ensure()
         # _start_drain 幂等：已挂起时不能再排一个循环（两个循环会互相吞消息）
         panel._start_drain()
         self.assertTrue(panel._draining)

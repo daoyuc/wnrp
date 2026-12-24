@@ -8,10 +8,6 @@ from core import (
     app_paths,
     config as config_mod,
     modules,
-    overview,
-    resource_monitor,
-    systemd_service,
-    updater,
     version,
 )
 from core.config import Config, WNRP_ROOT
@@ -33,13 +29,18 @@ from .common import (
 )
 
 
+def _updater():
+    from core import updater
+    return updater
+
+
 def cmd_version(a, r: Result) -> Result:
     data = {
         "app_name": version.APP_NAME,
         "app_display_name": version.APP_DISPLAY_NAME,
         "app_version": version.version(),
         "app_id": version.APP_ID,
-        "platform": updater.platform_key(),
+        "platform": version.platform_key(),
         "python": sys.version.split()[0],
         "executable": sys.executable,
         "env_root": WNRP_ROOT,
@@ -47,8 +48,8 @@ def cmd_version(a, r: Result) -> Result:
         "data_dir": app_paths.data_dir(),
         "config_path": config_mod.default_config_path(),
         "installed_bundle": app_paths.is_installed_bundle(),
-        "auto_update_supported": updater.supports_auto_update(),
-        "updates_dir": updater.updates_dir(),
+        "auto_update_supported": _updater().supports_auto_update(),
+        "updates_dir": _updater().updates_dir(),
         "repo": version.GITHUB_REPO,
         "release_page": version.RELEASES_PAGE.format(repo=version.GITHUB_REPO),
     }
@@ -66,7 +67,7 @@ def cmd_env(a, r: Result) -> Result:
     pm = _php_manager(cfg, refresh=True, fast=True)
     data = {
         "app_version": version.version(),
-        "platform": updater.platform_key(),
+        "platform": version.platform_key(),
         "env_root": WNRP_ROOT,
         "data_dir": app_paths.data_dir(),
         "config_path": config_mod.default_config_path(),
@@ -234,6 +235,7 @@ def cmd_overview_summary(a, r: Result) -> Result:
     redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
     mysql = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
     vhost = VhostManager(cfg)
+    from core import overview
     ov = overview.build_overview(cfg, php, nginx, redis, mysql, vhost)
     r.data = ov.to_dict()
     r.say(t("总览摘要："))
@@ -265,6 +267,7 @@ def cmd_monitor_snapshot(a, r: Result) -> Result:
     php = _php_manager(cfg)
     redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
     mysql = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
+    from core import resource_monitor
     data = resource_monitor.collect_service_metrics(
         cfg, php, nginx, redis, mysql)
     r.data = data
@@ -359,6 +362,7 @@ def _services_still_down(cfg, scope, names) -> list[str]:
 
 def cmd_services_systemd_status(a, r: Result) -> Result:
     cfg = c.new_config()
+    from core import systemd_service
     if a.refresh:
         systemd_service.invalidate_cache()
     data = systemd_service.report(cfg)
@@ -386,6 +390,7 @@ def cmd_services_stop(a, r: Result) -> Result:
 
 
 def cmd_update_check(a, r: Result) -> Result:
+    updater = _updater()
     try:
         rel = updater.check_update()
     except Exception as e:  # noqa: BLE001 —— 网络类异常统一收敛
@@ -410,6 +415,7 @@ def cmd_update_check(a, r: Result) -> Result:
 
 
 def cmd_update_download(a, r: Result) -> Result:
+    updater = _updater()
     try:
         rel = updater.check_update()
     except Exception as e:  # noqa: BLE001

@@ -29,7 +29,8 @@ class ServicesMixin:
         else:
             text = t("开机将启动：（扫描版本后显示）")
         sp = getattr(self, "settings_panel", None)
-        if sp is not None:
+        # 设置页未打开时不要为了预览文案把整页建出来
+        if sp is not None and getattr(sp, "built", True):
             sp.set_boot_preview(text)
         panel = getattr(self, "php_panel", None)
         # 惰性页面未构造时不能 hasattr：那会触发 ensure() 把整页建出来
@@ -46,7 +47,7 @@ class ServicesMixin:
         面板自身已提示用户，这里只负责让设置页不显示过期值（勾选会隐式切换策略）。
         """
         sp = getattr(self, "settings_panel", None)
-        if sp is not None:
+        if sp is not None and getattr(sp, "built", True):
             try:
                 sp.sync_service_scope()
             except tk.TclError:  # 窗口正在销毁

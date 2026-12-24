@@ -2560,6 +2560,13 @@
   "＋ 新建站点向导…": "+ Nouveau site : guide d'installation…",
   "，存在警告": ", avec avertissements",
   "，有缺失": ", éléments manquants",
-  "，点击「一键同步」执行": ", cliquez sur « Synchro maintenant » pour appliquer"
+  "，点击「一键同步」执行": ", cliquez sur « Synchro maintenant » pour appliquer",
+  "Nginx 日志": "Journaux Nginx",
+  "总览仪表盘": "Tableau de bord",
+  "邮件捕获": "Capture des e-mails",
+  "服务健康、站点告警与最近运行": "Santé des services, alertes de sites et activité récente",
+  "模块、自启、外观与维护": "Modules, démarrage, apparence et maintenance",
+  "刚需保持开启。取消勾选后，对应页面下次启动不再加载。": "Les modules obligatoires restent actifs. Les pages décochées ne seront pas chargées au prochain démarrage.",
+  "{mem} · CPU {cpu}": "{mem} · CPU {cpu}"
  }
 }

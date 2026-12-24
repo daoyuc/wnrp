@@ -8,7 +8,6 @@ import queue
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
-from core import crash_watchdog
 from core.config import Config
 from core.i18n import t
 from core.php_manager import PhpManager, PhpVersion, PortConflictError
@@ -241,6 +240,7 @@ class PhpPanel(PhpTableMixin, PhpMetricsMixin, PhpToolsMixin, PhpBootMixin, ttk.
         self.notify(t("正在{action} [{name}] …", action=action_text, name=v.name))
 
         def worker():
+            from core import crash_watchdog
             try:
                 if action == "start":
                     msg = self.php_mgr.start(v)

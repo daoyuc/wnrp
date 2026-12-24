@@ -2560,6 +2560,13 @@
   "＋ 新建站点向导…": "+ Neuer Site-Assistent…",
   "，存在警告": ", mit Warnungen",
   "，有缺失": ", fehlende Artikel",
-  "，点击「一键同步」执行": ", klicken Sie auf \"Jetzt synchronisieren\" an, um anzuwenden"
+  "，点击「一键同步」执行": ", klicken Sie auf \"Jetzt synchronisieren\" an, um anzuwenden",
+  "Nginx 日志": "Nginx-Protokolle",
+  "总览仪表盘": "Übersicht",
+  "邮件捕获": "Mail-Erfassung",
+  "服务健康、站点告警与最近运行": "Dienstzustand, Site-Warnungen und letzte Aktivität",
+  "模块、自启、外观与维护": "Module, Autostart, Darstellung und Wartung",
+  "刚需保持开启。取消勾选后，对应页面下次启动不再加载。": "Pflichtmodule bleiben aktiv. Abgewählte Seiten werden beim nächsten Start nicht geladen.",
+  "{mem} · CPU {cpu}": "{mem} · CPU {cpu}"
  }
 }

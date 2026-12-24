@@ -67,7 +67,8 @@ VENDOR_DIR = "vendor"
 # 复制时一律排除（缓存 / 开发工具产物 / 开发机运行时状态）
 EXCLUDE_NAMES = {
     "__pycache__", ".DS_Store", ".gitignore", ".git", ".codebuddy",
-    "_keys.json", "config.json", "crash_watchdog.json", "crash_watchdog.lock",
+    "_keys.json", "config.json", "php_version_cache.json",
+    "crash_watchdog.json", "crash_watchdog.lock",
     "crash_watchdog.log", "recover_history.json", "autostart_services.log",
     "run_log.log", "run_log.log.1",
     # SSH 管理：主机凭据与主机指纹属开发机私有数据，绝不能进安装包

@@ -2,7 +2,6 @@
 """PHP 版本与推荐调优命令：php / tune。"""
 import os
 
-from core import php_changelog, xdebug
 from core.config import Config, WNRP_ROOT
 from core.health_monitor import HealthMonitor
 from core.i18n import t
@@ -45,6 +44,7 @@ def cmd_php_list(a, r: Result) -> Result:
 
 def cmd_php_changelog(a, r: Result) -> Result:
     """只读：查询 php.net 官方更新日志，回答「升级到某版本会带来什么」。"""
+    from core import php_changelog
     series = str(a.series or "").strip()
     parts = series.split(".")
     if len(parts) != 2 or not all(p.isdigit() for p in parts):
@@ -304,6 +304,7 @@ def cmd_php_ext_set(a, r: Result) -> Result:
 # Xdebug 调试开关
 # --------------------------------------------------------------------------- #
 def cmd_php_xdebug_status(a, r: Result) -> Result:
+    from core import xdebug
     cfg = c.new_config()
     pm = _php_manager(cfg, refresh=False)
     v = _pick_php(pm, a.name, r)
@@ -321,6 +322,7 @@ def cmd_php_xdebug_status(a, r: Result) -> Result:
 
 
 def cmd_php_xdebug_enable(a, r: Result) -> Result:
+    from core import xdebug
     cfg = c.new_config()
     pm = _php_manager(cfg, refresh=False)
     v = _pick_php(pm, a.name, r)
@@ -355,6 +357,7 @@ def cmd_php_xdebug_enable(a, r: Result) -> Result:
 
 
 def cmd_php_xdebug_disable(a, r: Result) -> Result:
+    from core import xdebug
     cfg = c.new_config()
     pm = _php_manager(cfg, refresh=False)
     v = _pick_php(pm, a.name, r)
@@ -481,8 +484,9 @@ def register_php(sub) -> None:
                    help="已装版本（不含）；省略则只看目标版本本身的变更")
     p.add_argument("--to", dest="to_version", metavar="VERSION",
                    help="目标版本（含）；省略取该系列日志里的最新版")
-    p.add_argument("--limit", type=int, default=php_changelog.MAX_VERSIONS,
-                   help=f"最多展示的版本数（默认 {php_changelog.MAX_VERSIONS}，新到旧）")
+    # 与 core.php_changelog.MAX_VERSIONS 一致；注册 parser 时不导入该模块
+    p.add_argument("--limit", type=int, default=40,
+                   help="最多展示的版本数（默认 40，新到旧）")
     p.add_argument("--summary", action="store_true", help="只输出统计，不逐条列出（文本模式）")
     p = _leaf(gs, "status", cmd_php_status, "php.status", "查看单个版本状态")
     p.add_argument("name", help="版本名，如 php82 / 8.2 / 82")
@@ -514,8 +518,9 @@ def register_php(sub) -> None:
     p = _leaf(gs, "xdebug-enable", cmd_php_xdebug_enable, "php.xdebug-enable",
               "开启 Xdebug 调试（写 ini：加载行 + 调试指令，自动备份并自检）")
     p.add_argument("name", help="版本名")
-    p.add_argument("--port", type=int, default=xdebug.DEFAULT_PORT,
-                   help=f"调试端口（默认 {xdebug.DEFAULT_PORT}）")
+    # 与 core.xdebug.DEFAULT_PORT 一致；注册 parser 时不导入该模块
+    p.add_argument("--port", type=int, default=9003,
+                   help="调试端口（默认 9003）")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
     p = _leaf(gs, "xdebug-disable", cmd_php_xdebug_disable, "php.xdebug-disable",
               "关闭 Xdebug 调试（注释加载行，调试指令保留）")

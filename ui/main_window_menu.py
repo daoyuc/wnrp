@@ -3,8 +3,8 @@
 import tkinter as tk
 from core import theme as theme_prefs
 from core.i18n import available_languages, t
-from .settings_panel import THEME_MODES, theme_label
 from . import theme
+from .theme import THEME_MODES, theme_label
 
 
 class MenuMixin:
@@ -55,7 +55,7 @@ class MenuMixin:
     def _sync_theme_box(self) -> None:
         """设置页的主题下拉与当前模式保持一致。"""
         panel = getattr(self, "settings_panel", None)
-        if panel is not None:
+        if panel is not None and getattr(panel, "built", True):
             panel.sync_theme()
 
     def _check_system_theme(self) -> None:

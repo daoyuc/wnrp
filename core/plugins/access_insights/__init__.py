@@ -12,7 +12,6 @@
 import sys
 
 from ..base import PluginSpec
-from . import aggregate
 
 MANIFEST = PluginSpec(
     key="access_insights",
@@ -31,3 +30,10 @@ def supported(platform: str = "") -> bool:
 
 
 __all__ = ["MANIFEST", "supported", "aggregate"]
+
+
+def __getattr__(name: str):
+    if name == "aggregate":
+        import importlib
+        return importlib.import_module(__name__ + ".aggregate")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

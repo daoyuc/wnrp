@@ -6,8 +6,8 @@
    "name": "Español",
    "version": "1.0.0",
    "file": "es.json",
-   "sha256": "e24d132a0ecc33638ffcca73eadc749891d76ac0e4debe5c3b0ae78247e706e7",
-   "size": 236863,
+   "sha256": "caa63e0fffcdf4f9c19aadeb84571caea313f4771940cffe4bf387c3cc86645a",
+   "size": 237436,
    "description": ""
   },
   {
@@ -15,8 +15,8 @@
    "name": "Português (Brasil)",
    "version": "1.0.0",
    "file": "pt_BR.json",
-   "sha256": "a681fe30aca667aaf5bc4ed595a2d73cc04049d2568522bbb572e4497e3b3829",
-   "size": 231934,
+   "sha256": "39f2d862842cdbe3a237511ed5b7ede12a5bb86efa743cb55a1b1394831cbb7f",
+   "size": 232499,
    "description": ""
   },
   {
@@ -24,8 +24,8 @@
    "name": "Deutsch",
    "version": "1.0.0",
    "file": "de.json",
-   "sha256": "55f9e737d7f7725b19f62ff8a57dc9e03eeb3f1a43a7bf94dece8c57693a1549",
-   "size": 235716,
+   "sha256": "9e65309a5ebd861c7ebce824a72ae1e645e7242a3526b92cb5f90be60e131932",
+   "size": 236238,
    "description": ""
   },
   {
@@ -33,8 +33,8 @@
    "name": "Français",
    "version": "1.0.0",
    "file": "fr.json",
-   "sha256": "9ecac02183895d1a21e5982b6b5a925cdb859ba61a74b1418d5d1f7f8cabd739",
-   "size": 242783,
+   "sha256": "d84022656867955080cad5490113304ef4a1a17a8f766ec17dbd8b5988947b23",
+   "size": 243344,
    "description": ""
   }
  ]

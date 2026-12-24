@@ -11,7 +11,6 @@
 import sys
 
 from ..base import PluginSpec
-from . import watch
 
 MANIFEST = PluginSpec(
     key="cert_watch",
@@ -30,3 +29,10 @@ def supported(platform: str = "") -> bool:
 
 
 __all__ = ["MANIFEST", "supported", "watch"]
+
+
+def __getattr__(name: str):
+    if name == "watch":
+        import importlib
+        return importlib.import_module(__name__ + ".watch")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
