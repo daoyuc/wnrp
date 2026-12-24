@@ -39,6 +39,7 @@ phpvm 的文档按「**读者意图**」分层，每份文档只解决一类问�
    `python -m unittest tests.test_docs`。
 7. **文档事实基线**：本文档体系初次建立并核对代码于 `1d5c5e9`（2026-09-24）；此后按第 1 条滚动维护，不单独维护「基线」，因为每轮改动都必须同步。
 8. **新增内置插件**：在 `core/plugins/<name>/` 放 `MANIFEST`（`PluginSpec`）+ 逻辑与可选后台脚本，面板放 `ui/plugins/`；插件 key 由 `core/modules.py` 自动并入模块开关，设置页与启动快照无需改枚举；新面板要实现 `auto_refresh()` / `refresh_theme()`，并确认已进 `ui/main_window.py::_refresh_panels()` 的插件面板列表。新装把新 key 写入 `core/config.py` 的 `DEFAULT_SETTINGS["disabled_modules"]`，已有该键的配置不覆盖。
+9. **多语言 README 同步**：根目录 `README.md` 是简体中文基准，`README.zh-TW.md` / `README.en.md` / `README.ja.md` / `README.ko.md` 同步其功能清单与语言切换链接；`tests/test_docs.py` 已把各语言 README 纳入链接与表格校验。
 
 ## 现有实现基调（写文档时请守住这些前提）
 

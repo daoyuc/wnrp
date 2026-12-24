@@ -12,7 +12,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = sorted(glob.glob(os.path.join(ROOT, "docs", "*.md")))
-ROOT_DOCS = [os.path.join(ROOT, "README.md"), os.path.join(ROOT, "AGENTS.md")]
+ROOT_READMES = sorted(glob.glob(os.path.join(ROOT, "README*.md")))
+ROOT_DOCS = ROOT_READMES + [os.path.join(ROOT, "AGENTS.md")]
 ALL_DOCS = ROOT_DOCS + DOCS
 
 #: 文档里引用的代码文件（`core/xxx.py` 等形式）

@@ -2,7 +2,7 @@
 
 > Product name **Gearbox**; technical IDs / CLI / package filenames remain `phpvm` (e.g. `phpvm.bat`, `~/.phpvm`, `.phpvm.json`).
 
-[简体中文](README.md) · **English**
+[简体中文](README.md) · [繁體中文](README.zh-TW.md) · **English** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 A cross-platform (Windows / macOS / Linux) desktop tool that keeps your local PHP development
 environment in one place: **multiple PHP versions, Nginx, Redis, MySQL, SQLite, sites and HTTPS**.
@@ -74,6 +74,7 @@ Each PHP version is started and stopped precisely by port, so versions never int
 - **PWA readiness**: checks manifest and Service Worker files that already exist in the docroot, then GETs those paths on the vhost domain for secure context and cache headers. Redirects are not followed, the system proxy is unused, and nginx is not rewritten. CLI: `pwa report` (ADR 55)
 - **Laravel workers**: lists `queue:work` / `schedule:work` / `horizon` processes and maps them to sites that have `artisan`. It does not start or stop processes and does not read `.env`. CLI: `workers list` (ADR 55)
 - **SPA API pairing**: finds static frontends with no PHP and reports whether they pair with a Laravel backend and whether the vhost proxies `/api`. Report only; vhosts stay unchanged. CLI: `spa report` (ADR 55)
+- **SSH management**: host list (name / address / port / user / password or key + passphrase / tags / notes) and a snippet library (shared or bound to multiple hosts, filterable by host and tag, copyable). "Test connection" performs a real handshake and reports latency, server identification and fingerprint — **the first connection must be confirmed manually** before it is trusted, never silently. "Open terminal" launches a system terminal session; passwords are entered inside the terminal window. A selected snippet runs remotely with stdout / stderr and exit code echoed (30s timeout, 256 KB per stream with truncation marked). Credentials live separately in `ssh_hosts.json` (POSIX 0600, never in `config.json` or backup exports); snippets live in settings and travel with backups. Snippets **never execute automatically**. **Saving is independent of reachability**: a host is saved as soon as the form is confirmed, even if it is unreachable or credentials are missing — details then show "credentials not configured" until you edit it later. With key auth and no file chosen, the form pre-fills an existing key from `~/.ssh` in the order `id_ed25519` → `id_ecdsa` → `id_rsa` → `id_dsa` (just a visible, editable default; ssh-agent is not enabled). 20 read-only probe snippets ship on first open (load / memory / disk / ports / Nginx / PHP-FPM / Redis / MySQL / Docker; host-agnostic), editable and deletable — deleted ones do not come back (ADR 23 / 24). Selecting a host fetches a read-only system overview on demand (uptime / load / memory / swap / per-partition disk / cumulative network) with no agent and no history stored; click "Refresh status" for the latest (ADR 23 / 24 ⑦). The SSH panel's Notebook has a "Remote Files" page (pick host → browse / preview / download / upload / mkdir / remove, overwrite and delete confirmed); the CLI mirror is `ssh file ls|stat|cat|get|put|mkdir|rm` (ADR 45)
 
 ## Getting Started
 
@@ -91,7 +92,9 @@ phpvm.bat                      # Windows (runs via pythonw, no console window)
 python3 main.py --start-all    # start all services headlessly (for login scripts)
 ```
 
-Requires Python 3.10+ with tkinter (on macOS: `brew install python-tk@3.13`); no third-party packages.
+Requires Python 3.10+ with tkinter (on macOS: `brew install python-tk@3.13`); no third-party packages needed for the core.
+The only optional dependency is `paramiko` for SSH management: run `pip install -r requirements.txt` from source; installer builds bundle `vendor/` (macOS also includes `vendor-arm64` and `vendor-x86_64`).
+When it is missing, only the SSH tab and `ssh` CLI group show an installation hint; everything else works normally.
 
 ## CLI (`cli.py`)
 
@@ -106,7 +109,24 @@ python3 cli.py schema --json    # self-describing contract for every command / a
 - Add `--json` to any command: stdout carries a single `{"ok", "command", "data", "warnings"}` document (English field names, stable contract)
 - Exit codes: `0` success / `1` business failure (see `data.error`) / `2` usage error
 - Safe defaults: write operations support `--dry-run`; deletion requires `--yes`; dangerous Redis commands require `--force`; files are backed up (`.bak`) before changes
-- Groups cover PHP / Nginx / sites / hosts / Redis / MySQL / SQLite / database connections (`db`) / service orchestration / diagnostics / logs / backup / project config / Adminer / plugins (`plugin`) / keyboard stats (`keymouse`) / project launcher (`launcher`) / access log insights (`insights`) / site health (`health`) / git workspaces (`repos`) / frontend mode (`front`) / PWA readiness (`pwa`) / Laravel workers (`workers`) / SPA pairing (`spa`)
+- Groups cover PHP / Nginx / sites / hosts / Redis / MySQL / SQLite / database connections (`db`) / service orchestration / diagnostics / logs / backup / project config / Adminer / plugins (`plugin`) / keyboard stats (`keymouse`) / project launcher (`launcher`) / access log insights (`insights`) / site health (`health`) / Git workspaces (`repos`) / port usage (`ports`) / PHP error log (`errors`) / certificates (`certs`) / weak-network simulation (`netsim`) / intrusion detection (`guard`) / frontend mode (`front`) / PWA readiness (`pwa`) / Laravel workers (`workers`) / SPA pairing (`spa`) / SSH management (`ssh`)
+
+SSH management quick reference (passwords are read from stdin only and never placed on the command line):
+
+```bash
+python3 cli.py ssh host add --name demo --host 10.0.0.8 --user deploy \
+    --auth key --key-path ~/.ssh/id_ed25519 --tags prod --dry-run --json
+python3 cli.py ssh host test demo --json              # first attempt is rejected by fingerprint verification
+python3 cli.py ssh host test demo --trust-host --json # trust after verifying the fingerprint
+python3 cli.py ssh host connect demo --dry-run --json # only shows the ssh command that would run
+python3 cli.py ssh snippet add --name "Disk usage" --command-text "df -h" --host demo
+python3 cli.py ssh snippet run snip-xxxx --host demo --dry-run --json
+python3 cli.py ssh snippet run snip-xxxx --host demo --yes --json
+python3 cli.py ssh file ls --host demo /var/www --json
+python3 cli.py ssh file cat --host demo /etc/hosts --json
+python3 cli.py ssh file get --host demo /etc/hosts ./hosts.copy --dry-run --json
+python3 cli.py ssh file rm --host demo /tmp/old --yes --dry-run --json
+```
 
 Full command reference: [docs/CLI.md](docs/CLI.md) (generated from `cli.py`, so it never drifts).
 

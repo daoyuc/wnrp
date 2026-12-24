@@ -2,7 +2,7 @@
 
 > 产品名 **Gearbox**；技术标识 / CLI / 安装包文件名仍为 `phpvm`（如 `phpvm.bat`、`~/.phpvm`、`.phpvm.json`）。
 
-**简体中文** · [English](README.en.md)
+**简体中文** · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 跨平台（Windows / macOS / Linux）桌面工具，把本地 PHP 开发环境集中到一个界面管理：
 **多版本 PHP、Nginx、Redis、MySQL、SQLite、站点与 HTTPS**。按端口精确启停各 PHP 版本，
