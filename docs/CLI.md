@@ -21,7 +21,7 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--json` |  |  | 以 JSON 输出（stdout 只有一个 JSON 文档，供程序解析） |
-| `--lang` |  |  | 输出语言（en / zh_CN / zh_TW / ja / ko），默认取配置 |
+| `--lang` |  |  | 输出语言（内置 en / zh_CN / zh_TW / ja / ko 或已安装语言包），默认取配置 |
 | `--quiet -q` |  |  | 安静模式（仅输出错误） |
 | `--debug` |  |  | 出错时打印完整堆栈 |
 | `--version` |  |  | 输出版本信息后退出 |
@@ -44,6 +44,7 @@
 | `hosts` | hosts 映射管理 | `add` · `remove` · `restore` · `status` |
 | `insights` | 访问日志聚合（只读解析 nginx access.log） | `files` · `report` |
 | `keymouse` | 键鼠统计插件 | `clear` · `daemon`（`start` · `status` · `stop`） · `export` · `pause` · `resume` · `status` · `summary` |
+| `langpack` | 语言包管理（下载 / 更新 / 卸载） | `install` · `list` · `remove` · `update` |
 | `launcher` | 项目启动器（列出项目 / 打开站点 / 一键终端） | `add` · `browse` · `commands` · `editor` · `list` · `open` · `remove` · `set-editor` · `set-www` |
 | `logs` | 站点与应用日志聚合（只读） | `sources` · `tail` |
 | `mail` | 邮件捕获（.eml 落盘：Unix 走 sendmail_path，Windows 走 SMTP sink） | `clear` · `disable` · `enable` · `list` · `show` · `status` |
@@ -437,6 +438,36 @@
 |---|---|---|---|
 | `--range` |  | today | 时间范围（默认 today） |
 | `--top` |  | 10 | 键位排名条数（默认 10） |
+
+## `langpack` — 语言包管理（下载 / 更新 / 卸载）
+
+### `langpack install` — 下载并安装语言包（SHA-256 校验后写入数据目录）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<code>` | 是 |  | 语言代码，如 es / pt_BR / de / fr |
+| `--dry-run` |  |  | 只报告将安装哪一版，不下载 |
+
+### `langpack list` — 列出内置语言、已安装语言包（加 --remote 联网查看可下载目录）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--remote` |  |  | 联网读取语言包目录，显示可下载 / 可更新项 |
+
+### `langpack remove` — 卸载已安装语言包（需 --yes；内置语言不可卸载）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<code>` | 是 |  | 语言代码 |
+| `--dry-run` |  |  | 只报告将卸载哪个语言包 |
+| `--yes` |  |  | 确认卸载 |
+
+### `langpack update` — 更新已安装语言包（省略 code 更新全部）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<code>` | 是 |  | 只更新某个已安装语言包 |
+| `--dry-run` |  |  | 只报告将更新哪些语言包 |
 
 ## `launcher` — 项目启动器（列出项目 / 打开站点 / 一键终端）
 

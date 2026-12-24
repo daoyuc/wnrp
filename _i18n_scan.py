@@ -6,6 +6,7 @@
   python3 _i18n_scan.py --report   # 统计 + 各语言缺失词条清单（覆盖度）
 """
 import ast
+import glob
 import json
 import os
 import sys
@@ -42,7 +43,7 @@ def collect():
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
-                and node.func.id == "t"
+                and node.func.id in ("t", "_t")
                 and node.args
                 and isinstance(node.args[0], ast.Constant)
                 and isinstance(node.args[0].value, str)
@@ -82,6 +83,27 @@ def load_table(lang):
             except Exception:
                 continue
     return table
+
+
+def load_packs():
+    """读取仓库 langpacks/ 下的可下载语言包词条（index.json 是目录清单，跳过）。"""
+    packs = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, "langpacks", "*.json"))):
+        name = os.path.basename(path)
+        if name == "index.json":
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as fp:
+                data = json.load(fp)
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        code = data.get("code") or name[:-5]
+        messages = data.get("messages")
+        if isinstance(messages, dict):
+            packs[str(code)] = messages
+    return packs
 
 
 def _int_arg(name, default=None):
@@ -134,6 +156,13 @@ def main():
         table = load_table(lang)
         missing = [k for k in keys if k not in table]
         print(f"[{lang}] 已译 {len(table)} / 缺失 {len(missing)}")
+        if missing:
+            print("  示例缺失：", " | ".join(missing[:8]))
+        if threshold is not None and len(missing) > threshold:
+            failed = True
+    for code, table in load_packs().items():
+        missing = [k for k in keys if k not in table]
+        print(f"[pack:{code}] 已译 {len(table)} / 缺失 {len(missing)}")
         if missing:
             print("  示例缺失：", " | ".join(missing[:8]))
         if threshold is not None and len(missing) > threshold:

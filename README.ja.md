@@ -11,7 +11,7 @@
 
 - ローカル専用、ログイン不要。純粋な Python 標準ライブラリ（tkinter）のみで、コアに**サードパーティ依存なし**（SSH 管理のみ任意で `paramiko`）
 - GUI とコマンドライン（`cli.py`）が同じ `core/*` 機能を共有
-- UI は 5 言語（簡体中国語 / 繁体中国語 / English / 日本語 / 한국어）、ライト / ダーク / オーロラ / システム連動テーマ
+- 5 つの組み込み言語（簡体中国語 / 繁体中国語 / English / 日本語 / 한국어）とダウンロード可能な言語パック（Español / Português (Brasil) / Deutsch / Français）、ライト / ダーク / オーロラ / システム連動テーマ
 - 環境ルート：Windows は `C:\wnrp`、その他は `~/wnrp`（`WNRP_ROOT` で上書き可能）
 
 > 本ドキュメントは**実装済み**の機能のみを記載します。開発ロードマップは [ROADMAP.md](ROADMAP.md)、
@@ -108,7 +108,7 @@ python3 cli.py schema --json    # 全コマンド / 引数 / デフォルト値�
 - 任意のコマンドに `--json` を付けると、stdout には `{"ok", "command", "data", "warnings"}` の 1 ドキュメントのみ出力（フィールド名は英語の安定契約）
 - 終了コード：`0` 成功 / `1` 業務エラー（`data.error` を参照）/ `2` 引数使用法エラー
 - 安全なデフォルト：書き込み操作は `--dry-run` 対応、削除は `--yes` 必須、Redis の危険コマンドは `--force` 必須、変更前に `.bak` を自動作成
-- PHP / Nginx / サイト / hosts / Redis / MySQL / SQLite / データベース接続（`db`）/ サービスオーケストレーション / 診断 / ログ / バックアップ / プロジェクト設定 / Adminer / プラグイン（`plugin`）/ キーボード・マウス統計（`keymouse`）/ プロジェクトランチャー（`launcher`）/ アクセスログ集計（`insights`）/ サイト巡回（`health`）/ Git ワークスペース（`repos`）/ ポート使用状況（`ports`）/ PHP エラーログ（`errors`）/ 証明書（`certs`）/ 低速回線シミュレーション（`netsim`）/ 侵入検知（`guard`）/ フロントエンド状態（`front`）/ PWA レディネス（`pwa`）/ Laravel ワーカー（`workers`）/ SPA ペアリング（`spa`）/ SSH 管理（`ssh`）などのグループを網羅
+- PHP / Nginx / サイト / hosts / Redis / MySQL / SQLite / データベース接続（`db`）/ サービスオーケストレーション / 診断 / ログ / バックアップ / プロジェクト設定 / Adminer / プラグイン（`plugin`）/ キーボード・マウス統計（`keymouse`）/ プロジェクトランチャー（`launcher`）/ アクセスログ集計（`insights`）/ サイト巡回（`health`）/ Git ワークスペース（`repos`）/ ポート使用状況（`ports`）/ PHP エラーログ（`errors`）/ 証明書（`certs`）/ 低速回線シミュレーション（`netsim`）/ 侵入検知（`guard`）/ フロントエンド状態（`front`）/ PWA レディネス（`pwa`）/ Laravel ワーカー（`workers`）/ SPA ペアリング（`spa`）/ SSH 管理（`ssh`）/ 言語パック（`langpack`）などのグループを網羅
 
 SSH 管理のよく使うコマンド（パスワードは stdin からのみ読み込み、コマンドラインには絶対に入れません）：
 
@@ -160,6 +160,7 @@ vhost の `fastcgi_pass 127.0.0.1:<ポート>` がサイトを処理する PHP �
 - 設定が破損したり JSON 解析に失敗した場合は内蔵デフォルトに戻して上書き保存
 - **プラグイン設定とデータ**：プラグイン設定は `settings.plugin_settings.<プラグイン key>` に統一保存 —— キーボード・マウス統計の保持日数は `retention_days`、プロジェクトランチャーのカスタムコマンドは `project_launcher.custom_commands`。キーボード・マウス統計のデータは `<データディレクトリ>/plugins/keymouse/` —— `stats.db`（SQLite / WAL 集計テーブル）と `daemon.lock` / `daemon.heartbeat` / `daemon.stop` / `paused` / `daemon.log`。いずれも実行時ファイルで、リポジトリにもアップロードにも含まれません
 - CLI からも読み書き可能：`cli.py config get settings.theme` / `cli.py config set settings.theme dark`
+- **言語パック**：5 つの組み込み言語はインストーラーに同梱されます。es / pt_BR / de / fr はダウンロード可能な言語パックとして提供され、設定ページの「言語パックをダウンロード…」または `cli.py langpack install <code>` でインストールできます（SHA-256 検証後に `<データディレクトリ>/langpacks/installed/` へ保存）。切り替え後は Gearbox の再起動で有効になります
 
 ## ドキュメント
 

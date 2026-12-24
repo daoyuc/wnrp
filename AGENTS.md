@@ -107,6 +107,14 @@ python3 cli.py hosts restore --yes
 python3 cli.py config get settings.theme
 python3 cli.py config set settings.theme dark
 
+# 语言包（内置 5 种语言；es / pt_BR / de / fr 为可下载语言包；写操作先 --dry-run，卸载需 --yes）
+python3 cli.py langpack list --json
+python3 cli.py langpack list --remote --json
+python3 cli.py langpack install es --dry-run
+python3 cli.py langpack install es
+python3 cli.py langpack update --dry-run
+python3 cli.py langpack remove es --yes --dry-run
+
 # 服务编排（--php 决定启动哪些 PHP：newest|used|active|custom|all|<版本名列表>，默认 all）
 python3 cli.py services start-all        # PHP → Redis → MySQL → Nginx
 python3 cli.py services start-all --php newest   # 只启动版本号最新的 PHP（开机自启的默认策略）
@@ -212,6 +220,7 @@ python3 cli.py nginx test                # 任何改配置后都建议先跑
 - `cli.py` + `cli_app/` 命令行薄入口与领域命令包（`common` / `cmd_{core,php,web,data,ssh,plugins}`），每个领域内处理器与 argparse 参数注册就近共置，绝不 import `ui/*`
 - `docs/` 开发者文档体系（`docs/README.md` 导航、`ARCHITECTURE.md` 架构与横切铁律、`MODULES.md` 能力→落点对照、`FLOWS.md` 关键流程、`GOVERNANCE.md` 架构治理台账）——改代码后按 `docs/README.md` 的维护规则同步文档
 - `core/` 服务层（nginx / php / redis / mysql / vhost / hosts / sqlite / updater / modules …），CLI 与 GUI 共用
+  - 多语言资源：`core/i18n.py`（内置 5 种 + 已安装语言包发现/加载）、`core/langpack_store.py`（已安装包存储，单独拆出避免循环依赖）、`core/langpacks.py`（目录/下载/SHA-256 校验/安装更新卸载）；内置词条在 `i18n/<lang>/`，可下载语言包源文件在 `langpacks/`（运行期安装到 `<数据目录>/langpacks/installed/`）
   - 建站流程只有一个实现：`core/site_service.py`（证书 → 写 vhost → 补 include → `nginx -t` → hosts → 重载 + 回滚），CLI 与 GUI 向导都调它
   - 文件安全落盘统一走 `core/file_backup.py`（写配置前必 `.bak`，私有文件权限 `set_secret_permissions`，原子 JSON 写 `atomic_write_json`）
   - SSH 管理：`core/ssh_store.py`（主机凭据 + 片段持久化，不碰 paramiko）与 `core/ssh_manager.py`（paramiko 传输，函数内导入），面板 `ui/ssh_panel.py`；凭据在 `ssh_hosts.json`（0600），片段在 `settings.ssh_snippets`

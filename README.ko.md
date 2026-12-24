@@ -10,7 +10,7 @@
 
 - 로컬 전용, 로그인 불필요; 순수 Python 표준 라이브러리(tkinter), 코어에 **서드파티 의존성 없음** (SSH 관리만 선택적으로 `paramiko`)
 - GUI와 명령줄(`cli.py`)이 동일한 `core/*` 기능을 공유
-- UI 5개 언어(간체 중국어 / 번체 중국어 / English / 日本語 / 한국어), 라이트 / 다크 / 오로라 / 시스템 연동 테마
+- 내장 5개 언어(간체 중국어 / 번체 중국어 / English / 日本語 / 한국어) + 다운로드 가능한 언어 팩(Español / Português (Brasil) / Deutsch / Français), 라이트 / 다크 / 오로라 / 시스템 연동 테마
 - 환경 루트: Windows는 `C:\wnrp`, 기타 플랫폼은 `~/wnrp` (`WNRP_ROOT`로 재정의 가능)
 
 > 이 문서는 **구현된** 기능만 설명합니다. 개발 로드맵은 [ROADMAP.md](ROADMAP.md),
@@ -107,7 +107,7 @@ python3 cli.py schema --json    # 모든 명령 / 인자 / 기본값의 자기 �
 - 어떤 명령에든 `--json`을 붙이면 stdout에는 `{"ok", "command", "data", "warnings"}` 문서 하나만 출력(필드 이름은 영어의 안정된 계약)
 - 종료 코드: `0` 성공 / `1` 업무 실패(`data.error` 참조) / `2` 인자 사용법 오류
 - 안전한 기본값: 쓰기 작업은 `--dry-run` 지원, 삭제는 `--yes` 필수, Redis 위험 명령은 `--force` 필수, 변경 전 자동으로 `.bak` 백업
-- PHP / Nginx / 사이트 / hosts / Redis / MySQL / SQLite / 데이터베이스 연결(`db`) / 서비스 오케스트레이션 / 진단 / 로그 / 백업 / 프로젝트 설정 / Adminer / 플러그인(`plugin`) / 키보드·마우스 통계(`keymouse`) / 프로젝트 실행기(`launcher`) / 액세스 로그 집계(`insights`) / 사이트 순찰(`health`) / Git 워크스페이스(`repos`) / 포트 사용 현황(`ports`) / PHP 오류 로그(`errors`) / 인증서(`certs`) / 약한 네트워크 시뮬레이션(`netsim`) / 침입 탐지(`guard`) / 프론트엔드 상태(`front`) / PWA 준비(`pwa`) / Laravel 워커(`workers`) / SPA 페어링(`spa`) / SSH 관리(`ssh`) 등 그룹 포함
+- PHP / Nginx / 사이트 / hosts / Redis / MySQL / SQLite / 데이터베이스 연결(`db`) / 서비스 오케스트레이션 / 진단 / 로그 / 백업 / 프로젝트 설정 / Adminer / 플러그인(`plugin`) / 키보드·마우스 통계(`keymouse`) / 프로젝트 실행기(`launcher`) / 액세스 로그 집계(`insights`) / 사이트 순찰(`health`) / Git 워크스페이스(`repos`) / 포트 사용 현황(`ports`) / PHP 오류 로그(`errors`) / 인증서(`certs`) / 약한 네트워크 시뮬레이션(`netsim`) / 침입 탐지(`guard`) / 프론트엔드 상태(`front`) / PWA 준비(`pwa`) / Laravel 워커(`workers`) / SPA 페어링(`spa`) / SSH 관리(`ssh`) / 언어 팩(`langpack`) 등 그룹 포함
 
 SSH 관리 주요 명령(비밀번호는 stdin에서만 읽으며 명령줄에 절대 넣지 않음):
 
@@ -159,6 +159,7 @@ vhost의 `fastcgi_pass 127.0.0.1:<포트>`가 사이트를 처리할 PHP 버전�
 - 설정이 손상되거나 JSON 파싱에 실패하면 내장 기본값으로 되돌려 덮어 저장
 - **플러그인 설정과 데이터**: 플러그인 설정은 `settings.plugin_settings.<플러그인 key>`에 통일 저장 —— 키보드·마우스 통계의 보관 일수는 `retention_days`, 프로젝트 실행기의 사용자 정의 명령은 `project_launcher.custom_commands`; 키보드·마우스 통계 데이터는 `<데이터 디렉터리>/plugins/keymouse/` —— `stats.db`(SQLite / WAL 집계 테이블)와 `daemon.lock` / `daemon.heartbeat` / `daemon.stop` / `paused` / `daemon.log`. 모두 실행 시 파일이며 저장소에도 업로드에도 포함되지 않습니다
 - CLI로도 읽고 쓰기 가능: `cli.py config get settings.theme` / `cli.py config set settings.theme dark`
+- **언어 팩**: 5개 내장 언어는 설치 파일에 포함됩니다. es / pt_BR / de / fr은 다운로드 가능한 언어 팩으로 제공되며, 설정 페이지의 "언어 팩 다운로드…" 또는 `cli.py langpack install <code>`로 설치할 수 있습니다(SHA-256 검증 후 `<데이터 디렉터리>/langpacks/installed/`에 저장). 전환 후 Gearbox를 다시 시작하면 적용됩니다
 
 ## 문서
 

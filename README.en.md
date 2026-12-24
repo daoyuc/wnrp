@@ -11,7 +11,7 @@ Each PHP version is started and stopped precisely by port, so versions never int
 
 - Local use only, no login; pure Python standard library (tkinter), core has **no third-party dependencies** (only SSH management optionally uses `paramiko`)
 - GUI and CLI (`cli.py`) share the same `core/*` services
-- UI in 5 languages (Simplified / Traditional Chinese, English, Japanese, Korean); light / dark / Aurora / follow-system themes
+- 5 built-in languages (Simplified / Traditional Chinese, English, Japanese, Korean) plus downloadable language packs (Español / Português (Brasil) / Deutsch / Français); light / dark / Aurora / follow-system themes
 - Environment root: `C:\wnrp` on Windows, `~/wnrp` elsewhere (override with `WNRP_ROOT`)
 
 > This document describes **implemented** features only. See [ROADMAP.md](ROADMAP.md) for the roadmap,
@@ -109,7 +109,7 @@ python3 cli.py schema --json    # self-describing contract for every command / a
 - Add `--json` to any command: stdout carries a single `{"ok", "command", "data", "warnings"}` document (English field names, stable contract)
 - Exit codes: `0` success / `1` business failure (see `data.error`) / `2` usage error
 - Safe defaults: write operations support `--dry-run`; deletion requires `--yes`; dangerous Redis commands require `--force`; files are backed up (`.bak`) before changes
-- Groups cover PHP / Nginx / sites / hosts / Redis / MySQL / SQLite / database connections (`db`) / service orchestration / diagnostics / logs / backup / project config / Adminer / plugins (`plugin`) / keyboard stats (`keymouse`) / project launcher (`launcher`) / access log insights (`insights`) / site health (`health`) / Git workspaces (`repos`) / port usage (`ports`) / PHP error log (`errors`) / certificates (`certs`) / weak-network simulation (`netsim`) / intrusion detection (`guard`) / frontend mode (`front`) / PWA readiness (`pwa`) / Laravel workers (`workers`) / SPA pairing (`spa`) / SSH management (`ssh`)
+- Groups cover PHP / Nginx / sites / hosts / Redis / MySQL / SQLite / database connections (`db`) / service orchestration / diagnostics / logs / backup / project config / Adminer / plugins (`plugin`) / keyboard stats (`keymouse`) / project launcher (`launcher`) / access log insights (`insights`) / site health (`health`) / Git workspaces (`repos`) / port usage (`ports`) / PHP error log (`errors`) / certificates (`certs`) / weak-network simulation (`netsim`) / intrusion detection (`guard`) / frontend mode (`front`) / PWA readiness (`pwa`) / Laravel workers (`workers`) / SPA pairing (`spa`) / SSH management (`ssh`) / language packs (`langpack`)
 
 SSH management quick reference (passwords are read from stdin only and never placed on the command line):
 
@@ -161,6 +161,7 @@ Exposes read-only capabilities (environment snapshot / site list and details / 5
 - If the file is corrupt or invalid JSON, built-in defaults are restored and re-saved
 - **Plugin settings & data**: every plugin keeps its settings under `settings.plugin_settings.<plugin key>` — `retention_days` for keyboard stats, `project_launcher.custom_commands` for custom launcher commands; keyboard stats data lives in `<data dir>/plugins/keymouse/` (`stats.db` as SQLite / WAL plus `daemon.lock` / `daemon.heartbeat` / `daemon.stop` / `paused` / `daemon.log`). All are runtime files: not committed, never uploaded
 - The CLI can read / write it too: `cli.py config get settings.theme` / `cli.py config set settings.theme dark`
+- **Language packs**: 5 built-in languages ship with the installer; es / pt_BR / de / fr are downloadable packs. Install from "Download language packs…" in Settings or `cli.py langpack install <code>` (SHA-256 verified, stored under `<data dir>/langpacks/installed/`); switching takes effect after restarting Gearbox
 
 ## Documentation
 

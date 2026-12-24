@@ -203,6 +203,12 @@ def cmd_config_set(a, r: Result) -> Result:
     key = parts[-1]
     if key not in config_mod.DEFAULT_SETTINGS:
         return r.fail("未知设置键：" + key, available=sorted(config_mod.DEFAULT_SETTINGS))
+    if key == "lang":
+        from core.i18n import available_languages
+        langs = available_languages()
+        if value is not None and value not in langs:
+            return r.fail(t("语言代码不合法：{code}", code=value),
+                          available=sorted(langs))
     if a.dry_run:
         r.data = {"dry_run": True, "key": a.key, "value": value,
                   "old": cfg.get_setting(key)}

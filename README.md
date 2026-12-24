@@ -10,7 +10,7 @@
 
 - 仅本机使用，无需登录；纯 Python 标准库（tkinter），核心**无第三方依赖**（仅 SSH 管理可选 `paramiko`）
 - GUI 与命令行（`cli.py`）共用同一套 `core/*` 能力
-- 界面支持 5 种语言（简中 / 繁中 / English / 日本語 / 한국어），浅色 / 深色 / 暗紫 / 跟随系统
+- 内置 5 种语言（简中 / 繁中 / English / 日本語 / 한국어）+ 可下载语言包（Español / Português (Brasil) / Deutsch / Français），浅色 / 深色 / 暗紫 / 跟随系统
 - 环境根目录：Windows `C:\wnrp`，其它平台 `~/wnrp`（可用 `WNRP_ROOT` 覆盖）
 
 > 本文只描述**已实现**的功能。开发路线见 [ROADMAP.md](ROADMAP.md)，架构与流程见 [docs/](docs/README.md)，
@@ -107,7 +107,7 @@ python3 cli.py schema --json    # 全部命令 / 参数 / 默认值的自描述�
 - 任意命令加 `--json`：stdout 只有一个 `{"ok", "command", "data", "warnings"}` 文档（字段名英文，稳定契约）
 - 退出码：`0` 成功 / `1` 业务失败（见 `data.error`）/ `2` 参数用法错误
 - 安全默认：写操作支持 `--dry-run`；删除需 `--yes`；Redis 危险命令需 `--force`；改动前自动备份 `.bak`
-- 覆盖 PHP / Nginx / 站点 / hosts / Redis / MySQL / SQLite / 数据库连接（`db`）/ 服务编排 / 体检 / 日志 / 备份 / 项目配置 / Adminer / 插件（`plugin`）/ 键鼠统计（`keymouse`）/ 项目启动器（`launcher`）/ 访问日志聚合（`insights`）/ 站点巡检（`health`）/ Git 工作区（`repos`）/ 端口占用（`ports`）/ PHP 错误日志（`errors`）/ 证书（`certs`）/ 弱网模拟（`netsim`）/ 入侵检测（`guard`）/ 前端开发态（`front`）/ PWA 就绪（`pwa`）/ Laravel 队列（`workers`）/ SPA 配对（`spa`）/ SSH 管理（`ssh`）等分组
+- 覆盖 PHP / Nginx / 站点 / hosts / Redis / MySQL / SQLite / 数据库连接（`db`）/ 服务编排 / 体检 / 日志 / 备份 / 项目配置 / Adminer / 插件（`plugin`）/ 键鼠统计（`keymouse`）/ 项目启动器（`launcher`）/ 访问日志聚合（`insights`）/ 站点巡检（`health`）/ Git 工作区（`repos`）/ 端口占用（`ports`）/ PHP 错误日志（`errors`）/ 证书（`certs`）/ 弱网模拟（`netsim`）/ 入侵检测（`guard`）/ 前端开发态（`front`）/ PWA 就绪（`pwa`）/ Laravel 队列（`workers`）/ SPA 配对（`spa`）/ SSH 管理（`ssh`）/ 语言包（`langpack`）等分组
 
 SSH 管理常用命令（密码只从 stdin 读，绝不进命令行）：
 
@@ -159,6 +159,7 @@ vhost 里的 `fastcgi_pass 127.0.0.1:<端口>` 决定站点由哪个 PHP 版本�
 - 配置损坏或 JSON 解析失败时回退内置默认值并覆盖保存
 - **插件设置与数据**：插件设置统一落 `settings.plugin_settings.<插件 key>`——键鼠统计的保留天数在 `retention_days`，项目启动器的自定义命令在 `project_launcher.custom_commands`；键鼠统计的数据在 `<数据目录>/plugins/keymouse/` —— `stats.db`（SQLite / WAL 聚合表）与 `daemon.lock` / `daemon.heartbeat` / `daemon.stop` / `paused` / `daemon.log`。均为运行期文件，不入库，也不上传
 - CLI 亦可读写：`cli.py config get settings.theme` / `cli.py config set settings.theme dark`
+- **语言包**：内置 5 种语言随安装包分发；es / pt_BR / de / fr 以可下载语言包提供，在设置页「下载语言包…」或 `cli.py langpack install <code>` 安装（SHA-256 校验后存到 `<数据目录>/langpacks/installed/`），切换后需重启 Gearbox 生效
 
 ## 文档
 

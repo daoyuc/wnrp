@@ -75,6 +75,9 @@ mail/
 # 只忽略仓库根的 plugins/，core/plugins/ 是插件代码，必须入库
 /plugins/
 
+# 用户下载安装的语言包（仓库根 langpacks/ 内的 index.json 与语言包源文件必须入库）
+/langpacks/installed/
+
 # Rust GUI 原型工程只属于 refactor/rust 分支（见该分支 spike/iced-proto/）：
 # 在 master 上它不存在，切分支后只会残留 target/ 构建缓存，不入库
 /spike/

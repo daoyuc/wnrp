@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "packs": [
+  {
+   "code": "es",
+   "name": "Español",
+   "version": "1.0.0",
+   "file": "es.json",
+   "sha256": "e24d132a0ecc33638ffcca73eadc749891d76ac0e4debe5c3b0ae78247e706e7",
+   "size": 236863,
+   "description": ""
+  },
+  {
+   "code": "pt_BR",
+   "name": "Português (Brasil)",
+   "version": "1.0.0",
+   "file": "pt_BR.json",
+   "sha256": "a681fe30aca667aaf5bc4ed595a2d73cc04049d2568522bbb572e4497e3b3829",
+   "size": 231934,
+   "description": ""
+  },
+  {
+   "code": "de",
+   "name": "Deutsch",
+   "version": "1.0.0",
+   "file": "de.json",
+   "sha256": "55f9e737d7f7725b19f62ff8a57dc9e03eeb3f1a43a7bf94dece8c57693a1549",
+   "size": 235716,
+   "description": ""
+  },
+  {
+   "code": "fr",
+   "name": "Français",
+   "version": "1.0.0",
+   "file": "fr.json",
+   "sha256": "9ecac02183895d1a21e5982b6b5a925cdb859ba61a74b1418d5d1f7f8cabd739",
+   "size": 242783,
+   "description": ""
+  }
+ ]
+}

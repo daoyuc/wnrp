@@ -55,7 +55,7 @@ DEFAULT_PORTS = {
 DEFAULT_SETTINGS = {
     "auto_recover_crash": False,  # php-cgi 崩溃后自动重启（自愈），默认关闭
     "auto_recover_limit": 3,      # 每小时每版本自愈次数上限
-    "lang": None,                 # 界面语言；None = 跟随系统 locale（en/zh_CN/zh_TW/ja/ko）
+    "lang": None,                 # 界面语言；None = 跟随系统 locale（内置 en/zh_CN/zh_TW/ja/ko + 已安装语言包）
     "sqlite_last_db": "",         # SQLite 查询页上次打开的数据库文件（下次启动自动带回）
     "last_page": "",              # 主窗口上次停留的导航页 key（重启恢复，失效回落首页）
     "log_last_source": "",        # 日志页上次选择的来源（分组::标签，重启恢复）
@@ -219,17 +219,17 @@ class Config:
 
     # ---- 界面语言 ----
     def get_lang(self) -> str:
-        """返回当前界面语言 code；配置为空时按系统 locale 探测。"""
-        from .i18n import LANGS, detect_language
+        """返回当前界面语言 code；配置为空或语言包已卸载时按系统 locale 探测。"""
+        from .i18n import available_languages, detect_language
 
         saved = self.settings.get("lang")
-        return saved if saved in LANGS else detect_language()
+        return saved if saved in available_languages() else detect_language()
 
     def set_lang(self, lang: str) -> None:
         """持久化界面语言（None 表示恢复“跟随系统”）。"""
-        from .i18n import LANGS
+        from .i18n import available_languages
 
-        if lang in LANGS or lang is None:
+        if lang is None or lang in available_languages():
             self.settings["lang"] = lang
             self.save()
 

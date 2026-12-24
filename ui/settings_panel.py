@@ -6,7 +6,7 @@ from tkinter import messagebox, ttk
 from core import adminer, autostart, modules, updater
 from core import theme as theme_prefs
 from core.config import Config, IS_WIN
-from core.i18n import LANGS, t
+from core.i18n import available_languages, t
 from core.service_group import PHP_SCOPE_NEWEST, PHP_SCOPES, scope_label
 from . import theme
 from . import widgets as w
@@ -294,16 +294,18 @@ class SettingsPanel(ttk.Frame):
         lang_row = ttk.Frame(left, style="Card.TFrame")
         lang_row.pack(anchor="w", pady=(0, theme.PAD_SM))
         ttk.Label(lang_row, text=t("界面语言："), style="CardBold.TLabel").pack(side="left")
-        self._lang_box = ttk.Combobox(
-            lang_row, state="readonly", width=16,
-            values=[f"{name}（{code}）" for code, name in LANGS.items()],
-        )
-        self._lang_box.current(list(LANGS).index(self.config.get_lang()))
+        self._lang_choices: list[tuple[str, str]] = []
+        self._lang_box = ttk.Combobox(lang_row, state="readonly", width=18)
+        self._refresh_language_choices()
         self._lang_box.pack(side="left", padx=(theme.PAD_XS, 0))
         self._lang_box.bind(
             "<<ComboboxSelected>>",
             lambda _e: self._apply_lang_box(),
         )
+        ttk.Button(
+            lang_row, text=t("下载语言包…"), style="Toolbar.TButton",
+            command=self._open_langpack_dialog,
+        ).pack(side="left", padx=(theme.PAD_XS, 0))
 
         theme_row = ttk.Frame(left, style="Card.TFrame")
         theme_row.pack(anchor="w")
@@ -457,8 +459,24 @@ class SettingsPanel(ttk.Frame):
         if 0 <= idx < len(THEME_MODES):
             self._on_theme_selected(THEME_MODES[idx])
 
+    def _refresh_language_choices(self) -> None:
+        """重建语言下拉项（内置语言 + 已安装语言包），并选中当前语言。"""
+        langs = available_languages()
+        self._lang_choices = list(langs.items())
+        self._lang_box.configure(
+            values=[f"{name}（{code}）" for code, name in self._lang_choices])
+        codes = [c for c, _ in self._lang_choices]
+        cur = self.config.get_lang()
+        self._lang_box.current(codes.index(cur) if cur in codes else 0)
+
+    def _open_langpack_dialog(self) -> None:
+        """打开语言包管理对话框；安装/卸载后刷新语言下拉。"""
+        from .langpack_dialog import LangPackDialog
+
+        LangPackDialog(self, self.config, on_changed=self._refresh_language_choices)
+
     def _apply_lang_box(self) -> None:
-        codes = list(LANGS)
+        codes = [c for c, _ in self._lang_choices]
         idx = self._lang_box.current()
         if 0 <= idx < len(codes):
             self._on_lang_selected(codes[idx])

@@ -6,7 +6,7 @@ import os
 import sys
 import time
 
-from . import cmd_ai, cmd_core, cmd_data, cmd_php, cmd_plugins, cmd_ssh, cmd_web
+from . import cmd_ai, cmd_core, cmd_data, cmd_langpack, cmd_php, cmd_plugins, cmd_ssh, cmd_web
 from . import common as c
 from .common import COMMON, Result, _describe_parser, _flag
 
@@ -39,6 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd_php.register_tune(sub)
     cmd_core.register_module(sub)
     cmd_ai.register(sub)
+    cmd_langpack.register(sub)
     return parser
 
 

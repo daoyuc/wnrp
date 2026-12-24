@@ -1181,10 +1181,22 @@
    "cli_app/cmd_ssh.py"
   ]
  },
+ "[dry-run] 将卸载语言包：{code}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "[dry-run] 将在 {target} 执行：{cmd}": {
   "count": 1,
   "files": [
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "[dry-run] 将安装语言包：{name}（{code} {version}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "[dry-run] 将把 {range} 的统计导出到 {out}": {
@@ -1203,6 +1215,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "[dry-run] 将更新：{name}（{code} {old} → {new}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "[dry-run] 将添加主机：{name}（{user}@{host}:{port}）": {
@@ -2156,6 +2174,12 @@
    "core/php_changelog.py"
   ]
  },
+ "{n} 条词条": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "{n} 行": {
   "count": 1,
   "files": [
@@ -2256,6 +2280,12 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "{verb}：{name}（{code} {version}），重启 Gearbox 后生效": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "{v} 个版本 · {i} 条变更": {
@@ -2611,6 +2641,24 @@
    "ui/main_window_menu.py"
   ]
  },
+ "下载语言包…": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
+  ]
+ },
+ "下载语言包后可在「界面语言」中选择；安装或卸载后需重启 Gearbox 生效。": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "下载语言包失败（HTTP {code}）：{url}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "不使用 PHP": {
   "count": 1,
   "files": [
@@ -2637,6 +2685,12 @@
    "core/tuning.py"
   ]
  },
+ "不支持的地址协议：{scheme}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "不支持的引擎：{engine}": {
   "count": 1,
   "files": [
@@ -2647,6 +2701,18 @@
   "count": 2,
   "files": [
    "core/db/sql_guard.py"
+  ]
+ },
+ "不支持的语言包版本：{schema}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "不支持的语言包目录版本：{schema}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
   ]
  },
  "不是有效的 Gearbox 备份（缺少 manifest.json）。": {
@@ -2897,6 +2963,12 @@
   "count": 1,
   "files": [
    "ui/settings_panel.py"
+  ]
+ },
+ "代码": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "以下 {n} 条语句没有 WHERE，将影响整张表。确认执行？": {
@@ -3460,13 +3532,14 @@
   ]
  },
  "关闭": {
-  "count": 12,
+  "count": 13,
   "files": [
    "ui/db_panel.py",
    "ui/diag_dialog.py",
    "ui/dialogs.py",
    "ui/download_dialog.py",
    "ui/extension_dialog.py",
+   "ui/langpack_dialog.py",
    "ui/mail_panel.py",
    "ui/sqlite_panel.py",
    "ui/tuning_dialog.py",
@@ -3602,6 +3675,18 @@
   "count": 1,
   "files": [
    "core/php_manager.py"
+  ]
+ },
+ "内置语言无需下载：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "内置语言：": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "内部错误：{err}": {
@@ -4036,9 +4121,10 @@
   ]
  },
  "刷新": {
-  "count": 23,
+  "count": 24,
   "files": [
    "ui/db_panel.py",
+   "ui/langpack_dialog.py",
    "ui/mail_panel.py",
    "ui/nginx_log_panel.py",
    "ui/overview_panel.py",
@@ -4250,6 +4336,30 @@
   "count": 1,
   "files": [
    "ui/plugins/project_launcher_panel.py"
+  ]
+ },
+ "卸载": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "卸载语言包": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "卸载语言包失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "卸载语言包需要 --yes 确认": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "历史": {
@@ -4513,6 +4623,24 @@
    "ui/plugins/php_errors_panel.py"
   ]
  },
+ "可下载": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "可下载 {version}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "可下载语言包：": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "可分析的 access 日志：": {
   "count": 1,
   "files": [
@@ -4523,6 +4651,12 @@
   "count": 1,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "可在设置页或「语言」菜单中选择该语言；切换后需重启 Gearbox 生效": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "可安装": {
@@ -4545,9 +4679,16 @@
   ]
  },
  "可更新": {
+  "count": 2,
+  "files": [
+   "ui/download_dialog.py",
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "可更新 {old} → {new}": {
   "count": 1,
   "files": [
-   "ui/download_dialog.py"
+   "cli_app/cmd_langpack.py"
   ]
  },
  "可最小化到系统托盘后台运行，或完全退出。": {
@@ -5425,6 +5566,12 @@
    "ui/plugins/pwa_ready_panel.py"
   ]
  },
+ "安装": {
+  "count": 4,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "安装 / 更新 Adminer": {
   "count": 2,
   "files": [
@@ -6051,6 +6198,12 @@
    "ui/main_window_tools.py"
   ]
  },
+ "尚未安装任何语言包": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "尚未设置任何站点配额": {
   "count": 1,
   "files": [
@@ -6485,6 +6638,24 @@
    "ui/php_panel_boot.py"
   ]
  },
+ "已卸载语言包：{code}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "已卸载语言包：{name}（{code}）": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "已卸载语言包：{name}（{code}）；已恢复跟随系统，重启后生效": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "已发现 {count} 个 PHP 版本": {
   "count": 1,
   "files": [
@@ -6681,9 +6852,10 @@
   ]
  },
  "已安装": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/download_dialog.py",
+   "ui/langpack_dialog.py",
    "cli_app/cmd_data.py"
   ]
  },
@@ -6697,6 +6869,30 @@
   "count": 1,
   "files": [
    "core/php_extension.py"
+  ]
+ },
+ "已安装 {version}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "已安装语言包": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "已安装语言包：": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "已安装语言包：{name}（{code} {version}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "已导出 CSV：{path}": {
@@ -6940,10 +7136,22 @@
    "ui/db_panel.py"
   ]
  },
+ "已是最新": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "已是最新版本": {
   "count": 1,
   "files": [
    "ui/update_dialog.py"
+  ]
+ },
+ "已是最新：{name}（{code} {version}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "已暂停": {
@@ -6997,10 +7205,22 @@
    "core/site_service.py"
   ]
  },
+ "已更新语言包": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "已更新连接：{name}": {
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "已更新：{name}（{code} {old} → {new}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "已替换 {count} 处": {
@@ -9125,6 +9345,12 @@
    "core/updater.py"
   ]
  },
+ "无法连接语言包源：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "无独立配置文件": {
   "count": 2,
   "files": [
@@ -9412,6 +9638,12 @@
   "count": 1,
   "files": [
    "ui/widgets.py"
+  ]
+ },
+ "更新": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "更新 /etc/hosts 需要管理员授权（已取消或失败：{err}）": {
@@ -10755,6 +10987,12 @@
    "ui/update_dialog.py"
   ]
  },
+ "正在下载并安装语言包…": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "正在体检…": {
   "count": 2,
   "files": [
@@ -11063,6 +11301,12 @@
    "ui/download_dialog.py"
   ]
  },
+ "正在获取语言包目录…": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "正在落盘到目标目录": {
   "count": 1,
   "files": [
@@ -11237,6 +11481,12 @@
   "count": 1,
   "files": [
    "core/site_service.py"
+  ]
+ },
+ "没有已安装的语言包": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "没有正在运行的服务": {
@@ -11435,9 +11685,10 @@
   ]
  },
  "版本": {
-  "count": 2,
+  "count": 3,
   "files": [
-   "ui/dialogs.py"
+   "ui/dialogs.py",
+   "ui/langpack_dialog.py"
   ]
  },
  "版本信息未知": {
@@ -11460,12 +11711,13 @@
   ]
  },
  "状态": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
    "ui/dialogs.py",
    "ui/download_dialog.py",
    "ui/extension_dialog.py",
+   "ui/langpack_dialog.py",
    "ui/php_panel_consts.py",
    "ui/plugins/cert_watch_panel.py"
   ]
@@ -11768,6 +12020,18 @@
    "core/plugins/project_launcher/projects.py"
   ]
  },
+ "目录中共有 {n} 个可下载语言包": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "目录中已无此语言包：{name}（{code}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "目录占用前十五": {
   "count": 1,
   "files": [
@@ -11866,6 +12130,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "确定卸载语言包「{name}」？": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "确定执行": {
@@ -13317,6 +13587,18 @@
    "cli_app/cmd_data.py"
   ]
  },
+ "该语言包正在使用，已恢复为跟随系统；重启 Gearbox 后生效": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "该语言包需要更新 Gearbox：要求 {need}，当前 {cur}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "该项目没有可访问的站点（需在站点映射里配置域名）": {
   "count": 2,
   "files": [
@@ -13332,9 +13614,197 @@
   ]
  },
  "语言": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py",
+   "ui/main_window_menu.py"
+  ]
+ },
+ "语言代码不合法：{code}": {
+  "count": 3,
+  "files": [
+   "core/langpacks.py",
+   "cli_app/cmd_core.py"
+  ]
+ },
+ "语言包": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "语言包 SHA-256 校验失败：{code}": {
   "count": 1,
   "files": [
-   "ui/main_window_menu.py"
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 存在超长词条（超过 {limit} 字符）": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的 min_app 字段无效": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的文件名不合法：{name}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的文件大小无效": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的词条必须都是字符串": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少名称": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少有效的 SHA-256 校验和": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少有效的名称": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少有效的版本号": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少版本号": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少词条 messages": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 词条数量超过上限 {limit}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包不能覆盖内置语言：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包代码不匹配：期望 {expected}，实际 {code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包大小不匹配：收到 {got} 字节，期望 {want} 字节": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包文件不是有效的 UTF-8 JSON：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包文件过大：超过 {mb} MB 上限": {
+  "count": 2,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包未安装：{code}": {
+  "count": 2,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包格式无效：根节点必须是 JSON 对象": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包版本与目录不一致：目录 {want}，实际 {got}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录不是有效的 UTF-8 JSON：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录中没有 {code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录中的语言代码无效：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录存在重复语言代码：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录条目文件名不合法：{name}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录条目格式无效": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录格式无效：根节点必须是 JSON 对象": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录缺少 packs 列表": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
   ]
  },
  "语言已切换": {
@@ -13714,6 +14184,12 @@
    "core/mail_catcher.py",
    "core/php_manager.py",
    "core/vhost_manager.py"
+  ]
+ },
+ "读取语言包失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
   ]
  },
  "读取邮件失败：{err}": {

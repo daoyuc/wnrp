@@ -44,7 +44,7 @@ COMMON = argparse.ArgumentParser(add_help=False)
 COMMON.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                     help="以 JSON 输出（stdout 只有一个 JSON 文档，供程序解析）")
 COMMON.add_argument("--lang", metavar="CODE", default=argparse.SUPPRESS,
-                    help="输出语言（en / zh_CN / zh_TW / ja / ko），默认取配置")
+                    help="输出语言（内置 en / zh_CN / zh_TW / ja / ko 或已安装语言包），默认取配置")
 COMMON.add_argument("--quiet", "-q", action="store_true", default=argparse.SUPPRESS,
                     help="安静模式（仅输出错误）")
 COMMON.add_argument("--debug", action="store_true", default=argparse.SUPPRESS,
