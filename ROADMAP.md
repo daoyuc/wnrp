@@ -21,7 +21,7 @@
 | 扩展与版本安装 | ext 扫描启停 + PECL/xdebug.org 在线安装（redis/xdebug/imagick/swoole/memcached）；php.net 下载安装新版本（SHA-256、生成单份 `php.ini`（含 FastCGI 关键项）、端口推导、VC 检测） | `core/php_extension.py`、`php_downloader.py`、`php_installer.py` |
 | cmd / 终端 php 切换 | Windows 改用户 PATH 置顶；posix 维护 `.zshrc` / `.bash_profile` 的 phpvm 块 | `core/path_manager.py` |
 | Nginx | 启停 / 平滑重载 / 配置检查；Win `-p` 模式与 brew 模式；日志目录按生效配置推导 | `core/nginx_manager.py` |
-| **新建站点向导** | 4 步向导（域名+目录+PHP 版本 → 6 套模板 + 实时预览 → hosts 映射 → 落盘）；自动补 include、`nginx -t`、平滑重载、失败回滚 | `ui/site_wizard.py`、`core/site_templates.py`、`core/vhost_manager.py` |
+| **新建站点向导** | 4 步向导（域名+目录+PHP 版本 → 15 套模板 + 实时预览 → hosts 映射 → 落盘）；自动补 include、`nginx -t`、平滑重载、失败回滚 | `ui/site_wizard.py`、`core/site_templates.py`、`core/vhost_manager.py` |
 | **hosts 写入** | `ensure_entries` 追加带 `# >>> phpvm-managed >>>` 标记块；冲突 IP 不覆盖；Windows PowerShell RunAs / mac osascript 提权 | `core/hosts_manager.py` |
 | 站点映射 | server 块矩阵 + hosts 状态列（✓/✗/⚠/泛解析）+ include 检测与一键修复 + 端口同步（备份/`nginx -t`/回滚/reload） | `core/vhost_manager.py`、`ui/vhost_panel.py` |
 | **站点行级操作** | 右键站点：浏览器打开 / 打开项目根目录 / **启用禁用**（改名 `.conf.disabled`）/ **站点级切换 PHP 版本**（只改目标 server 块）/ 从 hosts 移除映射；改前备份、`nginx -t` 失败自动还原 | `core/vhost_manager.set_site_enabled/set_site_php`、`ui/vhost_panel` 右键菜单 |
@@ -70,7 +70,7 @@
 | 多 PHP 版本启停 / 切换 | ✓ | ✓ | ✓ | 端口级独立精确控制 |
 | PHP 新版本下载安装 | ✓ | ✓ | ✓ | php.net 官方包 |
 | php.ini / 扩展可视化编辑 | ✓ | ✓ | ✓ | 含 PECL 在线扩展 |
-| 站点创建向导（域名+目录+vhost） | ✓ | ✓ | ✓ | 6 套模板 + 实时预览 + 回滚 |
+| 站点创建向导（域名+目录+vhost） | ✓ | ✓ | ✓ | 15 套模板 + 实时预览 + 回滚 |
 | hosts 自动写入 | ✓ | ✓ | ✓ | 提权写入 + 标记块 |
 | hosts 条目管理（删除/备份/回滚） | ✓ | ~ | ✓ | P0-4 已实现：写入/删除均自动备份 `hosts.phpvm.bak`，可一键还原 |
 | 站点启用 / 禁用 | ✓ | ✓ | ✓ | P0-3 已实现：改名 `.conf.disabled` |

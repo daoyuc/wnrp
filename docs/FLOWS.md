@@ -67,7 +67,7 @@ ServiceGroup.start_all(php_scope=…)
 
 ```
 第1步 域名 + 项目目录 + PHP 版本（→ 决定 fastcgi_pass 端口）
-第2步 选模板（Laravel/WordPress/ThinkPHP/通用/静态/SPA）+ 实时预览；可选启用 HTTPS
+第2步 选模板（Laravel/WordPress/ThinkPHP/Symfony/CodeIgniter/Yii/Drupal/Hyperf/Slim/通用/静态/SPA/Typecho/Z-BlogPHP/emlog）+ 实时预览；可选启用 HTTPS
 第3步 hosts 映射预览（已映射跳过 / 指向其它 IP 不覆盖）
 第4步 确认创建 → 执行编排（create_site，步骤顺序固定）：
   ① [可选] 生成证书到 <nginx>/SSL/（mkcert 优先，openssl 自签兜底）

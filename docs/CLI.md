@@ -992,8 +992,8 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--domain` | 是 |  | 域名，可多个（空格分隔，支持 *.dev 泛解析） |
-| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP 自动拼 /public） |
-| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa |
+| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP/Symfony/CodeIgniter/Slim 自动拼 /public；Yii/Drupal 自动拼 /web） |
+| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa / symfony / codeigniter / yii / drupal / hyperf / slim / typecho / zblogphp / emlog |
 | `--php` |  |  | PHP 版本名（决定 fastcgi_pass 端口） |
 | `--port` |  |  | 直接指定 FastCGI 端口（与 --php 二选一） |
 | `--no-php` |  |  | 不使用 PHP（静态 / 纯前端站点） |
@@ -1131,8 +1131,8 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--domain` | 是 |  | 域名，可多个（空格分隔，支持 *.dev 泛解析） |
-| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP 自动拼 /public） |
-| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa |
+| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP/Symfony/CodeIgniter/Slim 自动拼 /public；Yii/Drupal 自动拼 /web） |
+| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa / symfony / codeigniter / yii / drupal / hyperf / slim / typecho / zblogphp / emlog |
 | `--php` |  |  | PHP 版本名（决定 fastcgi_pass 端口） |
 | `--port` |  |  | 直接指定 FastCGI 端口（与 --php 二选一） |
 | `--no-php` |  |  | 不使用 PHP（静态 / 纯前端站点） |

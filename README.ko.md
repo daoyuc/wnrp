@@ -28,7 +28,7 @@
 **사이트**
 
 - **사이트 매핑 매트릭스**: 도메인 / 설정 파일 / 포트 / PHP 버전 / 프로젝트 루트 / hosts 상태를 한눈에 확인하고, 비정상 항목은 강조 및 원인 설명
-- **새 사이트 마법사**: 6개 템플릿(Laravel / WordPress / ThinkPHP / 일반 PHP / 정적 / SPA), include 자동 보완, `nginx -t`, hosts 기록, 무중단 리로드까지 수행하며 실패 시 원클릭 롤백
+- **새 사이트 마법사**: 15개 템플릿(Laravel / WordPress / ThinkPHP / Symfony / CodeIgniter / Yii / Drupal / Hyperf / Slim / 일반 PHP / 정적 / SPA / Typecho / Z-BlogPHP / emlog), include 자동 보완, `nginx -t`, hosts 기록, 무중단 리로드까지 수행하며 실패 시 원클릭 롤백
 - **원클릭 HTTPS**: 새 사이트와 **기존** 사이트 모두 활성화 / 비활성화 가능(mkcert 우선, openssl 자체 서명 폴백; 변경 전 백업, 검증 실패 시 롤백)
 - **디스크 할당량 프로브(P2a, 읽기 전용)**: `site quota-disk-probe --docroot /www/app.test`는 docroot 파일 시스템이 project quota를 지원하는지(XFS/ext4 + `prjquota` 마운트 옵션 + 도구 존재 여부) 읽기 전용으로 보고하며, `site quota-disk-status`는 사용량 리포트를 읽기 전용으로 조회합니다. **fstab 기록, chattr, setquota는 하지 않습니다**; 지원하지 않으면 이유를 명시하며 마운트 변경은 운영자가 직접 해야 합니다(ADR 32). P2b 실제 설정은 미구현
 - **cgroup 하드 제한(선택, 기본 꺼짐)**: 사이트 전용 unit에 CPU / 메모리 상한 설정(`--cpu-quota 50% --memory-max 512M`). **unit을 패키징하지 않고 phpvm을 root로 실행하지 않습니다**: 사이트 unit은 운영자가 준비해 `settings.quota_units`에 기록하고, phpvm은 `sudo -n`으로 매우 좁은 helper `tools/phpvm_quota_helper.py`를 호출합니다(화이트리스트 unit과 두 속성만 허용). `settings.quota_backend=hard` 명시 설정과 helper / sudoers 설치 필요. `site quota-hard-status`로 읽기 전용 확인 가능(ADR 31)

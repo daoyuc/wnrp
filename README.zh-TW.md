@@ -28,7 +28,7 @@
 **站點**
 
 - **站台對應矩陣**：網域 / 設定檔 / 連接埠 / PHP 版本 / 專案根 / hosts 狀態一覽，異常條目高亮並說明原因
-- **新建站點精靈**：6 套範本（Laravel / WordPress / ThinkPHP / 通用 PHP / 靜態 / SPA），自動補 include、`nginx -t`、寫 hosts、平滑重載，失敗可一鍵回滾
+- **新建站點精靈**：15 套範本（Laravel / WordPress / ThinkPHP / Symfony / CodeIgniter / Yii / Drupal / Hyperf / Slim / 通用 PHP / 靜態 / SPA / Typecho / Z-BlogPHP / emlog），自動補 include、`nginx -t`、寫 hosts、平滑重載，失敗可一鍵回滾
 - **一鍵 HTTPS**：新建與**既有**站點都能啟用 / 停用（mkcert 優先、openssl 自簽保底；改前備份，校驗失敗回滾）
 - **磁碟配額探測（P2a，唯讀）**：`site quota-disk-probe --docroot /www/app.test` 唯讀報告 docroot 的檔案系統是否支援 project quota（XFS/ext4 + `prjquota` 掛載選項 + 工具是否齊備），`site quota-disk-status` 唯讀檢視用量報表。**不寫 fstab、不 chattr、不 setquota**；不支援時明確寫出原因，需維運自行改掛載（ADR 32）。P2b 實際設定尚未做
 - **cgroup 硬限制（可選，預設關閉）**：給站點專屬 unit 設 CPU / 記憶體上限（`--cpu-quota 50% --memory-max 512M`）。**不打包 unit、不讓 phpvm 以 root 跑**：站點 unit 由維運配好並寫在 `settings.quota_units`，phpvm 透過 `sudo -n` 調極窄 helper `tools/phpvm_quota_helper.py`（只接受白名單 unit + 兩項屬性）。需顯式 `settings.quota_backend=hard` 且裝好 helper / sudoers；`site quota-hard-status` 唯讀檢視（ADR 31）

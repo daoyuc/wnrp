@@ -1121,9 +1121,13 @@ def cmd_hosts_remove(a, r: Result) -> Result:
 def _site_create_args(p: argparse.ArgumentParser) -> None:
     """site render / create 共用参数。"""
     p.add_argument("--domain", required=True, help="域名，可多个（空格分隔，支持 *.dev 泛解析）")
-    p.add_argument("--root", required=True, help="项目目录（Laravel/ThinkPHP 自动拼 /public）")
+    p.add_argument("--root", required=True,
+                   help="项目目录（Laravel/ThinkPHP/Symfony/CodeIgniter/Slim 自动拼 /public；"
+                        "Yii/Drupal 自动拼 /web）")
     p.add_argument("--template", default="laravel",
-                   help="模板：laravel / wordpress / thinkphp / php / static / spa")
+                   help="模板：laravel / wordpress / thinkphp / php / static / spa / "
+                        "symfony / codeigniter / yii / drupal / hyperf / slim / "
+                        "typecho / zblogphp / emlog")
     p.add_argument("--php", help="PHP 版本名（决定 fastcgi_pass 端口）")
     p.add_argument("--port", help="直接指定 FastCGI 端口（与 --php 二选一）")
     p.add_argument("--no-php", action="store_true", help="不使用 PHP（静态 / 纯前端站点）")

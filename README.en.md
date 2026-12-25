@@ -29,7 +29,7 @@ Each PHP version is started and stopped precisely by port, so versions never int
 **Sites**
 
 - **Site mapping matrix**: domains / config file / port / PHP version / docroot / hosts status at a glance, with anomalous entries highlighted and explained
-- **New-site wizard**: 6 templates (Laravel / WordPress / ThinkPHP / plain PHP / static / SPA); automatic include, `nginx -t`, hosts write and graceful reload, with one-click rollback on failure
+- **New-site wizard**: 15 templates (Laravel / WordPress / ThinkPHP / Symfony / CodeIgniter / Yii / Drupal / Hyperf / Slim / plain PHP / static / SPA / Typecho / Z-BlogPHP / emlog); automatic include, `nginx -t`, hosts write and graceful reload, with one-click rollback on failure
 - **One-click HTTPS**: enable / disable for both new and **existing** sites (mkcert preferred, openssl self-signed fallback; backed up first, rolled back if validation fails)
 - **Disk quota probe (P2a, read-only)**: `site quota-disk-probe` reports whether a docroot filesystem supports project quota. It does not write fstab, chattr or setquota. Unsupported filesystems are reported with the reason (ADR 32). Actual quota setting (P2b) is not implemented
 - **cgroup hard limits (optional, off by default)**: set CPU / memory caps on a site unit the operator already created. Gearbox does not ship units or run as root; `sudo -n` calls the narrow helper `tools/phpvm_quota_helper.py` (ADR 31)

@@ -29,7 +29,7 @@
 **サイト**
 
 - **サイトマッピングマトリクス**：ドメイン / 設定ファイル / ポート / PHP バージョン / プロジェクトルート / hosts 状態を一覧表示し、異常項目をハイライトして理由を説明
-- **新規サイトウィザード**：6 テンプレート（Laravel / WordPress / ThinkPHP / 汎用 PHP / 静的 / SPA）。include の自動補完、`nginx -t`、hosts 書き込み、グレースフルリロードまで実行し、失敗時はワンクリックでロールバック
+- **新規サイトウィザード**：15 テンプレート（Laravel / WordPress / ThinkPHP / Symfony / CodeIgniter / Yii / Drupal / Hyperf / Slim / 汎用 PHP / 静的 / SPA / Typecho / Z-BlogPHP / emlog）。include の自動補完、`nginx -t`、hosts 書き込み、グレースフルリロードまで実行し、失敗時はワンクリックでロールバック
 - **ワンクリック HTTPS**：新規サイトと**既存**サイトの両方で有効化 / 無効化（mkcert 優先、openssl の自己署名にフォールバック。変更前にバックアップし、検証失敗時はロールバック）
 - **ディスククォータの検出（P2a、読み取り専用）**：`site quota-disk-probe --docroot /www/app.test` は docroot のファイルシステムが project quota に対応しているか（XFS/ext4 + `prjquota` マウントオプション + ツールの有無）を読み取り専用で報告し、`site quota-disk-status` は使用量レポートを読み取り専用で表示。**fstab の書き込み、chattr、setquota は行いません**。非対応の場合は理由を明示し、マウント変更は運用者が行います（ADR 32）。P2b の実際の設定は未実装
 - **cgroup ハードリミット（任意、デフォルト無効）**：サイト専用 unit に CPU / メモリ上限を設定（`--cpu-quota 50% --memory-max 512M`）。**unit の同梱や phpvm を root で実行することはありません**：サイトの unit は運用者が用意して `settings.quota_units` に記述し、phpvm は `sudo -n` で極めて狭い helper `tools/phpvm_quota_helper.py` を呼び出します（ホワイトリストの unit と 2 つのプロパティのみ許可）。`settings.quota_backend=hard` の明示設定と helper / sudoers の準備が必要です。`site quota-hard-status` で読み取り専用の確認が可能（ADR 31）
