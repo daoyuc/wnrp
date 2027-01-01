@@ -4663,6 +4663,12 @@
    "ui/main_window_tools.py"
   ]
  },
+ "发现订阅": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "发行版布局（{kind}）下主配置应已 include {path}；Gearbox 不自动改发行版 nginx.conf，请运维确认 include 后重试": {
   "count": 1,
   "files": [
@@ -4670,7 +4676,7 @@
   ]
  },
  "取消": {
-  "count": 19,
+  "count": 20,
   "files": [
    "ui/confirm.py",
    "ui/db_panel.py",
@@ -6870,6 +6876,12 @@
    "core/php_installer.py"
   ]
  },
+ "已取消发现订阅": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "已取消收藏": {
   "count": 1,
   "files": [
@@ -7463,7 +7475,7 @@
   ]
  },
  "已添加订阅": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/plugins/rss_panel.py"
   ]
@@ -10160,8 +10172,9 @@
   ]
  },
  "未发现 RSS / Atom 订阅地址": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/plugins/rss_panel.py",
    "cli_app/cmd_rss.py"
   ]
  },
@@ -11374,6 +11387,12 @@
    "ui/plugins/rss_panel.py"
   ]
  },
+ "正在发现订阅…": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "正在取消…": {
   "count": 2,
   "files": [
@@ -11915,6 +11934,12 @@
   "count": 1,
   "files": [
    "ui/plugins/project_launcher_panel.py"
+  ]
+ },
+ "添加所选": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "添加规则": {
@@ -14671,6 +14696,12 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "输入网站首页地址": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "输入超时": {
   "count": 1,
   "files": [
@@ -15109,6 +15140,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "选择订阅源": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "选择项目扫描目录": {

@@ -168,7 +168,8 @@ class RssPanel(ttk.Frame):
             {'text': t('导出 OPML'), 'command': self._export_opml},
             {'text': t('AI 设置'), 'command': self._edit_ai_settings},
             {'text': t('新建专题'), 'command': self._topic_create},
-            {'text': t('静音规则'), 'command': self._manage_filters}]).buttons
+            {'text': t('静音规则'), 'command': self._manage_filters},
+            {'text': t('发现订阅'), 'command': self._discover_feed}]).buttons
         self._actions = buttons
         self._refresh_btn, self._interval_btn = buttons[1:3]
 
@@ -288,7 +289,7 @@ class RssPanel(ttk.Frame):
         self._body.tag_configure('meta', foreground=theme.TEXT_DIM, spacing3=8)
 
     def _controls(self):
-        busy = 'action' in self._callbacks
+        busy = 'action' in self._callbacks or 'discover' in self._callbacks
         loading = 'page' in self._callbacks
         feed = self._feeds.get(self._feed_id)
         event_mode = self._view_code != 'all'
@@ -680,6 +681,32 @@ class RssPanel(ttk.Frame):
             return
         self._change(partial(self._reader.feedback, self._event_id, action),
                      lambda _: t('已记录反馈'))
+
+    def _discover_feed(self):
+        url = self._ask(simpledialog.askstring, title=t('发现订阅'),
+                        prompt=t('输入网站首页地址'))
+        if not url:
+            return
+        self._status.set(t('正在发现订阅…'))
+        self._run('discover', partial(self._reader.discover, url.strip()), self._discover_done)
+
+    def _discover_done(self, candidates):
+        if not candidates:
+            self._status.set(t('未发现 RSS / Atom 订阅地址'))
+            return
+        chosen = self._ask(_pick_candidate_dialog, candidates=candidates)
+        if not chosen:
+            self._status.set(t('已取消发现订阅'))
+            return
+
+        def added(result):
+            self._feed_id = result['id']
+            self._search.set('')
+            self._query = ''
+            self._offset = 0
+            return t('已添加订阅')
+
+        self._change(partial(self._reader.add, chosen), added)
 
     def _edit_ai_settings(self):
         values = self._ask(_ai_dialog, settings=self._ai_settings)
@@ -1154,6 +1181,43 @@ def _filters_dialog(parent, reader):
     reload_rules()
     entries['name'].focus_set()
     win.wait_window()
+
+
+def _pick_candidate_dialog(parent, candidates):
+    win = tk.Toplevel(parent)
+    win.title(t('选择订阅源'))
+    win.transient(parent.winfo_toplevel())
+    frame = ttk.Frame(win, padding=theme.PAD_LG)
+    frame.pack(fill='both', expand=True)
+    ttk.Label(frame, text=t('选择订阅源')).pack(anchor='w', pady=(0, theme.PAD_SM))
+    listing = tk.Listbox(frame, height=8, width=80, selectmode='browse',
+                         bg=theme.CARD_BG, fg=theme.TEXT, exportselection=False)
+    listing.pack(fill='both', expand=True)
+    for row in candidates:
+        title = f" {row['title']}" if row.get('title') else ''
+        listing.insert('end', f"{row['url']}{title} [{row['type']}]")
+    listing.selection_set(0)
+    result = {}
+
+    def save(_event=None):
+        selected = listing.curselection()
+        if selected:
+            result['url'] = candidates[selected[0]]['url']
+        win.destroy()
+
+    controls = ttk.Frame(frame)
+    controls.pack(fill='x', pady=(theme.PAD_MD, 0))
+    ttk.Button(controls, text=t('添加所选'), command=save,
+               style='Accent.TButton').pack(side='right')
+    ttk.Button(controls, text=t('取消'), command=win.destroy).pack(side='right', padx=(0, theme.PAD_SM))
+    listing.bind('<Double-Button-1>', save)
+    win.bind('<Return>', save)
+    win.bind('<Escape>', lambda _: win.destroy())
+    fit_window(win, parent.winfo_toplevel())
+    win.grab_set()
+    listing.focus_set()
+    win.wait_window()
+    return result.get('url')
 
 
 def _topic_create_dialog(parent):

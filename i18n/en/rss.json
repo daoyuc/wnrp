@@ -179,5 +179,11 @@
   "请选择要删除的规则": "Select a rule to delete",
   "静音规则": "Mute rules",
   "静音规则已更新": "Mute rules updated",
-  "网页中未找到可用的 RSS / Atom 订阅地址": "No usable RSS / Atom feed URL found in the page"
+  "网页中未找到可用的 RSS / Atom 订阅地址": "No usable RSS / Atom feed URL found in the page",
+  "发现订阅": "Discover feeds",
+  "已取消发现订阅": "Feed discovery cancelled",
+  "正在发现订阅…": "Discovering feeds…",
+  "添加所选": "Add selected",
+  "输入网站首页地址": "Enter a website homepage URL",
+  "选择订阅源": "Select a feed"
 }

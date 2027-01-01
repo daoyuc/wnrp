@@ -409,6 +409,26 @@ class RssPanelTest(unittest.TestCase):
         self.reader.topic_create.assert_called_once_with('New', description='desc')
         self.assertEqual(p._view_code, 'topics')
 
+    def test_discover_dialog_adds_selected_feed(self):
+        p = self.panel
+        self.reader.discover = mock.Mock(return_value=[
+            {'url': 'https://example.org/feed.xml', 'title': 'Blog', 'type': 'application/rss+xml'}])
+        with mock.patch.object(rss.simpledialog, 'askstring', return_value='https://example.org/'), \
+                mock.patch.object(rss, '_pick_candidate_dialog',
+                                  return_value='https://example.org/feed.xml') as picker:
+            p._discover_feed()
+            self.finish()
+        picker.assert_called_once()
+        feeds = self.reader.feeds()
+        self.assertEqual(len(feeds), 1)
+        self.assertEqual(feeds[0]['url'], 'https://example.org/feed.xml')
+        self.assertEqual(p._feed_id, feeds[0]['id'])
+        self.reader.discover.return_value = []
+        with mock.patch.object(rss.simpledialog, 'askstring', return_value='https://example.org/'):
+            p._discover_feed()
+            self.finish()
+        self.assertIn(t('未发现 RSS / Atom 订阅地址'), p._status.get())
+
     def test_manage_filters_opens_dialog_and_reloads(self):
         p = self.panel
         with mock.patch.object(rss, '_filters_dialog') as dialog, \
