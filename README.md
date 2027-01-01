@@ -120,7 +120,7 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 
 ### 静音规则与完整归档
 
-- 静音规则：`rss filter-add --name "不看促销" --include "促销,优惠" --exclude "官方" --dry-run --json` 添加；包含关键词需全部命中、任一排除关键词命中则不静音，匹配的事件会从今日精选、事件列表和环境相关视图中隐藏（`rss events --include-muted` 仍可查看）。`rss filters --json` 查看，`rss filter-remove --id 1 --yes` 删除。
+- 静音规则：点击面板右上角「静音规则」可在对话框中添加、删除规则并立即刷新视图。命令行 `rss filter-add --name "不看促销" --include "促销,优惠" --exclude "官方" --dry-run --json` 同样可用；包含关键词需全部命中、任一排除关键词命中则不静音，匹配的事件会从今日精选、事件列表和环境相关视图中隐藏（`rss events --include-muted` 仍可查看）。`rss filters --json` 查看，`rss filter-remove --id 1 --yes` 删除。
 - 完整归档：`rss archive-export --file backup.json --json` 导出订阅、文章、事件、快照、追踪、反馈、收藏、规则与专题到新文件（不覆盖已有文件）；`rss archive-import --file backup.json --json` 仅允许恢复到空库，先 `--dry-run` 预览。`rss archive-import --file sync.json --merge --dry-run --json` 用于多端同步：按订阅地址、文章 UID、事件键合并内容，阅读状态取并集，较新的已了解快照、收藏、反馈和追踪状态优先，专题与静音规则按名称合并。归档包含阅读状态和私有订阅地址，请按敏感数据保管。
 
 ### 专题与共享专题包

@@ -409,6 +409,15 @@ class RssPanelTest(unittest.TestCase):
         self.reader.topic_create.assert_called_once_with('New', description='desc')
         self.assertEqual(p._view_code, 'topics')
 
+    def test_manage_filters_opens_dialog_and_reloads(self):
+        p = self.panel
+        with mock.patch.object(rss, '_filters_dialog') as dialog, \
+                mock.patch.object(p, '_load') as load:
+            p._manage_filters()
+            dialog.assert_called_once_with(parent=p, reader=p._reader)
+            load.assert_called_once()
+        self.assertIn(t('静音规则已更新'), p._status.get())
+
     def test_event_buttons_available_after_selecting_even_if_detail_fails(self):
         p = self.panel
         event = {

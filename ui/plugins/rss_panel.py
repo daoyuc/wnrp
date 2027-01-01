@@ -167,7 +167,8 @@ class RssPanel(ttk.Frame):
             {'text': t('导入 OPML'), 'command': self._import_opml},
             {'text': t('导出 OPML'), 'command': self._export_opml},
             {'text': t('AI 设置'), 'command': self._edit_ai_settings},
-            {'text': t('新建专题'), 'command': self._topic_create}]).buttons
+            {'text': t('新建专题'), 'command': self._topic_create},
+            {'text': t('静音规则'), 'command': self._manage_filters}]).buttons
         self._actions = buttons
         self._refresh_btn, self._interval_btn = buttons[1:3]
 
@@ -694,6 +695,11 @@ class RssPanel(ttk.Frame):
             self._reader.ai_config = self._ai_settings
         self._status.set(t('AI 设置已保存'))
 
+    def _manage_filters(self):
+        self._ask(_filters_dialog, reader=self._reader)
+        self._status.set(t('静音规则已更新'))
+        self._load()
+
     def _topic_create(self):
         values = self._ask(_topic_create_dialog)
         if values is None:
@@ -1075,6 +1081,79 @@ def _ai_dialog(parent, settings):
     endpoint.focus_set()
     win.wait_window()
     return result.get('values')
+
+
+def _filters_dialog(parent, reader):
+    win = tk.Toplevel(parent)
+    win.title(t('静音规则'))
+    win.transient(parent.winfo_toplevel())
+    frame = ttk.Frame(win, padding=theme.PAD_LG)
+    frame.pack(fill='both', expand=True)
+    frame.columnconfigure(0, weight=1)
+    tree = ttk.Treeview(frame, show='headings', height=8, selectmode='browse',
+                        columns=['name', 'include', 'exclude'])
+    for key, label, width in (('name', t('规则名称'), 100), ('include', t('包含关键词'), 130),
+                              ('exclude', t('排除关键词'), 120)):
+        tree.heading(key, text=label)
+        tree.column(key, width=width, anchor='w', stretch=key == 'name')
+    tree.grid(row=0, column=0, columnspan=3, sticky='nsew')
+    for row, (label, width) in enumerate((
+            (t('规则名称'), 22), (t('包含关键词'), 22), (t('排除关键词'), 22)), start=1):
+        ttk.Label(frame, text=label).grid(row=row, column=0, sticky='w', pady=theme.PAD_XS)
+    entries = {}
+    for row, key in enumerate(('name', 'include', 'exclude'), start=1):
+        entry = ttk.Entry(frame, width=22)
+        entry.grid(row=row, column=1, sticky='ew', pady=theme.PAD_XS)
+        entries[key] = entry
+    error = ttk.Label(frame, foreground=theme.ERR)
+    error.grid(row=4, column=0, columnspan=3, sticky='w', pady=(theme.PAD_XS, 0))
+
+    def reload_rules():
+        tree.delete(*tree.get_children())
+        for rule in reader.filters():
+            tree.insert('', 'end', iid=str(rule['id']),
+                        values=(rule['name'], rule['include_text'], rule['exclude_text']))
+
+    def add_rule(_event=None):
+        try:
+            reader.add_filter(entries['name'].get().strip(), entries['include'].get().strip(),
+                              exclude_text=entries['exclude'].get().strip())
+        except Exception as exc:  # noqa: BLE001
+            error.configure(text=t('操作失败：{err}', err=exc))
+            return
+        for entry in entries.values():
+            entry.delete(0, 'end')
+        error.configure(text='')
+        reload_rules()
+
+    def remove_rule():
+        selected = tree.selection()
+        if not selected:
+            error.configure(text=t('请选择要删除的规则'))
+            return
+        if not messagebox.askyesno(t('删除'), t('删除所选静音规则？'), parent=win):
+            return
+        try:
+            reader.remove_filter(int(selected[0]))
+        except Exception as exc:  # noqa: BLE001
+            error.configure(text=t('操作失败：{err}', err=exc))
+            return
+        error.configure(text='')
+        reload_rules()
+
+    controls = ttk.Frame(frame)
+    controls.grid(row=5, column=0, columnspan=3, sticky='e', pady=(theme.PAD_MD, 0))
+    ttk.Button(controls, text=t('添加规则'), command=add_rule,
+               style='Accent.TButton').pack(side='left', padx=(0, theme.PAD_SM))
+    ttk.Button(controls, text=t('删除所选'), command=remove_rule).pack(side='left', padx=(0, theme.PAD_SM))
+    ttk.Button(controls, text=t('关闭'), command=win.destroy).pack(side='left')
+    win.bind('<Return>', add_rule)
+    win.bind('<Escape>', lambda _: win.destroy())
+    fit_window(win, parent.winfo_toplevel())
+    win.grab_set()
+    reload_rules()
+    entries['name'].focus_set()
+    win.wait_window()
 
 
 def _topic_create_dialog(parent):

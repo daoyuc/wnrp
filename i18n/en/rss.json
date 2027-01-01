@@ -169,5 +169,14 @@
   "暂无专题。点击“新建专题”创建。": "No topics yet. Click “New topic” to create one.",
   "该专题暂无事件。在事件详情中点击“加入专题”。": "This topic has no events yet. Use “Add to topic” in an event's detail.",
   "请先新建专题": "Create a topic first",
-  "选择专题": "Choose topic"
+  "选择专题": "Choose topic",
+  "删除所选": "Delete selected",
+  "删除所选静音规则？": "Delete the selected mute rule?",
+  "包含关键词": "Include keywords",
+  "排除关键词": "Exclude keywords",
+  "添加规则": "Add rule",
+  "规则名称": "Rule name",
+  "请选择要删除的规则": "Select a rule to delete",
+  "静音规则": "Mute rules",
+  "静音规则已更新": "Mute rules updated"
 }

@@ -3671,7 +3671,7 @@
   ]
  },
  "关闭": {
-  "count": 12,
+  "count": 13,
   "files": [
    "ui/db_panel.py",
    "ui/diag_dialog.py",
@@ -3682,7 +3682,8 @@
    "ui/sqlite_panel.py",
    "ui/tuning_dialog.py",
    "ui/xdebug_dialog.py",
-   "ui/plugins/keymouse_panel.py"
+   "ui/plugins/keymouse_panel.py",
+   "ui/plugins/rss_panel.py"
   ]
  },
  "关闭 Gearbox": {
@@ -4118,7 +4119,7 @@
   ]
  },
  "删除": {
-  "count": 5,
+  "count": 6,
   "files": [
    "ui/db_panel.py",
    "ui/ssh_files_pane.py",
@@ -4174,6 +4175,12 @@
    "core/site_service.py"
   ]
  },
+ "删除所选": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "删除所选行": {
   "count": 1,
   "files": [
@@ -4184,6 +4191,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "删除所选静音规则？": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "删除数据": {
@@ -4420,6 +4433,12 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "包含关键词": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "匹配关注主题：{topic}": {
@@ -8895,6 +8914,12 @@
    "ui/plugins/keymouse_panel.py"
   ]
  },
+ "排除关键词": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "探索相关主题": {
   "count": 1,
   "files": [
@@ -9054,7 +9079,7 @@
   ]
  },
  "操作失败：{err}": {
-  "count": 5,
+  "count": 7,
   "files": [
    "ui/mail_panel.py",
    "ui/site_wizard.py",
@@ -11892,6 +11917,12 @@
    "ui/plugins/project_launcher_panel.py"
   ]
  },
+ "添加规则": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "添加订阅": {
   "count": 2,
   "files": [
@@ -13541,6 +13572,12 @@
    "ui/plugins/site_guard_panel.py"
   ]
  },
+ "规则名称": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "规则名称和包含关键词不能为空": {
   "count": 1,
   "files": [
@@ -14341,6 +14378,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "请选择要删除的规则": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "请选择要解除封禁的来源，或先只保留一个封禁地址": {
@@ -15614,10 +15657,22 @@
    "core/tuning.py"
   ]
  },
+ "静音规则": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "静音规则不存在：{id}": {
   "count": 1,
   "files": [
    "core/plugins/rss/service.py"
+  ]
+ },
+ "静音规则已更新": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "非 HTTPS 站点，跳过证书检查": {
