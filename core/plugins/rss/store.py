@@ -94,7 +94,37 @@ CREATE TABLE IF NOT EXISTS watch_rules (
     checked_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS watch_rules_event ON watch_rules(event_id, status);
-PRAGMA user_version=2;
+CREATE TABLE IF NOT EXISTS feedback (
+    event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+    action TEXT NOT NULL CHECK(action IN ('more', 'less')),
+    topic TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bookmarks (
+    event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+    note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+PRAGMA user_version=3;
+"""
+
+_FTS = """
+CREATE VIRTUAL TABLE IF NOT EXISTS article_fts USING fts5(
+    title, body, content='articles', content_rowid='id', tokenize='unicode61'
+);
+CREATE TRIGGER IF NOT EXISTS articles_fts_ai AFTER INSERT ON articles BEGIN
+    INSERT INTO article_fts(rowid, title, body) VALUES (new.id, new.title, new.body);
+END;
+CREATE TRIGGER IF NOT EXISTS articles_fts_ad AFTER DELETE ON articles BEGIN
+    INSERT INTO article_fts(article_fts, rowid, title, body)
+    VALUES ('delete', old.id, old.title, old.body);
+END;
+CREATE TRIGGER IF NOT EXISTS articles_fts_au AFTER UPDATE ON articles BEGIN
+    INSERT INTO article_fts(article_fts, rowid, title, body)
+    VALUES ('delete', old.id, old.title, old.body);
+    INSERT INTO article_fts(rowid, title, body) VALUES (new.id, new.title, new.body);
+END;
 """
 
 
@@ -102,9 +132,19 @@ def _version(db):
     return db.execute('PRAGMA user_version').fetchone()[0]
 
 
+def _ensure_fts(db):
+    """FTS5 不可用的 SQLite 构建上静默回退到 LIKE 搜索。"""
+    try:
+        db.executescript(_FTS)
+        db.execute("INSERT INTO article_fts(article_fts) VALUES('rebuild')")
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+
+
 @contextmanager
 def connect(path: Path, write=False):
-    """空库查询和预览只使用内存；旧版库首次打开自动升级到事件模型。"""
+    """空库查询和预览只使用内存；旧版库首次打开自动升级到当前模型。"""
     if write:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     exists = path.exists()
@@ -117,7 +157,7 @@ def connect(path: Path, write=False):
             old_version = _version(probe)
         finally:
             probe.close()
-        if old_version == 1:
+        if old_version in (1, 2):
             uri = path.absolute().as_uri() + '?mode=rw'
     db = sqlite3.connect(uri, uri=uri.startswith('file:'))
     try:
@@ -128,14 +168,21 @@ def connect(path: Path, write=False):
         version = _version(db)
         if version == 0 and (write or not exists):
             db.executescript('BEGIN IMMEDIATE;\n' + _SCHEMA + 'COMMIT;')
-            version = 2
-        elif version == 1:
+            _ensure_fts(db)
+            version = 3
+        elif version in (1, 2):
             db.executescript('BEGIN IMMEDIATE;\n' + _SCHEMA + 'COMMIT;')
-            from .engine import rebuild
-            with db:
-                rebuild(db)
-            version = 2
-        elif version != 2:
+            if version == 1:
+                from .engine import rebuild
+                with db:
+                    rebuild(db)
+            _ensure_fts(db)
+            version = 3
+        elif version == 3:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                              "AND name='article_fts'").fetchone():
+                _ensure_fts(db)
+        else:
             raise ValueError('Unsupported RSS database version')
         with db:
             if write:

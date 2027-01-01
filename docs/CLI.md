@@ -59,7 +59,7 @@
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
-| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `articles` · `changes` · `conditions` · `events` · `export` · `feeds` · `import` · `mark` · `refresh` · `related` · `remove` · `show` · `today` · `unwatch` · `update` · `watch` · `watches` |
+| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `articles` · `bookmark` · `bookmarks` · `changes` · `conditions` · `events` · `export` · `feedback` · `feeds` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `unbookmark` · `unwatch` · `update` · `watch` · `watches` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
@@ -938,6 +938,18 @@
 | `--limit` |  | 100 | 最多返回条数（1 至 500） |
 | `--offset` |  |  | 跳过条数（默认 0） |
 
+### `rss bookmark` — 收藏事件并保存备注
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--event` | 是 |  | 事件 ID |
+| `--note` |  |  | 收藏备注 |
+
+### `rss bookmarks` — 列出已收藏的事件
+
+（无参数）
+
 ### `rss changes` — 查看事件证据、快照与推荐原因
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -961,6 +973,14 @@
 | `--dry-run` |  |  | 只预览，不写入、不联网 |
 | `--file` | 是 |  | 尚不存在的 .opml 文件路径 |
 
+### `rss feedback` — 记录对事件的多推荐或少推荐反馈
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--event` | 是 |  | 事件 ID |
+| `--action` | 是 |  | more 多推荐类似内容 / less 少推荐 |
+
 ### `rss feeds` — 列出订阅源、未读数与最近错误
 
 （无参数）
@@ -979,6 +999,10 @@
 | `--dry-run` |  |  | 只预览，不写入、不联网 |
 | `--id` | 是 |  | 文章 ID |
 | `--unread` |  |  | 改为未读 |
+
+### `rss projects` — 列出已授权并解析的项目依赖
+
+（无参数）
 
 ### `rss refresh` — 联网刷新订阅源，任一源失败时退出码为 1
 
@@ -999,6 +1023,18 @@
 | `--feed` | 是 |  | 订阅源 ID |
 | `--yes` |  |  | 确认删除订阅源及文章 |
 
+### `rss review` — 查看最近一段时间的阅读回顾
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--days` |  | 7 | 回顾天数（1 至 365） |
+
+### `rss revisions` — 查看原始文章修订历史
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--article` | 是 |  | 文章 ID |
+
 ### `rss show` — 查看本地文章正文，不改变已读状态
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -1011,6 +1047,14 @@
 |---|---|---|---|
 | `--minutes` |  | 5 | 阅读预算分钟数（1 至 60） |
 | `--interest` |  |  | 关注主题（可重复） |
+
+### `rss unbookmark` — 取消收藏事件（执行需 --yes）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--event` | 是 |  | 事件 ID |
+| `--yes` |  |  | 确认取消收藏 |
 
 ### `rss unwatch` — 删除条件追踪规则（执行需 --yes）
 

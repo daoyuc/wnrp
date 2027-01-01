@@ -92,5 +92,22 @@
   "阅读时间需在 1 至 60 分钟之间": "Reading time must be 1 to 60 minutes",
   "阅读预算": "Reading budget",
   "阶段：{old} → {new}": "Stage: {old} → {new}",
-  "首次发现的事件": "Newly discovered event"
+  "首次发现的事件": "Newly discovered event",
+  "{n} 个收藏事件": "Bookmarked events: {n}",
+  "你反馈过想多看类似内容": "You asked for more content like this",
+  "你反馈过想少看类似内容": "You asked for less content like this",
+  "反馈类型无效": "Invalid feedback action",
+  "取消收藏": "Remove bookmark",
+  "回顾 {days} 天：变化 {changed} 个事件，已了解 {ack} 个": "Review {days}d: {changed} changed events, {ack} understood",
+  "回顾天数需在 1 至 365 天之间": "Review days must be 1 to 365",
+  "多推荐": "More like this",
+  "少推荐": "Less like this",
+  "已取消收藏": "Bookmark removed",
+  "已收藏": "Bookmarked",
+  "已记录反馈": "Feedback saved",
+  "收藏": "Bookmarks",
+  "收藏不存在：{id}": "Bookmark not found: {id}",
+  "收藏备注": "Bookmark note",
+  "暂无收藏事件。": "No bookmarked events.",
+  "项目依赖：{package}": "Project dependency: {package}"
 }

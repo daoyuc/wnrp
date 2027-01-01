@@ -406,7 +406,8 @@ def estimate_seconds(state):
     return min(90, 30 + 15 * max(0, int(state.get('source_count') or 1) - 1))
 
 
-def reasons_for(event, change, env_reasons, watch_triggered, interests=None, now=None):
+def reasons_for(event, change, env_reasons, watch_triggered, interests=None, now=None,
+                feedback=None):
     now = int(time.time()) if now is None else int(now)
     state = event
     reasons = []
@@ -432,9 +433,15 @@ def reasons_for(event, change, env_reasons, watch_triggered, interests=None, now
         if token and token in (str(state.get('title') or '') + ' ' + str(state.get('software') or '')).lower():
             add('interest', t('匹配关注主题：{topic}', topic=word), 20, detail=word)
             break
+    if feedback:
+        more, less = int(feedback.get('more', 0)), int(feedback.get('less', 0))
+        if more > less:
+            add('feedback_more', t('你反馈过想多看类似内容'), 15)
+        elif less > more:
+            add('feedback_less', t('你反馈过想少看类似内容'), -20)
     if state.get('latest_published') and now - int(state['latest_published']) <= 7 * 86400:
         add('recent', t('近期更新'), 10)
     if not env_reasons and not any(r['code'] == 'interest' for r in reasons):
         add('explore', t('探索相关主题'), 5)
-    score = min(100, sum(r['points'] for r in reasons))
+    score = max(0, min(100, sum(r['points'] for r in reasons)))
     return score, reasons

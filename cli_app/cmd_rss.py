@@ -110,8 +110,46 @@ def cmd_conditions(a, r: Result) -> Result:
     return r
 
 
+def cmd_bookmarks(a, r: Result) -> Result:
+    rows = _reader().bookmarks()
+    r.data = {'bookmarks': rows, 'count': len(rows)}
+    r.say(t("共 {n} 条", n=len(rows)))
+    for row in rows:
+        note = f" — {_text(row['bookmark_note'])}" if row.get('bookmark_note') else ''
+        r.say(_text(f"#{row['id']} {row['title']}{note}"))
+    return r
+
+
+def cmd_revisions(a, r: Result) -> Result:
+    data = _reader().revisions(a.article)
+    r.data = data
+    r.say(_text(f"{data['article']['title']} · {len(data['versions'])} revisions"))
+    for version in data['versions']:
+        r.say(_text(f"#{version['id']} {version['title']}"))
+    return r
+
+
+def cmd_review(a, r: Result) -> Result:
+    data = _reader().review(days=a.days)
+    r.data = data
+    r.say(t("回顾 {days} 天：变化 {changed} 个事件，已了解 {ack} 个",
+            days=data['days'], changed=data['changed_events'], ack=data['acknowledged']))
+    for event in data['events']:
+        r.say(_text(f"#{event['id']} {event['title']} score={event['score']}"))
+    return r
+
+
+def cmd_projects(a, r: Result) -> Result:
+    from core.plugins.rss.context import local_context
+    projects = local_context().get('projects', [])
+    r.data = {'projects': projects, 'count': len(projects)}
+    for project in projects:
+        r.say(_text(f"{project['path']}  packages={len(project['packages'])}"))
+    return r
+
+
 def cmd_write(a, r: Result) -> Result:
-    if a.action in ('remove', 'unwatch') and not a.dry_run and not a.yes:
+    if a.action in ('remove', 'unwatch', 'unbookmark') and not a.dry_run and not a.yes:
         return r.fail(t("删除需要 --yes"))
     reader = _reader()
     if a.action == 'add':
@@ -133,6 +171,12 @@ def cmd_write(a, r: Result) -> Result:
         data = reader.watch(a.event, a.when, value=a.value, dry_run=a.dry_run)
     elif a.action == 'unwatch':
         data = reader.unwatch(a.id, dry_run=a.dry_run)
+    elif a.action == 'feedback':
+        data = reader.feedback(a.event, a.feedback_action, dry_run=a.dry_run)
+    elif a.action == 'bookmark':
+        data = reader.bookmark(a.event, note=a.note, dry_run=a.dry_run)
+    elif a.action == 'unbookmark':
+        data = reader.unbookmark(a.event, dry_run=a.dry_run)
     elif a.action == 'import':
         data = reader.import_opml(a.file, dry_run=a.dry_run)
     elif a.action == 'export':
@@ -230,3 +274,19 @@ def register(sub) -> None:
     p = write('unwatch', '删除条件追踪规则（执行需 --yes）')
     p.add_argument('--id', type=_positive, required=True, help='追踪规则 ID')
     p.add_argument('--yes', action='store_true', help='确认删除追踪规则')
+    p = write('feedback', '记录对事件的多推荐或少推荐反馈')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--action', dest='feedback_action', required=True,
+                   choices=['more', 'less'], help='more 多推荐类似内容 / less 少推荐')
+    p = _leaf(actions, 'bookmarks', cmd_bookmarks, 'rss.bookmarks', '列出已收藏的事件')
+    p = write('bookmark', '收藏事件并保存备注')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--note', default='', help='收藏备注')
+    p = write('unbookmark', '取消收藏事件（执行需 --yes）')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--yes', action='store_true', help='确认取消收藏')
+    p = _leaf(actions, 'revisions', cmd_revisions, 'rss.revisions', '查看原始文章修订历史')
+    p.add_argument('--article', type=_positive, required=True, help='文章 ID')
+    p = _leaf(actions, 'review', cmd_review, 'rss.review', '查看最近一段时间的阅读回顾')
+    p.add_argument('--days', type=_positive, default=7, help='回顾天数（1 至 365）')
+    p = _leaf(actions, 'projects', cmd_projects, 'rss.projects', '列出已授权并解析的项目依赖')

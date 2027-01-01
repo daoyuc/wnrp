@@ -103,6 +103,14 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 
 对应命令：`python cli.py rss events --json`、`python cli.py rss today --minutes 5 --json`、`python cli.py rss changes --event 1 --json`、`python cli.py rss related --json`、`python cli.py rss watches --json`。写操作先预览：`rss watch --event 1 --when stable_release --dry-run --json`、`rss ack --event 1 --dry-run --json`；删除追踪规则需 `rss unwatch --id 1 --yes`。
 
+### 深度追踪与个性化
+
+- 标题/正文搜索优先使用 SQLite FTS5，中文或 FTS5 不可用时自动回退到本地子串搜索。
+- 事件详情支持「多推荐 / 少推荐」反馈，反馈会影响今日精选排序并显示在推荐原因中；支持「收藏」并保存备注，顶部「收藏」视图集中查看。
+- 原始文章内容变化会保留版本历史，可用 `python cli.py rss revisions --article 1 --json` 查看。
+- 可在 `config.json` 的 `settings.plugin_settings.rss.projects` 配置授权项目目录（如 `["D:/www9/gml_bm"]`），插件只读解析其 `composer.json` 的 `require` / `require-dev` 包名，用于判断事件是否与项目依赖相关；不读取其他文件、不联网、不修改项目。
+- 每周回顾：`python cli.py rss review --days 7 --json` 汇总期间事件、已了解数量、收藏和反馈；`rss feedback --event 1 --action more --dry-run --json`、`rss bookmark --event 1 --note "..." --dry-run --json`、`rss unbookmark --event 1 --yes`、`rss bookmarks --json`。
+
 - OPML 导入跳过重复和无效地址，嵌套分组以 ` / ` 连接；导出只新建 `.opml`，不包含文章或阅读进度。分享前检查订阅地址中的私有参数。
 - 修改地址用于同一来源迁移，会保留旧文章并重置 HTTP 缓存标记。更换为无关来源请新增订阅。停用保留缓存，删除订阅会同时删除该源文章。
 - 网络异常不会清空已有缓存。每个来源最多接收 4 MiB，需公网 HTTP(S) 地址，暂不支持登录、内网或必须压缩传输的订阅源。

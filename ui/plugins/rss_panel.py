@@ -67,6 +67,8 @@ def _events_snapshot(reader, view, minutes, interests):
         data = reader.today(minutes=minutes, interests=interests)
     elif view == 'events':
         data = reader.events(include_unchanged=True)
+    elif view == 'bookmarks':
+        data = reader.bookmarks()
     else:
         data = reader.related()
     return feeds, view, data
@@ -170,7 +172,7 @@ class RssPanel(ttk.Frame):
         ttk.Label(viewbar, text=t('视图')).pack(side='left')
         self._view_combo = ttk.Combobox(
             viewbar, textvariable=self._view_var, state='readonly', width=12,
-            values=[t('全部文章'), t('今日精选'), t('事件追踪'), t('环境相关')])
+            values=[t('全部文章'), t('今日精选'), t('事件追踪'), t('环境相关'), t('收藏')])
         self._view_combo.pack(side='left', padx=(theme.PAD_SM, theme.PAD_MD))
         self._view_combo.bind('<<ComboboxSelected>>', self._switch_view)
         ttk.Label(viewbar, text=t('阅读预算')).pack(side='left')
@@ -218,7 +220,17 @@ class RssPanel(ttk.Frame):
         self._watch_btn = ttk.Button(bar.frame, text=t('设置追踪'), style='Toolbar.TButton',
                                      command=self._watch)
         self._watch_btn.pack(side='right', padx=theme.PAD_XS)
-        for button in (*bar.buttons, self._mark_btn, self._open_btn, self._ack_btn, self._watch_btn):
+        self._bookmark_btn = ttk.Button(bar.frame, text=t('收藏'), style='Toolbar.TButton',
+                                        command=self._bookmark)
+        self._bookmark_btn.pack(side='right', padx=theme.PAD_XS)
+        self._more_btn = ttk.Button(bar.frame, text=t('多推荐'), style='Toolbar.TButton',
+                                    command=lambda: self._feedback('more'))
+        self._more_btn.pack(side='right', padx=theme.PAD_XS)
+        self._less_btn = ttk.Button(bar.frame, text=t('少推荐'), style='Toolbar.TButton',
+                                    command=lambda: self._feedback('less'))
+        self._less_btn.pack(side='right', padx=theme.PAD_XS)
+        for button in (*bar.buttons, self._mark_btn, self._open_btn, self._ack_btn, self._watch_btn,
+                       self._bookmark_btn, self._more_btn, self._less_btn):
             button.configure(width=0)
         self._body = tk.Text(bottom, wrap='word', height=5, width=1, relief='flat',
                              padx=theme.PAD_LG, pady=theme.PAD_MD, spacing2=3,
@@ -257,12 +269,15 @@ class RssPanel(ttk.Frame):
             w.set_busy([self._prev, self._next], True)
             detail = self._event_detail or {}
             w.set_busy([self._mark_btn], True)
-            w.set_busy([self._ack_btn, self._watch_btn], busy or loading or not detail)
+            w.set_busy([self._ack_btn, self._watch_btn, self._bookmark_btn,
+                        self._more_btn, self._less_btn], busy or loading or not detail)
+            self._bookmark_btn.configure(text=t('取消收藏') if detail.get('bookmarked') else t('收藏'))
             link = next((e.get('link') for e in detail.get('evidence', [])
                          if _web_link(e.get('link'))), '')
             w.set_busy([self._open_btn], 'open' in self._callbacks or not link)
             return
-        w.set_busy([self._ack_btn, self._watch_btn], True)
+        w.set_busy([self._ack_btn, self._watch_btn, self._bookmark_btn,
+                    self._more_btn, self._less_btn], True)
         w.set_busy([self._prev], loading or not self._offset)
         w.set_busy([self._next], loading or not self._more)
         item = self._article or {}
@@ -332,6 +347,7 @@ class RssPanel(ttk.Frame):
         labels = {
             t('全部文章'): 'all', t('今日精选'): 'today',
             t('事件追踪'): 'events', t('环境相关'): 'related',
+            t('收藏'): 'bookmarks',
         }
         code = labels.get(self._view_var.get(), 'all')
         if code == self._view_code:
@@ -397,6 +413,8 @@ class RssPanel(ttk.Frame):
                      seconds=data['estimated_seconds'], left=data['remaining_count'])
         elif view == 'related':
             info = t('{n} 个相关事件', n=len(events))
+        elif view == 'bookmarks':
+            info = t('{n} 个收藏事件', n=len(events))
         else:
             info = t('{n} 个事件 · {count} 篇未读', n=len(events), count=count)
         if feed and feed['last_error']:
@@ -435,6 +453,8 @@ class RssPanel(ttk.Frame):
                     hint = t('今天没有新的重要变化。')
                 elif view == 'related':
                     hint = t('没有与本机 PHP 版本相关的事件。')
+                elif view == 'bookmarks':
+                    hint = t('暂无收藏事件。')
                 else:
                     hint = t('暂无事件。刷新订阅后，变化会在这里出现。')
             else:
@@ -514,7 +534,14 @@ class RssPanel(ttk.Frame):
         if env_reasons:
             self._body.insert('end', t('本机关联') + '\n', 'meta')
             series = ', '.join(sorted({str(r.get('series') or '') for r in env_reasons if r.get('series')}))
-            self._body.insert('end', '  · ' + t('本机 PHP 版本系列：{series}', series=series) + '\n')
+            if series:
+                self._body.insert('end', '  · ' + t('本机 PHP 版本系列：{series}', series=series) + '\n')
+            for item in env_reasons:
+                if item.get('code') == 'project_dependency':
+                    self._body.insert('end', '  · ' + t('项目依赖：{package}', package=item.get('package', '')) + '\n')
+        if detail.get('bookmarked') and detail.get('bookmark_note'):
+            self._body.insert('end', t('收藏备注') + '\n', 'meta')
+            self._body.insert('end', '  · ' + detail['bookmark_note'] + '\n')
         watches = detail.get('watches') or []
         if watches:
             self._body.insert('end', t('追踪条件') + '\n', 'meta')
@@ -547,6 +574,23 @@ class RssPanel(ttk.Frame):
             condition, value = values
             self._change(partial(self._reader.watch, self._event_id, condition, value),
                          lambda r: t('已设置追踪'))
+
+    def _bookmark(self):
+        if self._view_code == 'all' or not self._event_id:
+            return
+        detail = self._event_detail or {}
+        if detail.get('bookmarked'):
+            self._change(partial(self._reader.unbookmark, self._event_id),
+                         lambda _: t('已取消收藏'))
+        else:
+            self._change(partial(self._reader.bookmark, self._event_id),
+                         lambda _: t('已收藏'))
+
+    def _feedback(self, action):
+        if self._view_code == 'all' or not self._event_id:
+            return
+        self._change(partial(self._reader.feedback, self._event_id, action),
+                     lambda _: t('已记录反馈'))
 
     def _render(self, snapshot):
         self._feeds, self._feed_id, rows, self._offset = snapshot

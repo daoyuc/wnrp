@@ -1,5 +1,7 @@
 """RSS 面板和 CLI 共用的同步服务。采集并发、落库串行，每个来源独立提交。"""
 import json
+import re
+import sqlite3
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
@@ -189,6 +191,7 @@ class Reader:
     def articles(self, query='', feed_id=None, unread=False, limit=100, offset=0):
         if not 1 <= limit <= 500 or offset < 0:
             raise ValueError(t('每页限 1 至 500 篇，偏移量不能为负数'))
+        query = query.strip()
         sql = 'SELECT ' + _ARTICLE + _JOIN + 'WHERE 1=1'
         params = []
         if feed_id is not None:
@@ -196,14 +199,27 @@ class Reader:
             params.append(feed_id)
         if unread:
             sql += ' AND a.is_read=0'
-        if query.strip():
-            sql += ' AND (instr(lower(a.title),lower(?)) OR instr(lower(a.body),lower(?)))'
-            params.extend([query.strip()] * 2)
-        sql += ' ORDER BY a.published DESC,a.id DESC LIMIT ? OFFSET ?'
+        order = ' ORDER BY a.published DESC,a.id DESC LIMIT ? OFFSET ?'
         with connect(self.path) as db:
             if feed_id is not None:
                 _feed(db, feed_id)
-            return [dict(row) for row in db.execute(sql, [*params, limit, offset])]
+            if query:
+                fts = bool(re.fullmatch(r'[A-Za-z0-9_\s]+', query)) and bool(db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='article_fts'"
+                ).fetchone())
+                if fts:
+                    terms = re.findall(r'[A-Za-z0-9_]+', query)
+                    expr = ' AND '.join('"' + term.replace('"', '""') + '"' for term in terms)
+                    try:
+                        return [dict(row) for row in db.execute(
+                            sql + ' AND a.id IN (SELECT rowid FROM article_fts '
+                                  'WHERE article_fts MATCH ?)' + order,
+                            [*params, expr, limit, offset])]
+                    except sqlite3.OperationalError:
+                        pass
+                sql += ' AND (instr(lower(a.title),lower(?)) OR instr(lower(a.body),lower(?)))'
+                params.extend([query, query])
+            return [dict(row) for row in db.execute(sql + order, [*params, limit, offset])]
 
     def article(self, article_id):
         with connect(self.path) as db:
@@ -255,15 +271,26 @@ class Reader:
             'triggered_at': row['triggered_at'], 'checked_at': row['checked_at'],
         }
 
-    def _view(self, db, row, context, now, interests=None):
+    def _topic(self, row):
+        return (row['software'] or row['title'] or '').strip().lower()
+
+    def _feedback_map(self, db):
+        result = {}
+        for row in db.execute('SELECT action, topic FROM feedback'):
+            block = result.setdefault(row['topic'], {'more': 0, 'less': 0})
+            block[row['action']] = block.get(row['action'], 0) + 1
+        return result
+
+    def _view(self, db, row, context, now, interests=None, feedback_map=None):
         state = json.loads(row['state_json'] or '{}')
         known = self._known(db, row['id'])
         change = engine.delta(state, known)
         rules = [self._rule_view(r) for r in self._rules(db, row['id'])]
         watch_triggered = any(r['status'] == 'triggered' for r in rules)
         env_reasons = match_event(state, context)
+        feedback = (feedback_map or {}).get(self._topic(row))
         score, reasons = engine.reasons_for(
-            state, change, env_reasons, watch_triggered, interests, now)
+            state, change, env_reasons, watch_triggered, interests, now, feedback)
         return {
             'id': row['id'], 'title': row['title'], 'software': row['software'],
             'version': row['version'], 'stage': row['stage'],
@@ -282,7 +309,8 @@ class Reader:
         context = self._context(context)
         with connect(self.path) as db:
             rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
-            views = [self._view(db, row, context, now) for row in rows]
+            feedback_map = self._feedback_map(db)
+            views = [self._view(db, row, context, now, feedback_map=feedback_map) for row in rows]
         if not include_unchanged:
             views = [v for v in views if v['changed'] or v['watch_triggered']]
         views.sort(key=lambda v: (v['watch_triggered'], v['changed'], v['score'],
@@ -296,15 +324,19 @@ class Reader:
             row = db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
             if row is None:
                 raise ValueError(t('事件不存在：{id}', id=event_id))
-            view = self._view(db, row, context, now)
+            view = self._view(db, row, context, now, feedback_map=self._feedback_map(db))
             state = json.loads(row['state_json'] or '{}')
             known = self._known(db, event_id)
             snapshots = [{'id': s['id'], 'fingerprint': s['fingerprint'],
                           'state': json.loads(s['state_json']), 'created_at': s['created_at']}
                          for s in db.execute('SELECT * FROM event_snapshots WHERE event_id=? '
                                              'ORDER BY id DESC LIMIT 20', (event_id,))]
+            bookmark = db.execute('SELECT note FROM bookmarks WHERE event_id=?',
+                                  (event_id,)).fetchone()
         return {**view, 'state': state, 'evidence': state.get('evidence', []),
-                'known_state': known, 'snapshots': snapshots}
+                'known_state': known, 'snapshots': snapshots,
+                'bookmarked': bookmark is not None,
+                'bookmark_note': bookmark['note'] if bookmark else ''}
 
     def acknowledge(self, event_id, dry_run=False, now=None):
         now = int(time.time()) if now is None else int(now)
@@ -393,7 +425,8 @@ class Reader:
         context = self._context(context)
         with connect(self.path) as db:
             rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
-            views = [self._view(db, row, context, now, interests) for row in rows]
+            feedback_map = self._feedback_map(db)
+            views = [self._view(db, row, context, now, interests, feedback_map) for row in rows]
         candidates = [v for v in views if v['changed'] or v['watch_triggered']]
         candidates.sort(key=lambda v: (-v['score'], -v['latest_published'], -v['id']))
         budget = minutes * 60
@@ -415,9 +448,111 @@ class Reader:
         context = self._context(context)
         with connect(self.path) as db:
             rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
-            views = [self._view(db, row, context, now) for row in rows]
+            feedback_map = self._feedback_map(db)
+            views = [self._view(db, row, context, now, feedback_map=feedback_map) for row in rows]
         views = [v for v in views if v['env_reasons']]
         if not include_unchanged:
             views = [v for v in views if v['changed'] or v['watch_triggered']]
         views.sort(key=lambda v: (v['score'], v['latest_published'], v['id']), reverse=True)
         return views
+
+    # ------------------------------------------------------------------ #
+    # 阶段 3：反馈、收藏、修订历史与每周回顾
+    # ------------------------------------------------------------------ #
+    def feedback(self, event_id, action, dry_run=False, now=None):
+        if action not in ('more', 'less'):
+            raise ValueError(t('反馈类型无效'))
+        now = int(time.time()) if now is None else int(now)
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            topic = self._topic(row)
+            if not dry_run:
+                db.execute('''INSERT INTO feedback(event_id,action,topic,created_at)
+                              VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET
+                              action=excluded.action,topic=excluded.topic,
+                              created_at=excluded.created_at''',
+                           (event_id, action, topic, now))
+        return {'event_id': event_id, 'action': action, 'topic': topic, 'dry_run': dry_run}
+
+    def bookmark(self, event_id, note='', dry_run=False, now=None):
+        now = int(time.time()) if now is None else int(now)
+        note = str(note or '').strip()[:1000]
+        with connect(self.path, not dry_run) as db:
+            if not db.execute('SELECT 1 FROM events WHERE id=?', (event_id,)).fetchone():
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            if not dry_run:
+                db.execute('''INSERT INTO bookmarks(event_id,note,created_at,updated_at)
+                              VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET
+                              note=excluded.note,updated_at=excluded.updated_at''',
+                           (event_id, note, now, now))
+        return {'event_id': event_id, 'note': note, 'dry_run': dry_run}
+
+    def unbookmark(self, event_id, dry_run=False):
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT * FROM bookmarks WHERE event_id=?', (event_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('收藏不存在：{id}', id=event_id))
+            if not dry_run:
+                db.execute('DELETE FROM bookmarks WHERE event_id=?', (event_id,))
+        return {'event_id': event_id, 'dry_run': dry_run}
+
+    def bookmarks(self, context=None, now=None):
+        now = int(time.time()) if now is None else int(now)
+        context = self._context(context)
+        with connect(self.path) as db:
+            rows = db.execute('''SELECT e.*, b.note, b.created_at AS bookmarked_at,
+                                 b.updated_at AS bookmark_updated_at
+                                 FROM bookmarks b JOIN events e ON e.id=b.event_id
+                                 ORDER BY b.updated_at DESC, e.id DESC''').fetchall()
+            feedback_map = self._feedback_map(db)
+            views = []
+            for row in rows:
+                view = self._view(db, row, context, now, feedback_map=feedback_map)
+                view['bookmark_note'] = row['note']
+                view['bookmarked_at'] = row['bookmarked_at']
+                view['bookmark_updated_at'] = row['bookmark_updated_at']
+                views.append(view)
+        return views
+
+    def revisions(self, article_id):
+        with connect(self.path) as db:
+            article = db.execute('SELECT ' + _ARTICLE + ',a.body' + _JOIN + 'WHERE a.id=?',
+                                 (article_id,)).fetchone()
+            if article is None:
+                raise ValueError(t('文章不存在：{id}', id=article_id))
+            versions = [dict(row) for row in db.execute(
+                'SELECT id,fingerprint,title,body,captured_at FROM article_versions '
+                'WHERE article_id=? ORDER BY id', (article_id,))]
+        return {'article': dict(article), 'versions': versions}
+
+    def review(self, days=7, context=None, now=None):
+        if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:
+            raise ValueError(t('回顾天数需在 1 至 365 天之间'))
+        now = int(time.time()) if now is None else int(now)
+        since = now - days * 86400
+        context = self._context(context)
+        with connect(self.path) as db:
+            rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
+            feedback_map = self._feedback_map(db)
+            views = [self._view(db, row, context, now, feedback_map=feedback_map) for row in rows]
+            in_window = [v for v in views if (v['latest_published'] or 0) >= since]
+            active = [v for v in in_window if v['changed'] or v['watch_triggered']]
+            active.sort(key=lambda v: (v['score'], v['latest_published'], v['id']), reverse=True)
+            acknowledged = db.execute(
+                'SELECT count(*) FROM event_states WHERE known_at>=?', (since,)).fetchone()[0]
+            bookmarks = db.execute(
+                'SELECT count(*) FROM bookmarks WHERE updated_at>=?', (since,)).fetchone()[0]
+            feedback = {row['action']: row['n'] for row in db.execute(
+                'SELECT action,count(*) AS n FROM feedback WHERE created_at>=? GROUP BY action',
+                (since,))}
+        return {
+            'days': days, 'since': since, 'now': now,
+            'total_events': len(in_window), 'changed_events': len(active),
+            'new_events': sum(1 for v in in_window if not v['known']),
+            'watch_triggered': sum(1 for v in in_window if v['watch_triggered']),
+            'acknowledged': acknowledged, 'bookmarks': bookmarks,
+            'feedback_more': feedback.get('more', 0), 'feedback_less': feedback.get('less', 0),
+            'events': active[:20],
+        }

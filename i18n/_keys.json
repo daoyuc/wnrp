@@ -2020,6 +2020,12 @@
    "ui/extension_dialog.py"
   ]
  },
+ "{n} 个收藏事件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "{n} 个来源": {
   "count": 2,
   "files": [
@@ -2781,7 +2787,7 @@
   ]
  },
  "事件不存在：{id}": {
-  "count": 4,
+  "count": 6,
   "files": [
    "core/plugins/rss/service.py"
   ]
@@ -2967,6 +2973,18 @@
   "count": 1,
   "files": [
    "ui/overview_panel.py"
+  ]
+ },
+ "你反馈过想多看类似内容": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
+ "你反馈过想少看类似内容": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
   ]
  },
  "你等待的条件已满足": {
@@ -3416,7 +3434,7 @@
   ]
  },
  "共 {n} 条": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/run_log_panel.py",
    "cli_app/cmd_rss.py"
@@ -4373,6 +4391,12 @@
    "ui/plugins/keymouse_panel.py"
   ]
  },
+ "反馈类型无效": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
  "发件人": {
   "count": 1,
   "files": [
@@ -4465,6 +4489,12 @@
   "count": 1,
   "files": [
    "ui/update_dialog.py"
+  ]
+ },
+ "取消收藏": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "变更": {
@@ -5084,6 +5114,18 @@
    "ui/db_panel.py"
   ]
  },
+ "回顾 {days} 天：变化 {changed} 个事件，已了解 {ack} 个": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_rss.py"
+  ]
+ },
+ "回顾天数需在 1 至 365 天之间": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
  "在新窗口测试 php -v": {
   "count": 1,
   "files": [
@@ -5383,6 +5425,12 @@
   "count": 1,
   "files": [
    "ui/main_window_menu.py"
+  ]
+ },
+ "多推荐": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "大小": {
@@ -6109,6 +6157,12 @@
    "core/tuning.py"
   ]
  },
+ "少推荐": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "尚未安装 Adminer，是否现在安装？": {
   "count": 1,
   "files": [
@@ -6592,6 +6646,12 @@
    "core/php_installer.py"
   ]
  },
+ "已取消收藏": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "已取消：指纹未信任": {
   "count": 1,
   "files": [
@@ -7017,6 +7077,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "已收藏": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "已新增连接：{name}": {
   "count": 1,
   "files": [
@@ -7294,6 +7360,12 @@
   "count": 1,
   "files": [
    "core/plugins/rss/service.py"
+  ]
+ },
+ "已记录反馈": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "已设置站点配额：{site} · {quota}": {
@@ -8772,6 +8844,24 @@
    "ui/mail_panel.py"
   ]
  },
+ "收藏": {
+  "count": 4,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "收藏不存在：{id}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "收藏备注": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "收起常用探测（{n}）": {
   "count": 1,
   "files": [
@@ -8911,7 +9001,7 @@
   ]
  },
  "文章不存在：{id}": {
-  "count": 2,
+  "count": 3,
   "files": [
    "core/plugins/rss/service.py"
   ]
@@ -9498,6 +9588,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_data.py"
+  ]
+ },
+ "暂无收藏事件。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "暂无数据": {
@@ -15197,6 +15293,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "项目依赖：{package}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "项目启动器": {

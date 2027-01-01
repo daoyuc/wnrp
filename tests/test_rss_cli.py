@@ -191,13 +191,46 @@ class RssCliTest(unittest.TestCase):
         self.assertEqual(self.run_cli('watches')['count'], 0)
         self.run_cli('today', '--minutes', '61', code=1)
 
+    def test_phase3_feedback_bookmarks_revisions_and_review(self):
+        self.parse.return_value = {'title': 'PHP', 'articles': [{
+            'uid': 'one', 'title': 'PHP 8.5.0 Released!', 'link': 'https://www.php.net/1',
+            'body': 'body', 'published': 100,
+        }]}
+        self.run_cli('add', '--url', URL, '--title', 'PHP')
+        self.run_cli('refresh')
+        event = self.run_cli('events')['events'][0]
+        article = self.run_cli('articles')['articles'][0]
+        event_args = ['--event', str(event['id'])]
+        self.run_cli('bookmark', *event_args, '--note', 'later', '--dry-run')
+        self.assertEqual(self.run_cli('bookmarks')['count'], 0)
+        self.run_cli('bookmark', *event_args, '--note', 'later')
+        self.assertEqual(self.run_cli('bookmarks')['bookmarks'][0]['bookmark_note'], 'later')
+        self.run_cli('unbookmark', *event_args, code=1)
+        self.run_cli('unbookmark', *event_args, '--dry-run')
+        self.assertEqual(self.run_cli('bookmarks')['count'], 1)
+        self.run_cli('unbookmark', *event_args, '--yes')
+        self.assertEqual(self.run_cli('bookmarks')['count'], 0)
+        preview = self.run_cli('feedback', *event_args, '--action', 'less', '--dry-run')
+        self.assertTrue(preview['dry_run'])
+        self.run_cli('feedback', *event_args, '--action', 'less')
+        event = self.run_cli('events')['events'][0]
+        self.assertTrue(any(r['code'] == 'feedback_less' for r in event['reasons']))
+        history = self.run_cli('revisions', '--article', str(article['id']))
+        self.assertEqual(len(history['versions']), 1)
+        review = self.run_cli('review', '--days', '7')
+        self.assertEqual(review['feedback_less'], 1)
+        self.assertEqual(self.run_cli('projects')['count'], 0)
+
     def test_usage_errors_exit_two(self):
         for args in (['add'], ['remove', '--yes'], ['remove', '--feed', '1', '--y'],
                      ['show', '--id', '0'], ['refresh', '--feed', '-1'],
                      ['articles', '--offset', '-1'], ['export'], ['import'],
                      ['update', '--feed', '1', '--enable', '--disable'],
                      ['events', '--event', '0'], ['watch', '--event', '1', '--when', 'bad'],
-                     ['unwatch', '--id', '0'], ['today', '--minutes', '0']):
+                     ['unwatch', '--id', '0'], ['today', '--minutes', '0'],
+                     ['feedback', '--event', '1', '--action', 'bad'],
+                     ['bookmark', '--event', '0'], ['revisions', '--article', '0'],
+                     ['review', '--days', '0']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     self.parser.parse_args(['rss', *args])
