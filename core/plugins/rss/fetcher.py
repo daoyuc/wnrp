@@ -79,10 +79,22 @@ def normalize_url(url: str) -> str:
 def _connect(host: str, port: int) -> socket.socket:
     answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP)
     addresses = [ipaddress.ip_address(row[4][0]) for row in answers]
-    if not addresses or not all(map(_public, addresses)):
+    extra_v4 = []
+    if addresses and all(ip.version == 6 for ip in addresses):
+        # 部分系统在无 IPv6 出口时仍只返回 AAAA；补查 IPv4 并优先尝试。
+        try:
+            answers4 = socket.getaddrinfo(
+                host, port, socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+            extra_v4 = [ipaddress.ip_address(row[4][0]) for row in answers4]
+        except socket.gaierror:
+            extra_v4 = []
+    all_ips = addresses + extra_v4
+    if not all_ips or not all(map(_public, all_ips)):
         raise _FeedError("订阅地址未解析到纯公网地址")
+    # 优先 IPv4，IPv6 兜底，避免 IPv6 黑洞连接导致响应读取超时。
+    ordered = sorted(all_ips, key=lambda ip: ip.version)
     # 不把域名交回连接器二次解析。双栈主机的首个地址不可达时允许回退。
-    for ip in list(dict.fromkeys(addresses))[:3]:
+    for ip in list(dict.fromkeys(ordered))[:6]:
         sock = None
         try:
             family = socket.AF_INET6 if ip.version == 6 else socket.AF_INET

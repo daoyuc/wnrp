@@ -32,13 +32,65 @@ def _unique(db, url, exclude=None):
         raise ValueError(t('已订阅此地址'))
 
 
+def _is_html(body, content_type):
+    kind = (content_type or '').split(';')[0].lower()
+    if 'html' in kind:
+        return True
+    prefix = body.lstrip()[:512].lower()
+    return prefix.startswith((b'<!doctype html', b'<html'))
+
+
+def _discover_feed(response):
+    """从网页响应中发现可解析的真实订阅源；找到后返回 feed 响应与解析结果。"""
+    base_url = response.get('url') or ''
+    candidates = discovery.discover(
+        response.get('body', b''), base_url, response.get('content_type', ''))
+    candidates.sort(key=lambda item: (0 if 'rss' in item.get('type', '') or 'atom' in item.get('type', '')
+                                     else 1))
+    for candidate in candidates[:8]:
+        candidate_url = candidate.get('url')
+        if not candidate_url or candidate_url == base_url:
+            continue
+        fetched = None
+        for _ in range(2):
+            try:
+                fetched = fetcher.fetch(candidate_url)
+                break
+            except Exception:  # noqa: BLE001 - 重试一次后再尝试下一个候选
+                continue
+        if not fetched or fetched.get('status') != 200:
+            continue
+        try:
+            parsed = parser.parse(fetched.get('body', b''),
+                                  fetched.get('url') or candidate_url,
+                                  fetched.get('content_type', ''))
+        except Exception:  # noqa: BLE001 - 非 feed 链接跳过
+            continue
+        return {**parsed, 'etag': fetched.get('etag', ''),
+                'modified': fetched.get('modified', ''),
+                'resolved_url': fetched.get('url') or candidate_url}
+    return None
+
+
 def _download(feed):
     response = fetcher.fetch(feed['url'], feed['etag'], feed['modified'])
     if response['status'] == 304:
         return {'title': feed['source_title'], 'articles': [],
                 'etag': response.get('etag', feed['etag']),
                 'modified': response.get('modified', feed['modified'])}
-    parsed = parser.parse(response['body'], response['url'], response.get('content_type', ''))
+    content_type = response.get('content_type', '')
+    if _is_html(response.get('body', b''), content_type):
+        resolved = _discover_feed(response)
+        if resolved is None:
+            raise ValueError(t('网页中未找到可用的 RSS / Atom 订阅地址'))
+        return resolved
+    try:
+        parsed = parser.parse(response['body'], response['url'], content_type)
+    except Exception:
+        resolved = _discover_feed(response)
+        if resolved is None:
+            raise
+        return resolved
     return {**parsed, 'etag': response.get('etag', ''), 'modified': response.get('modified', '')}
 
 
@@ -50,8 +102,12 @@ def _save(db, feed, result, error, now):
     if not cursor.rowcount:
         return 0
     if result is not None:
-        db.execute('UPDATE feeds SET source_title=?,etag=?,modified=? WHERE id=?',
-                   (result['title'], result['etag'], result['modified'], feed['id']))
+        resolved_url = result.get('resolved_url') or feed['url']
+        if resolved_url != feed['url'] and db.execute(
+                'SELECT 1 FROM feeds WHERE url=? AND id<>?', (resolved_url, feed['id'])).fetchone():
+            resolved_url = feed['url']
+        db.execute('UPDATE feeds SET url=?,source_title=?,etag=?,modified=? WHERE id=?',
+                   (resolved_url, result['title'], result['etag'], result['modified'], feed['id']))
         added = 0
         for item in reversed(result['articles']):
             fingerprint = engine.version_fingerprint(item['title'], item['body'])

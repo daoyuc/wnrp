@@ -85,14 +85,22 @@ class FetchTest(unittest.TestCase):
         self.assertIn(b"If-Modified-Since: " + DATE.encode(), request)
         sock.close.assert_called()
 
-    def test_plain_http_fallback_to_second_resolved_address(self):
+    def test_ipv6_only_dns_result_falls_back_to_ipv4(self):
+        self.dns.side_effect = [_dns("2606:4700::1111"), _dns("8.8.8.8")]
+        sock, = self._reply(b"200 OK\r\nContent-Type: application/rss+xml\r\n\r\nxml")
+        result = fetcher.fetch("https://feeds.example.org/news/feed.xml")
+        self.assertEqual(result['body'], b'xml')
+        sock.connect.assert_called_once_with(("8.8.8.8", 443))
+        self.assertEqual(self.dns.call_count, 2)
+
+    def test_dual_stack_prefers_ipv4_and_falls_back_on_connect_error(self):
         self.dns.return_value = _dns("2606:4700:4700::1111", "8.8.8.8")
         sock, = self._reply(b"200 OK\r\n\r\nxml")
         self.socket.side_effect = [OSError(), sock]
         response = fetcher.fetch("http://feeds.example.org:8080/news")
         self.assertEqual(response["body"], b"xml")
         self.tls.wrap_socket.assert_not_called()
-        sock.connect.assert_called_once_with(("8.8.8.8", 8080))
+        sock.connect.assert_called_once_with(("2606:4700:4700::1111", 8080))
         self.assertIn(b"Host: feeds.example.org:8080", sock.sendall.call_args.args[0])
 
     def test_304_relative_redirect_and_cache(self):

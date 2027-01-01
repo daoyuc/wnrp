@@ -89,7 +89,7 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 
 ## 讯脉 · RSS
 
-在「其他 → 讯脉 · RSS」添加公开 RSS / Atom 地址（例如 `https://www.php.net/feed.atom`），或导入本地 OPML，然后刷新。选择订阅或全部来源，可搜索标题和正文、切换已读状态、离线查看订阅源提供的正文或摘要。打开原文会在外部浏览器访问文章网站。面板可见时默认每 30 分钟按源刷新，可设为手动；不安装后台服务。
+在「其他 → 讯脉 · RSS」添加公开 RSS / Atom 地址（例如 `https://www.php.net/feed.atom`），也可以直接填网站首页域名（刷新时会自动发现 `link rel="alternate"` 的真实订阅地址并把订阅 URL 更新为解析后的 feed），或导入本地 OPML，然后刷新。选择订阅或全部来源，可搜索标题和正文、切换已读状态、离线查看订阅源提供的正文或摘要。打开原文会在外部浏览器访问文章网站。面板可见时默认每 30 分钟按源刷新，可设为手动；不安装后台服务。
 
 命令行示例：`python cli.py rss add --url https://www.php.net/feed.atom --dry-run --json` 预览，确认后去掉 `--dry-run` 登记。`python cli.py rss refresh --dry-run --json` 预览刷新范围，去掉 `--dry-run` 联网采集；`python cli.py rss articles --query PHP --json` 搜索缓存。更多参数见 [CLI 参考](docs/CLI.md)。
 
