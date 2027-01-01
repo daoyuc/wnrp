@@ -322,6 +322,50 @@ class RssPanelTest(unittest.TestCase):
         self.assertEqual(p._view_code, 'all')
         self.assertFalse(p._ack_btn.winfo_manager())
 
+    def test_ai_settings_dialog_and_brief_button(self):
+        p = self.panel
+        values = {'enabled': True, 'endpoint': 'http://127.0.0.1:11434/v1/chat/completions',
+                  'model': 'local-model', 'timeout': 20}
+        with mock.patch.object(rss, '_ai_dialog', return_value=values):
+            p._edit_ai_settings()
+        self.assertEqual(self.config.settings['plugin_settings']['rss']['ai'], values)
+        self.assertEqual(p._ai_settings, values)
+        self.assertEqual(p._reader.ai_config, values)
+        self.assertIn(t('AI 设置已保存'), p._status.get())
+
+        event = {
+            'id': 7, 'title': 'PHP 8.5.0', 'software': 'PHP', 'version': '8.5.0',
+            'stage': 'stable', 'stage_label': t('正式版'), 'stage_rank': 4,
+            'official_confirmed': True, 'article_count': 1, 'source_count': 1,
+            'latest_published': 1700000000, 'revisions': 0, 'known': False,
+            'changed': True, 'new_articles': 1,
+            'delta': {'known': False, 'changed': True, 'new_event': True, 'material': True,
+                      'new_articles': 1, 'new_article_ids': [1],
+                      'changes': [{'field': 'new_event', 'from': None, 'to': 'PHP 8.5.0'}]},
+            'watch_triggered': False, 'watches': [], 'env_reasons': [],
+            'score': 30, 'reasons': [], 'estimated_seconds': 30,
+        }
+        detail = dict(event, evidence=[], brief={'summary': 'local'}, bookmarked=False,
+                      bookmark_note='', known_state=None, snapshots=[])
+        self.reader.events = mock.Mock(return_value=[event])
+        self.reader.changes = mock.Mock(return_value=detail)
+        self.reader.brief = mock.Mock(return_value={'ai': 'AI summary', 'mode': 'local+ai'})
+        p._view_var.set(t('事件追踪'))
+        p._switch_view()
+        self.finish()
+        p._items.selection_set('e7')
+        p._select_article()
+        self.finish()
+        p._ai_btn.invoke()
+        self.finish()
+        self.reader.brief.assert_called_once_with(7, use_ai=True)
+        self.assertIn('AI summary', p._body.get('1.0', 'end'))
+        self.reader.brief.reset_mock()
+        p._ai_settings = {'enabled': False}
+        p._ai_btn.invoke()
+        self.reader.brief.assert_not_called()
+        self.assertIn(t('请先在 AI 设置中启用并配置'), p._status.get())
+
     def test_event_buttons_available_after_selecting_even_if_detail_fails(self):
         p = self.panel
         event = {

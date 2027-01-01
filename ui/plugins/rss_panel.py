@@ -104,7 +104,6 @@ class RssPanel(ttk.Frame):
         super().__init__(master, padding=theme.PAD_MD)
         self.config = config
         self.notify = notify
-        self._reader = Reader(context=local_context(config))
         self._queue = queue.Queue()
         self._drainer = QueueDrainer(self, self._queue, self._finish, active_ms=40)
         self._callbacks = {}
@@ -131,9 +130,14 @@ class RssPanel(ttk.Frame):
             settings = plugin_settings.merged(config, MANIFEST)
             self._interval = max(0, int(settings['interval_minutes']))
             self._interests = list(settings.get('interests') or [])
+            self._ai_settings = dict(settings.get('ai') or {})
         except (ValueError, TypeError, OverflowError):
             self._interval = MANIFEST.default_settings['interval_minutes']
             self._interests = []
+            self._ai_settings = {}
+        self._reader = Reader(context=local_context(config), ai_config=self._ai_settings)
+        if hasattr(self._reader, 'ai_config'):
+            self._reader.ai_config = self._ai_settings
         self._build()
         self._drainer.start()
         self.bind('<Map>', lambda _: self._load())
@@ -148,7 +152,8 @@ class RssPanel(ttk.Frame):
             {'text': t('刷新全部'), 'command': self.refresh},
             {'text': '', 'command': self._set_interval},
             {'text': t('导入 OPML'), 'command': self._import_opml},
-            {'text': t('导出 OPML'), 'command': self._export_opml}]).buttons
+            {'text': t('导出 OPML'), 'command': self._export_opml},
+            {'text': t('AI 设置'), 'command': self._edit_ai_settings}]).buttons
         self._actions = buttons
         self._refresh_btn, self._interval_btn = buttons[1:3]
 
@@ -229,11 +234,14 @@ class RssPanel(ttk.Frame):
         self._less_btn = ttk.Button(bar.frame, text=t('少推荐'), style='Toolbar.TButton',
                                     command=lambda: self._feedback('less'))
         self._less_btn.pack(side='right', padx=theme.PAD_XS)
+        self._ai_btn = ttk.Button(bar.frame, text=t('AI 简报'), style='Toolbar.TButton',
+                                  command=self._ai_brief)
+        self._ai_btn.pack(side='right', padx=theme.PAD_XS)
         for button in (*bar.buttons, self._mark_btn, self._open_btn, self._ack_btn, self._watch_btn,
-                       self._bookmark_btn, self._more_btn, self._less_btn):
+                       self._bookmark_btn, self._more_btn, self._less_btn, self._ai_btn):
             button.configure(width=0)
         self._event_buttons = [self._ack_btn, self._watch_btn, self._bookmark_btn,
-                               self._more_btn, self._less_btn]
+                               self._more_btn, self._less_btn, self._ai_btn]
         self._body = tk.Text(bottom, wrap='word', height=5, width=1, relief='flat',
                              padx=theme.PAD_LG, pady=theme.PAD_MD, spacing2=3,
                              font=theme.font(theme.FS_SECTION), state='disabled')
@@ -275,7 +283,8 @@ class RssPanel(ttk.Frame):
             detail = self._event_detail or {}
             w.set_busy([self._mark_btn], True)
             has_event = bool(self._event_id)
-            w.set_busy(self._event_buttons, busy or loading or not has_event)
+            w.set_busy(self._event_buttons,
+                       busy or loading or 'ai' in self._callbacks or not has_event)
             self._bookmark_btn.configure(text=t('取消收藏') if detail.get('bookmarked') else t('收藏'))
             link = next((e.get('link') for e in detail.get('evidence', [])
                          if _web_link(e.get('link'))), '')
@@ -513,6 +522,9 @@ class RssPanel(ttk.Frame):
                 self._body.insert('end', '  · ' + point + '\n')
             for diff in (brief.get('differences') or [])[:2]:
                 self._body.insert('end', '  · ' + diff + '\n')
+        if detail.get('ai_brief'):
+            self._body.insert('end', t('AI 简报（仅供参考）') + '\n', 'meta')
+            self._body.insert('end', detail['ai_brief'] + '\n')
         self._body.insert('end', t('本次变化') + '\n', 'meta')
         delta = detail.get('delta') or {}
         changes = delta.get('changes') or []
@@ -608,6 +620,38 @@ class RssPanel(ttk.Frame):
             return
         self._change(partial(self._reader.feedback, self._event_id, action),
                      lambda _: t('已记录反馈'))
+
+    def _edit_ai_settings(self):
+        values = self._ask(_ai_dialog, settings=self._ai_settings)
+        if values is None:
+            return
+        try:
+            plugin_settings.set(self.config, MANIFEST.key, 'ai', values)
+        except Exception as exc:  # noqa: BLE001
+            self._status.set(t('操作失败：{err}', err=exc))
+            return
+        self._ai_settings = dict(values)
+        if hasattr(self._reader, 'ai_config'):
+            self._reader.ai_config = self._ai_settings
+        self._status.set(t('AI 设置已保存'))
+
+    def _ai_brief(self):
+        if self._view_code == 'all' or not self._event_id:
+            return
+        if not self._ai_settings.get('enabled'):
+            self._status.set(t('请先在 AI 设置中启用并配置'))
+            return
+        event_id = self._event_id
+
+        def show(result):
+            if self._event_id != event_id:
+                return
+            detail = dict(self._event_detail or {})
+            detail['ai_brief'] = result.get('ai', '')
+            self._event_detail = detail
+            self._show_event(detail)
+
+        self._run('ai', partial(self._reader.brief, event_id, use_ai=True), show)
 
     def _render(self, snapshot):
         self._feeds, self._feed_id, rows, self._offset = snapshot
@@ -877,5 +921,67 @@ def _watch_dialog(parent, event):
     fit_window(win, parent.winfo_toplevel())
     win.grab_set()
     combo.focus_set()
+    win.wait_window()
+    return result.get('values')
+
+
+def _ai_dialog(parent, settings):
+    win = tk.Toplevel(parent)
+    win.title(t('AI 设置'))
+    win.transient(parent.winfo_toplevel())
+    frame = ttk.Frame(win, padding=theme.PAD_LG)
+    frame.pack(fill='both', expand=True)
+    frame.columnconfigure(1, weight=1)
+    enabled = tk.BooleanVar(value=bool(settings.get('enabled')))
+    ttk.Checkbutton(frame, text=t('启用 AI 增强'), variable=enabled).grid(
+        row=0, column=0, columnspan=2, sticky='w', pady=(0, theme.PAD_MD))
+    endpoint = ttk.Entry(frame, width=48)
+    endpoint.insert(0, settings.get('endpoint', ''))
+    model = ttk.Entry(frame, width=48)
+    model.insert(0, settings.get('model', ''))
+    timeout = ttk.Entry(frame, width=10)
+    timeout.insert(0, str(settings.get('timeout', 20)))
+    for row, (label, widget) in enumerate((
+            (t('API 地址'), endpoint), (t('模型名称'), model), (t('超时（秒）'), timeout)), start=1):
+        ttk.Label(frame, text=label).grid(row=row, column=0, sticky='w', padx=(0, theme.PAD_MD))
+        widget.grid(row=row, column=1, sticky='ew', pady=theme.PAD_XS)
+    ttk.Label(frame, text=t('API 密钥只从环境变量 PHPVM_RSS_AI_KEY 读取，不保存到配置。'),
+              style='PageSub.TLabel', wraplength=420).grid(
+        row=4, column=0, columnspan=2, sticky='w', pady=theme.PAD_SM)
+    error = ttk.Label(frame, foreground=theme.ERR)
+    error.grid(row=5, column=0, columnspan=2, sticky='w')
+    result = {}
+
+    def save(_event=None):
+        url = endpoint.get().strip()
+        name = model.get().strip()
+        try:
+            seconds = int(timeout.get().strip() or 20)
+        except ValueError:
+            seconds = 0
+        if url and not _web_link(url):
+            error.configure(text=t('请输入有效的 HTTP 或 HTTPS API 地址。'))
+            endpoint.focus_set()
+            return
+        if enabled.get() and (not url or not name):
+            error.configure(text=t('启用 AI 时需要填写 API 地址和模型名称。'))
+            return
+        if not 5 <= seconds <= 120:
+            error.configure(text=t('超时需在 5 至 120 秒之间。'))
+            timeout.focus_set()
+            return
+        result['values'] = {'enabled': bool(enabled.get()), 'endpoint': url,
+                            'model': name, 'timeout': seconds}
+        win.destroy()
+
+    controls = ttk.Frame(frame)
+    controls.grid(row=6, column=0, columnspan=2, sticky='e')
+    ttk.Button(controls, text=t('取消'), command=win.destroy).pack(side='left', padx=theme.PAD_SM)
+    ttk.Button(controls, text=t('保存'), command=save, style='Accent.TButton').pack(side='left')
+    win.bind('<Escape>', lambda _: win.destroy())
+    win.bind('<Return>', save)
+    fit_window(win, parent.winfo_toplevel())
+    win.grab_set()
+    endpoint.focus_set()
     win.wait_window()
     return result.get('values')

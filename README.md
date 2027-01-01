@@ -115,7 +115,8 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 
 - 事件详情自动显示本地简报（摘要、关键点、来源差异）；`python cli.py rss brief --event 1 --question "新增了什么？" --json` 只依据本地证据片段回答，找不到依据时明确说明，不编造。
 - 自然语言追踪：`python cli.py rss watch-natural --event 1 --text "等正式版再告诉我" --dry-run --json`，支持正式版、指定版本、指定来源确认、原文修订、实质变化、若干天后或指定日期提醒。
-- 可选 AI 默认关闭。配置 `config.json` 的 `settings.plugin_settings.rss.ai`：`{"enabled": true, "endpoint": "http://127.0.0.1:11434/v1/chat/completions", "model": "本地模型名", "timeout": 20}`，API 密钥只通过环境变量 `PHPVM_RSS_AI_KEY` 提供，不写入配置文件。仅在显式执行 `rss brief --event 1 --ai` 时联网；调用失败不会影响本地简报，插件其他功能完全不依赖 AI。
+- 可选 AI 默认关闭。可在插件面板右上角「AI 设置」中启用并填写 API 地址、模型名称与超时（保存到 `config.json` 的 `settings.plugin_settings.rss.ai`），也可手动配置 `{"enabled": true, "endpoint": "http://127.0.0.1:11434/v1/chat/completions", "model": "本地模型名", "timeout": 20}`。API 密钥只通过环境变量 `PHPVM_RSS_AI_KEY` 提供，不写入配置文件。
+- 事件详情工具栏的「AI 简报」按钮会调用已配置的 AI 生成简报并显示在详情中（标注仅供参考）；也可执行 `rss brief --event 1 --ai`。仅显式点击/调用时联网；调用失败不会影响本地简报，插件其他功能完全不依赖 AI。
 
 ### 静音规则与完整归档
 

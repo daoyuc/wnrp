@@ -234,10 +234,46 @@
    "core/plugins/rss/ai.py"
   ]
  },
+ "AI 简报": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "AI 简报（仅供参考）": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "AI 设置": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "AI 设置已保存": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "AI 返回格式无效": {
   "count": 1,
   "files": [
    "core/plugins/rss/ai.py"
+  ]
+ },
+ "API 地址": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "API 密钥只从环境变量 PHPVM_RSS_AI_KEY 读取，不保存到配置。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "Adminer 具备写库能力，仅供本地开发使用。": {
@@ -3102,7 +3138,7 @@
   ]
  },
  "保存": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/dialogs.py",
    "ui/plugins/rss_panel.py"
@@ -4584,7 +4620,7 @@
   ]
  },
  "取消": {
-  "count": 16,
+  "count": 17,
   "files": [
    "ui/confirm.py",
    "ui/db_panel.py",
@@ -5079,6 +5115,18 @@
    "ui/settings_panel.py",
    "ui/plugins/rss_panel.py",
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "启用 AI 增强": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "启用 AI 时需要填写 API 地址和模型名称。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "启用 HTTPS": {
@@ -8963,7 +9011,7 @@
   ]
  },
  "操作失败：{err}": {
-  "count": 4,
+  "count": 5,
   "files": [
    "ui/mail_panel.py",
    "ui/site_wizard.py",
@@ -11066,6 +11114,12 @@
   "count": 1,
   "files": [
    "ui/settings_panel.py"
+  ]
+ },
+ "模型名称": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "模式": {
@@ -13914,6 +13968,12 @@
    "ui/tuning_dialog.py"
   ]
  },
+ "请先在 AI 设置中启用并配置": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "请先在上方选择一个 PHP 版本": {
   "count": 1,
   "files": [
@@ -14161,6 +14221,12 @@
    "ui/sqlite_panel.py"
   ]
  },
+ "请输入有效的 HTTP 或 HTTPS API 地址。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "请输入有效的 HTTP 或 HTTPS 订阅地址。": {
   "count": 1,
   "files": [
@@ -14366,6 +14432,18 @@
   "count": 1,
   "files": [
    "cli_app/cmd_core.py"
+  ]
+ },
+ "超时需在 5 至 120 秒之间。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "超时（秒）": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "超过 100MB 的文件": {
