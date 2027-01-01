@@ -366,6 +366,49 @@ class RssPanelTest(unittest.TestCase):
         self.reader.brief.assert_not_called()
         self.assertIn(t('请先在 AI 设置中启用并配置'), p._status.get())
 
+    def test_topics_view_create_and_add_event(self):
+        p = self.panel
+        event = {
+            'id': 7, 'title': 'PHP 8.5.0', 'software': 'PHP', 'version': '8.5.0',
+            'stage': 'stable', 'stage_label': t('正式版'), 'stage_rank': 4,
+            'official_confirmed': True, 'article_count': 1, 'source_count': 1,
+            'latest_published': 1700000000, 'revisions': 0, 'known': False,
+            'changed': True, 'new_articles': 1,
+            'delta': {'known': False, 'changed': True, 'new_event': True, 'material': True,
+                      'new_articles': 1, 'new_article_ids': [1],
+                      'changes': [{'field': 'new_event', 'from': None, 'to': 'PHP 8.5.0'}]},
+            'watch_triggered': False, 'watches': [], 'env_reasons': [],
+            'score': 30, 'reasons': [], 'estimated_seconds': 30,
+        }
+        self.reader.topics = mock.Mock(return_value=[
+            {'id': 1, 'name': 'Upgrade', 'description': '', 'event_count': 1}])
+        self.reader.topic_events = mock.Mock(return_value=[event])
+        self.reader.topic_add = mock.Mock(return_value={'topic_id': 1, 'event_id': 7,
+                                                        'note': '', 'dry_run': False})
+        self.reader.topic_create = mock.Mock(return_value={'id': 2, 'name': 'New',
+                                                           'description': 'desc'})
+        p._view_var.set(t('专题'))
+        p._switch_view()
+        self.finish()
+        self.assertEqual(p._view_code, 'topics')
+        self.assertEqual(p._topic_id, 1)
+        self.assertEqual(p._topic_var.get(), 'Upgrade')
+        self.assertTrue(p._topic_combo.winfo_manager())
+        self.assertEqual(p._items.get_children(), ('e7',))
+        self.assertIn(t('{n} 个专题 · {count} 个事件', n=1, count=1), p._feed_info.cget('text'))
+        p._items.selection_set('e7')
+        p._select_article()
+        self.finish()
+        with mock.patch.object(rss, '_topic_pick_dialog', return_value=1):
+            p._topic_add_btn.invoke()
+            self.finish()
+        self.reader.topic_add.assert_called_once_with(1, 7, note='')
+        with mock.patch.object(rss, '_topic_create_dialog', return_value=('New', 'desc')):
+            p._topic_create()
+            self.finish()
+        self.reader.topic_create.assert_called_once_with('New', description='desc')
+        self.assertEqual(p._view_code, 'topics')
+
     def test_event_buttons_available_after_selecting_even_if_detail_fails(self):
         p = self.panel
         event = {

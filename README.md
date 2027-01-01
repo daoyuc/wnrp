@@ -125,7 +125,7 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 
 ### 专题与共享专题包
 
-- 专题：`rss topic-create --name "升级计划" --description "PHP 升级相关"` 创建，`rss topic-add --topic 1 --event 2 --note "..."` 加入事件，`rss topics --json` 查看，`rss topic-events --topic 1 --json` 查看内容；移除或删除专题分别使用 `rss topic-remove --topic 1 --event 2 --yes`、`rss topic-delete --id 1 --yes`。
+- 专题：面板顶部「新建专题」可创建专题，「视图 → 专题」查看专题事件；事件详情点击「加入专题」即可归类。命令行同样支持 `rss topic-create --name "升级计划" --description "PHP 升级相关"`、`rss topic-add --topic 1 --event 2 --note "..."`、`rss topics --json`、`rss topic-events --topic 1 --json`；移除或删除专题分别使用 `rss topic-remove --topic 1 --event 2 --yes`、`rss topic-delete --id 1 --yes`。
 - 共享专题包：`rss topic-export --topic 1 --file topic.json --json` 导出专题及其事件证据到新 JSON 文件；`rss topic-import --file topic.json --json` 导入到另一库时会按订阅地址、文章 UID 与事件键合并，不重复创建已有订阅、文章或事件，且不会覆盖已有阅读状态。可用 `--name` 指定导入后的专题名称。
 - 定时刷新：`python cli.py rss refresh --due-minutes 30 --json` 只刷新距上次检查超过 30 分钟的启用源，可由系统计划任务按需调用，不需要常驻进程。
 - 订阅发现：`python cli.py rss discover --url https://example.org/blog/ --json` 从网页 HTML 的 `link rel="alternate"` 发现 RSS / Atom / JSON Feed 地址；只读、不写库，复用公网地址校验与响应大小限制。找到后可用 `rss add --url ...` 登记。

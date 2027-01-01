@@ -157,5 +157,17 @@
   "请先在 AI 设置中启用并配置": "Enable and configure AI in AI settings first",
   "请输入有效的 HTTP 或 HTTPS API 地址。": "Enter a valid HTTP or HTTPS API endpoint.",
   "超时需在 5 至 120 秒之间。": "Timeout must be between 5 and 120 seconds.",
-  "超时（秒）": "Timeout (seconds)"
+  "超时（秒）": "Timeout (seconds)",
+  "{n} 个专题 · {count} 个事件": "Topics: {n} · Events: {count}",
+  "专题": "Topics",
+  "专题名称": "Topic name",
+  "专题说明": "Topic description",
+  "加入专题": "Add to topic",
+  "已创建专题": "Topic created",
+  "已加入专题": "Added to topic",
+  "新建专题": "New topic",
+  "暂无专题。点击“新建专题”创建。": "No topics yet. Click “New topic” to create one.",
+  "该专题暂无事件。在事件详情中点击“加入专题”。": "This topic has no events yet. Use “Add to topic” in an event's detail.",
+  "请先新建专题": "Create a topic first",
+  "选择专题": "Choose topic"
 }

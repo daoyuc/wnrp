@@ -2080,6 +2080,12 @@
    "ui/nginx_log_panel.py"
   ]
  },
+ "{n} 个专题 · {count} 个事件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "{n} 个事件 · {count} 篇未读": {
   "count": 1,
   "files": [
@@ -2766,6 +2772,12 @@
    "core/plugins/rss/engine.py"
   ]
  },
+ "专题": {
+  "count": 4,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "专题不存在：{id}": {
   "count": 4,
   "files": [
@@ -2796,9 +2808,16 @@
    "core/plugins/rss/service.py"
   ]
  },
- "专题名称不能为空": {
-  "count": 2,
+ "专题名称": {
+  "count": 1,
   "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "专题名称不能为空": {
+  "count": 3,
+  "files": [
+   "ui/plugins/rss_panel.py",
    "core/plugins/rss/service.py"
   ]
  },
@@ -2806,6 +2825,12 @@
   "count": 2,
   "files": [
    "core/plugins/rss/service.py"
+  ]
+ },
+ "专题说明": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "丢包 %": {
@@ -3138,7 +3163,7 @@
   ]
  },
  "保存": {
-  "count": 4,
+  "count": 6,
   "files": [
    "ui/dialogs.py",
    "ui/plugins/rss_panel.py"
@@ -4360,6 +4385,12 @@
    "ui/settings_panel.py"
   ]
  },
+ "加入专题": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "加载中…": {
   "count": 1,
   "files": [
@@ -4620,7 +4651,7 @@
   ]
  },
  "取消": {
-  "count": 17,
+  "count": 19,
   "files": [
    "ui/confirm.py",
    "ui/db_panel.py",
@@ -6662,6 +6693,12 @@
    "ui/ssh_files_pane.py"
   ]
  },
+ "已创建专题": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "已创建推荐目录 {d}": {
   "count": 1,
   "files": [
@@ -6751,6 +6788,12 @@
   "count": 1,
   "files": [
    "core/ssh_files.py"
+  ]
+ },
+ "已加入专题": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "已加载 {n} 个数据库": {
@@ -9253,6 +9296,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "新建专题": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "新建查询标签": {
   "count": 2,
   "files": [
@@ -9763,6 +9812,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "暂无专题。点击“新建专题”创建。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "暂无事件。刷新订阅后，变化会在这里出现。": {
@@ -13793,6 +13848,12 @@
    "core/diag.py"
   ]
  },
+ "该专题暂无事件。在事件详情中点击“加入专题”。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "该地址不在封禁列表中：{ip}": {
   "count": 1,
   "files": [
@@ -13996,6 +14057,12 @@
   "count": 1,
   "files": [
    "ui/site_wizard.py"
+  ]
+ },
+ "请先新建专题": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "请先选中一行再编辑": {
@@ -14927,6 +14994,12 @@
   "count": 2,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "选择专题": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "选择主机后点「刷新」浏览远端目录（不会自动连接）": {

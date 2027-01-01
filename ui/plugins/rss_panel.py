@@ -61,6 +61,16 @@ def _snapshot(reader, feed_id, query, unread, offset):
     return feeds, feed_id, rows, offset
 
 
+def _topics_snapshot(reader, topic_id, interests):
+    feeds = {row['id']: row for row in reader.feeds()}
+    topics = reader.topics()
+    ids = {row['id'] for row in topics}
+    if topic_id not in ids:
+        topic_id = topics[0]['id'] if topics else None
+    events = reader.topic_events(topic_id) if topic_id is not None else []
+    return feeds, 'topics', {'topics': topics, 'topic_id': topic_id, 'events': events}
+
+
 def _events_snapshot(reader, view, minutes, interests):
     feeds = {row['id']: row for row in reader.feeds()}
     if view == 'today':
@@ -116,8 +126,11 @@ class RssPanel(ttk.Frame):
         self._event_detail = None
         self._event_rows = []
         self._event_remaining = 0
+        self._topics = []
+        self._topic_id = None
         self._view_code = 'all'
         self._view_var = tk.StringVar(self, value=t('全部文章'))
+        self._topic_var = tk.StringVar(self)
         self._budget_var = tk.StringVar(self, value='5')
         self._offset = 0
         self._more = False
@@ -153,7 +166,8 @@ class RssPanel(ttk.Frame):
             {'text': '', 'command': self._set_interval},
             {'text': t('导入 OPML'), 'command': self._import_opml},
             {'text': t('导出 OPML'), 'command': self._export_opml},
-            {'text': t('AI 设置'), 'command': self._edit_ai_settings}]).buttons
+            {'text': t('AI 设置'), 'command': self._edit_ai_settings},
+            {'text': t('新建专题'), 'command': self._topic_create}]).buttons
         self._actions = buttons
         self._refresh_btn, self._interval_btn = buttons[1:3]
 
@@ -177,7 +191,8 @@ class RssPanel(ttk.Frame):
         ttk.Label(viewbar, text=t('视图')).pack(side='left')
         self._view_combo = ttk.Combobox(
             viewbar, textvariable=self._view_var, state='readonly', width=12,
-            values=[t('全部文章'), t('今日精选'), t('事件追踪'), t('环境相关'), t('收藏')])
+            values=[t('全部文章'), t('今日精选'), t('事件追踪'), t('环境相关'), t('收藏'),
+                    t('专题')])
         self._view_combo.pack(side='left', padx=(theme.PAD_SM, theme.PAD_MD))
         self._view_combo.bind('<<ComboboxSelected>>', self._switch_view)
         ttk.Label(viewbar, text=t('阅读预算')).pack(side='left')
@@ -187,6 +202,10 @@ class RssPanel(ttk.Frame):
         self._budget_combo.pack(side='left', padx=(theme.PAD_SM, theme.PAD_XS))
         self._budget_combo.bind('<<ComboboxSelected>>', self._budget_changed)
         ttk.Label(viewbar, text=t('分钟')).pack(side='left')
+        self._topic_label = ttk.Label(viewbar, text=t('专题'))
+        self._topic_combo = ttk.Combobox(
+            viewbar, textvariable=self._topic_var, state='readonly', width=16)
+        self._topic_combo.bind('<<ComboboxSelected>>', self._topic_changed)
 
         search = ttk.Frame(self)
         search.pack(fill='x', pady=(0, theme.PAD_SM))
@@ -237,11 +256,15 @@ class RssPanel(ttk.Frame):
         self._ai_btn = ttk.Button(bar.frame, text=t('AI 简报'), style='Toolbar.TButton',
                                   command=self._ai_brief)
         self._ai_btn.pack(side='right', padx=theme.PAD_XS)
+        self._topic_add_btn = ttk.Button(bar.frame, text=t('加入专题'), style='Toolbar.TButton',
+                                         command=self._topic_add)
+        self._topic_add_btn.pack(side='right', padx=theme.PAD_XS)
         for button in (*bar.buttons, self._mark_btn, self._open_btn, self._ack_btn, self._watch_btn,
-                       self._bookmark_btn, self._more_btn, self._less_btn, self._ai_btn):
+                       self._bookmark_btn, self._more_btn, self._less_btn, self._ai_btn,
+                       self._topic_add_btn):
             button.configure(width=0)
         self._event_buttons = [self._ack_btn, self._watch_btn, self._bookmark_btn,
-                               self._more_btn, self._less_btn, self._ai_btn]
+                               self._more_btn, self._less_btn, self._ai_btn, self._topic_add_btn]
         self._body = tk.Text(bottom, wrap='word', height=5, width=1, relief='flat',
                              padx=theme.PAD_LG, pady=theme.PAD_MD, spacing2=3,
                              font=theme.font(theme.FS_SECTION), state='disabled')
@@ -268,6 +291,13 @@ class RssPanel(ttk.Frame):
         loading = 'page' in self._callbacks
         feed = self._feeds.get(self._feed_id)
         event_mode = self._view_code != 'all'
+        if self._view_code == 'topics':
+            for widget in (self._topic_label, self._topic_combo):
+                if not widget.winfo_manager():
+                    widget.pack(side='left', padx=(theme.PAD_SM, 0))
+        else:
+            for widget in (self._topic_label, self._topic_combo):
+                widget.pack_forget()
         w.set_busy(self._actions, busy)
         w.set_busy(self._feed_actions, busy or not feed)
         self._feed_actions[1].configure(text=t('启用') if feed and not feed['enabled'] else t('停用'))
@@ -362,7 +392,7 @@ class RssPanel(ttk.Frame):
         labels = {
             t('全部文章'): 'all', t('今日精选'): 'today',
             t('事件追踪'): 'events', t('环境相关'): 'related',
-            t('收藏'): 'bookmarks',
+            t('收藏'): 'bookmarks', t('专题'): 'topics',
         }
         code = labels.get(self._view_var.get(), 'all')
         if code == self._view_code:
@@ -390,6 +420,9 @@ class RssPanel(ttk.Frame):
         if self._view_code == 'all':
             self._run('page', partial(_snapshot, self._reader, self._feed_id, self._query,
                                       self._unread.get(), self._offset), self._render)
+        elif self._view_code == 'topics':
+            self._run('page', partial(_topics_snapshot, self._reader, self._topic_id,
+                                      self._interests), self._render_events)
         else:
             self._run('page', partial(_events_snapshot, self._reader, self._view_code,
                                       self._today_minutes(), self._interests), self._render_events)
@@ -401,6 +434,12 @@ class RssPanel(ttk.Frame):
         if view == 'today':
             events = data['events']
             self._event_remaining = data['remaining_count']
+        elif view == 'topics':
+            self._topics = data['topics']
+            self._topic_id = data['topic_id']
+            events = data['events']
+            self._event_remaining = 0
+            self._sync_topic_combo()
         else:
             events = data
             self._event_remaining = 0
@@ -430,6 +469,8 @@ class RssPanel(ttk.Frame):
             info = t('{n} 个相关事件', n=len(events))
         elif view == 'bookmarks':
             info = t('{n} 个收藏事件', n=len(events))
+        elif view == 'topics':
+            info = t('{n} 个专题 · {count} 个事件', n=len(self._topics), count=len(events))
         else:
             info = t('{n} 个事件 · {count} 篇未读', n=len(events), count=count)
         if feed and feed['last_error']:
@@ -470,6 +511,9 @@ class RssPanel(ttk.Frame):
                     hint = t('没有与本机 PHP 版本相关的事件。')
                 elif view == 'bookmarks':
                     hint = t('暂无收藏事件。')
+                elif view == 'topics':
+                    hint = (t('该专题暂无事件。在事件详情中点击“加入专题”。')
+                            if self._topics else t('暂无专题。点击“新建专题”创建。'))
                 else:
                     hint = t('暂无事件。刷新订阅后，变化会在这里出现。')
             else:
@@ -477,6 +521,21 @@ class RssPanel(ttk.Frame):
             self._show(hint)
         self._controls()
         self.auto_refresh()
+
+    def _sync_topic_combo(self):
+        names = [row['name'] for row in self._topics]
+        self._topic_combo.configure(values=names)
+        current = next((row['name'] for row in self._topics if row['id'] == self._topic_id), '')
+        self._topic_var.set(current)
+
+    def _topic_changed(self, _event=None):
+        name = self._topic_var.get()
+        topic = next((row for row in self._topics if row['name'] == name), None)
+        if topic and topic['id'] != self._topic_id:
+            self._topic_id = topic['id']
+            self._event_id = None
+            self._event_detail = None
+            self._load()
 
     def _select_article(self, _event=None):
         if self._view_code != 'all':
@@ -634,6 +693,37 @@ class RssPanel(ttk.Frame):
         if hasattr(self._reader, 'ai_config'):
             self._reader.ai_config = self._ai_settings
         self._status.set(t('AI 设置已保存'))
+
+    def _topic_create(self):
+        values = self._ask(_topic_create_dialog)
+        if values is None:
+            return
+        name, description = values
+
+        def complete(result):
+            self._status.set(t('已创建专题'))
+            self._view_code = 'topics'
+            self._view_var.set(t('专题'))
+            self._topic_id = result['id']
+            self._event_id = None
+            self._event_detail = None
+            self._load()
+
+        self._run('action', partial(self._reader.topic_create, name,
+                                    description=description), complete)
+
+    def _topic_add(self):
+        if self._view_code == 'all' or not self._event_id:
+            return
+        topics = self._reader.topics()
+        if not topics:
+            self._status.set(t('请先新建专题'))
+            return
+        topic_id = self._ask(_topic_pick_dialog, topics=topics)
+        if topic_id is None:
+            return
+        self._change(partial(self._reader.topic_add, topic_id, self._event_id, note=''),
+                     lambda _: t('已加入专题'))
 
     def _ai_brief(self):
         if self._view_code == 'all' or not self._event_id:
@@ -985,3 +1075,73 @@ def _ai_dialog(parent, settings):
     endpoint.focus_set()
     win.wait_window()
     return result.get('values')
+
+
+def _topic_create_dialog(parent):
+    win = tk.Toplevel(parent)
+    win.title(t('新建专题'))
+    win.transient(parent.winfo_toplevel())
+    frame = ttk.Frame(win, padding=theme.PAD_LG)
+    frame.pack(fill='both', expand=True)
+    frame.columnconfigure(1, weight=1)
+    ttk.Label(frame, text=t('专题名称')).grid(row=0, column=0, sticky='w', padx=(0, theme.PAD_MD))
+    name = ttk.Entry(frame, width=36)
+    name.grid(row=0, column=1, sticky='ew', pady=theme.PAD_XS)
+    ttk.Label(frame, text=t('专题说明')).grid(row=1, column=0, sticky='w', padx=(0, theme.PAD_MD))
+    description = ttk.Entry(frame, width=36)
+    description.grid(row=1, column=1, sticky='ew', pady=theme.PAD_XS)
+    error = ttk.Label(frame, foreground=theme.ERR)
+    error.grid(row=2, column=0, columnspan=2, sticky='w')
+    result = {}
+
+    def save(_event=None):
+        value = name.get().strip()
+        if not value:
+            error.configure(text=t('专题名称不能为空'))
+            name.focus_set()
+            return
+        result['values'] = (value, description.get().strip())
+        win.destroy()
+
+    controls = ttk.Frame(frame)
+    controls.grid(row=3, column=0, columnspan=2, sticky='e')
+    ttk.Button(controls, text=t('取消'), command=win.destroy).pack(side='left', padx=theme.PAD_SM)
+    ttk.Button(controls, text=t('保存'), command=save, style='Accent.TButton').pack(side='left')
+    win.bind('<Escape>', lambda _: win.destroy())
+    win.bind('<Return>', save)
+    fit_window(win, parent.winfo_toplevel())
+    win.grab_set()
+    name.focus_set()
+    win.wait_window()
+    return result.get('values')
+
+
+def _topic_pick_dialog(parent, topics):
+    win = tk.Toplevel(parent)
+    win.title(t('加入专题'))
+    win.transient(parent.winfo_toplevel())
+    frame = ttk.Frame(win, padding=theme.PAD_LG)
+    frame.pack(fill='both', expand=True)
+    frame.columnconfigure(1, weight=1)
+    ttk.Label(frame, text=t('选择专题')).grid(row=0, column=0, sticky='w', padx=(0, theme.PAD_MD))
+    names = [row['name'] for row in topics]
+    combo = ttk.Combobox(frame, state='readonly', values=names, width=28)
+    combo.current(0)
+    combo.grid(row=0, column=1, sticky='ew', pady=theme.PAD_XS)
+    result = {}
+
+    def save(_event=None):
+        result['topic_id'] = next((row['id'] for row in topics if row['name'] == combo.get()), None)
+        win.destroy()
+
+    controls = ttk.Frame(frame)
+    controls.grid(row=1, column=0, columnspan=2, sticky='e')
+    ttk.Button(controls, text=t('取消'), command=win.destroy).pack(side='left', padx=theme.PAD_SM)
+    ttk.Button(controls, text=t('保存'), command=save, style='Accent.TButton').pack(side='left')
+    win.bind('<Escape>', lambda _: win.destroy())
+    win.bind('<Return>', save)
+    fit_window(win, parent.winfo_toplevel())
+    win.grab_set()
+    combo.focus_set()
+    win.wait_window()
+    return result.get('topic_id')
