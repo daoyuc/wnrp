@@ -3,7 +3,8 @@
 
 步骤：
   1. 基本信息 —— 域名、项目目录、PHP 版本（决定 fastcgi_pass 端口）
-  2. 应用模板 —— Laravel / WordPress / ThinkPHP / 通用 PHP / 静态 / SPA，实时预览配置
+  2. 应用模板 —— Laravel / WordPress / ThinkPHP / Symfony / CodeIgniter / Yii /
+     Drupal / Hyperf / Slim / 通用 PHP / 静态 / SPA / Typecho / Z-BlogPHP / emlog，实时预览配置
   3. 确认创建 —— hosts 勾选 + 摘要 → 落盘 vhost → include → nginx -t → hosts → 重载
 
 创建全程后台执行，结果经 queue 回传；校验失败可回滚；成功后可「撤销本次创建」。

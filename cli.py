@@ -23,13 +23,29 @@
 命令实现按领域拆分在 ``cli_app/`` 中，本文件仅作为薄入口与对外门面。
 """
 import os
+import platform
 import sys
 
 # 保证无论从哪个目录启动都能正确导入 core / cli_app 包
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
-_VENDOR = os.path.join(_HERE, 'vendor')
-if os.path.isdir(_VENDOR):
+
+
+def _vendor_dir(here: str) -> str:
+    if sys.platform == "darwin":
+        machine = platform.machine().lower()
+        arch = ("arm64" if machine in ("arm64", "aarch64")
+                else "x86_64" if machine in ("x86_64", "amd64") else "")
+        if arch:
+            specific = os.path.join(here, "vendor-" + arch)
+            if os.path.isdir(os.path.join(specific, "paramiko")):
+                return specific
+    generic = os.path.join(here, "vendor")
+    return generic if os.path.isdir(generic) else ""
+
+
+_VENDOR = _vendor_dir(_HERE)
+if _VENDOR:
     sys.path.insert(0, _VENDOR)
 
 from cli_app import Result, _describe_parser, build_parser, main  # noqa: E402

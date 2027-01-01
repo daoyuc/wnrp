@@ -264,6 +264,12 @@
    "core/plugins/rss/ai.py"
   ]
  },
+ "API 反代": {
+  "count": 1,
+  "files": [
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
  "API 地址": {
   "count": 1,
   "files": [
@@ -324,6 +330,12 @@
   "count": 1,
   "files": [
    "ui/redis_panel.py"
+  ]
+ },
+ "Debian/Ubuntu 的 PHP 扩展由 {confd} 管理，Gearbox 不改发行版 mods。请安装对应软件包，或用 phpquery / phpenmod 启停。": {
+  "count": 1,
+  "files": [
+   "core/php_extension.py"
   ]
  },
  "Docker 容器": {
@@ -429,10 +441,34 @@
    "ui/plugins/access_insights_panel.py"
   ]
  },
+ "Laravel 队列": {
+  "count": 1,
+  "files": [
+   "ui/plugins/laravel_workers_panel.py"
+  ]
+ },
+ "Laravel 项目 {n} 个：有进程 {running} · 进程总数 {processes}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "Linux 下显式指定 epoll（默认已自动选择，写出来便于确认）": {
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "Livewire": {
+  "count": 1,
+  "files": [
+   "ui/plugins/front_dev_panel.py"
+  ]
+ },
+ "Manifest": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
   ]
  },
  "MySQL": {
@@ -873,6 +909,18 @@
    "core/overview.py"
   ]
  },
+ "PWA 就绪": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
+ "PWA 检查 {n} 个站点：就绪 {ready} · 需处理 {issues}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "PhpStorm 在「设置 → PHP → Debug → Xdebug」把调试端口改为上面的端口；VS Code 在 launch.json 的 \"Listen for Xdebug\" 里填同一端口。": {
   "count": 1,
   "files": [
@@ -938,6 +986,18 @@
   "count": 1,
   "files": [
    "ui/mail_panel.py"
+  ]
+ },
+ "SPA 接口配对": {
+  "count": 1,
+  "files": [
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
+ "SPA 配对 {n} 个站点：已配对 {paired} · 需处理 {issues}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
   ]
  },
  "SQL / 消息": {
@@ -1042,6 +1102,18 @@
    "ui/db_panel.py"
   ]
  },
+ "Service Worker 无法读取": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
+ "Service Worker 被长缓存，更新可能不生效": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
  "TS（线程安全）": {
   "count": 1,
   "files": [
@@ -1070,6 +1142,13 @@
   "count": 1,
   "files": [
    "core/plugins/project_launcher/commands.py"
+  ]
+ },
+ "Vite 热更新": {
+  "count": 2,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "WNMP 服务": {
@@ -1120,6 +1199,12 @@
    "ui/mail_panel.py"
   ]
  },
+ "Worker": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
  "Xdebug {state}": {
   "count": 1,
   "files": [
@@ -1168,10 +1253,22 @@
    "cli_app/cmd_ssh.py"
   ]
  },
+ "[dry-run] 将卸载语言包：{code}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "[dry-run] 将在 {target} 执行：{cmd}": {
   "count": 1,
   "files": [
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "[dry-run] 将安装语言包：{name}（{code} {version}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "[dry-run] 将把 {range} 的统计导出到 {out}": {
@@ -1190,6 +1287,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_ssh.py"
+  ]
+ },
+ "[dry-run] 将更新：{name}（{code} {old} → {new}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "[dry-run] 将添加主机：{name}（{user}@{host}:{port}）": {
@@ -1324,6 +1427,18 @@
   "count": 1,
   "files": [
    "ui/mail_panel.py"
+  ]
+ },
+ "[{name}] 无法启动：{detail}": {
+  "count": 1,
+  "files": [
+   "core/redis_manager.py"
+  ]
+ },
+ "[{name}] 是系统 PHP-FPM，需由 systemd 管理；当前环境的 systemd 未在运行（{state}）。请在 systemd 可用的环境中操作，Gearbox 不会改进程直管。": {
+  "count": 1,
+  "files": [
+   "core/php_manager.py"
   ]
  },
  "[{name}] 是系统 PHP-FPM，需由 systemd 管理；请确认已安装对应 unit，或在 settings.service_units 中指定（如 {{\"php82\": \"php8.2-fpm.service\"}}）": {
@@ -1662,6 +1777,13 @@
    "ui/site_wizard.py"
   ]
  },
+ "hot 文件残留": {
+  "count": 2,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "include 已补上": {
   "count": 1,
   "files": [
@@ -1696,6 +1818,24 @@
   "count": 1,
   "files": [
    "ui/plugins/keymouse_panel.py"
+  ]
+ },
+ "manifest 探测失败": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
+ "manifest 没有 start_url": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
+ "manifest 返回错误状态": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
   ]
  },
  "mysql 客户端": {
@@ -1840,6 +1980,12 @@
   "count": 1,
   "files": [
    "core/fpm_pool.py"
+  ]
+ },
+ "public/hot 还在，但对应端口没有在听": {
+  "count": 1,
+  "files": [
+   "ui/plugins/front_dev_panel.py"
   ]
  },
  "releases.json 内容无法解析": {
@@ -1987,6 +2133,12 @@
   "count": 1,
   "files": [
    "ui/vhost_panel.py"
+  ]
+ },
+ "{mem} · CPU {cpu}": {
+  "count": 1,
+  "files": [
+   "ui/overview_panel.py"
   ]
  },
  "{msg}\n\n已自动写入 php.ini 启用。\n重启 [{name}]（停止后启动）即可生效。": {
@@ -2154,6 +2306,12 @@
    "core/php_changelog.py"
   ]
  },
+ "{n} 条词条": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "{n} 篇文章": {
   "count": 1,
   "files": [
@@ -2238,10 +2396,22 @@
    "ui/main_window_monitor.py"
   ]
  },
+ "{title}失败：{err}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/scan_table.py"
+  ]
+ },
  "{title}失败：{msg}": {
   "count": 1,
   "files": [
    "ui/main_window_services.py"
+  ]
+ },
+ "{title}渲染失败：{err}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/scan_table.py"
   ]
  },
  "{title}：{sources} 个来源共 {articles} 篇报道。": {
@@ -2260,6 +2430,12 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "{verb}：{name}（{code} {version}），重启 Gearbox 后生效": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "{v} 个版本 · {i} 条变更": {
@@ -2423,12 +2599,6 @@
   "count": 1,
   "files": [
    "core/db/writes.py"
-  ]
- },
- "一眼查看服务健康、站点告警与最近运行情况": {
-  "count": 1,
-  "files": [
-   "ui/overview_panel.py"
   ]
  },
  "一键体检": {
@@ -2633,6 +2803,24 @@
    "ui/main_window_menu.py"
   ]
  },
+ "下载语言包…": {
+  "count": 1,
+  "files": [
+   "ui/settings_panel.py"
+  ]
+ },
+ "下载语言包后可在「界面语言」中选择；安装或卸载后需重启 Gearbox 生效。": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "下载语言包失败（HTTP {code}）：{url}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "不使用 PHP": {
   "count": 1,
   "files": [
@@ -2646,10 +2834,11 @@
   ]
  },
  "不可用": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/php_panel_table.py",
-   "ui/plugins/site_health_panel.py"
+   "ui/plugins/site_health_panel.py",
+   "core/php_manager.py"
   ]
  },
  "不同来源处于不同阶段：{values}": {
@@ -2676,6 +2865,12 @@
    "core/plugins/rss/parser.py"
   ]
  },
+ "不支持的地址协议：{scheme}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "不支持的引擎：{engine}": {
   "count": 1,
   "files": [
@@ -2686,6 +2881,18 @@
   "count": 2,
   "files": [
    "core/db/sql_guard.py"
+  ]
+ },
+ "不支持的语言包版本：{schema}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "不支持的语言包目录版本：{schema}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
   ]
  },
  "不支持的追踪条件": {
@@ -3063,6 +3270,12 @@
   "count": 1,
   "files": [
    "ui/settings_panel.py"
+  ]
+ },
+ "代码": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "以下 {n} 条语句没有 WHERE，将影响整张表。确认执行？": {
@@ -3671,13 +3884,14 @@
   ]
  },
  "关闭": {
-  "count": 13,
+  "count": 14,
   "files": [
    "ui/db_panel.py",
    "ui/diag_dialog.py",
    "ui/dialogs.py",
    "ui/download_dialog.py",
    "ui/extension_dialog.py",
+   "ui/langpack_dialog.py",
    "ui/mail_panel.py",
    "ui/sqlite_panel.py",
    "ui/tuning_dialog.py",
@@ -3748,9 +3962,8 @@
   ]
  },
  "内存 {mem} · CPU {cpu}": {
-  "count": 2,
+  "count": 1,
   "files": [
-   "ui/overview_panel.py",
    "cli_app/cmd_core.py"
   ]
  },
@@ -3814,6 +4027,18 @@
   "count": 1,
   "files": [
    "core/php_manager.py"
+  ]
+ },
+ "内置语言无需下载：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "内置语言：": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "内部错误：{err}": {
@@ -4081,7 +4306,7 @@
    "cli_app/cmd_ssh.py"
   ]
  },
- "刚需默认开启。「SQLite 数据库」已并入「数据库」，新装默认关闭；取消勾选后对应页面下次启动不再加载，改完点「立即重启」即可。": {
+ "刚需保持开启。取消勾选后，对应页面下次启动不再加载。": {
   "count": 1,
   "files": [
    "ui/settings_panel.py"
@@ -4286,9 +4511,10 @@
   ]
  },
  "刷新": {
-  "count": 22,
+  "count": 24,
   "files": [
    "ui/db_panel.py",
+   "ui/langpack_dialog.py",
    "ui/mail_panel.py",
    "ui/nginx_log_panel.py",
    "ui/overview_panel.py",
@@ -4306,6 +4532,7 @@
    "ui/plugins/php_errors_panel.py",
    "ui/plugins/port_scan_panel.py",
    "ui/plugins/project_launcher_panel.py",
+   "ui/plugins/scan_table.py",
    "ui/plugins/site_guard_panel.py",
    "ui/plugins/site_health_panel.py"
   ]
@@ -4372,6 +4599,18 @@
   "count": 2,
   "files": [
    "ui/update_dialog.py"
+  ]
+ },
+ "前端开发态": {
+  "count": 1,
+  "files": [
+   "ui/plugins/front_dev_panel.py"
+  ]
+ },
+ "前端开发态 {n} 个站点：热更新 {hot} · 需处理 {issues}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
   ]
  },
  "前缀目录": {
@@ -4523,6 +4762,30 @@
   "count": 1,
   "files": [
    "ui/plugins/project_launcher_panel.py"
+  ]
+ },
+ "卸载": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "卸载语言包": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "卸载语言包失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "卸载语言包需要 --yes 确认": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "历史": {
@@ -4733,6 +4996,12 @@
    "ui/plugins/site_health_panel.py"
   ]
  },
+ "只探测 vhost 域名上已存在的 manifest 与 Service Worker，不跟随重定向": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
  "只提交被修改的字段；主键用于定位行，不可修改；二进制列与多行文本只读。": {
   "count": 1,
   "files": [
@@ -4763,10 +5032,28 @@
    "ui/plugins/port_scan_panel.py"
   ]
  },
+ "只读查看 artisan queue / schedule / horizon 进程，不会启动或停止它们": {
+  "count": 1,
+  "files": [
+   "ui/plugins/laravel_workers_panel.py"
+  ]
+ },
  "只读查询：git status / git log，不 fetch、不 pull、不提交": {
   "count": 1,
   "files": [
    "ui/plugins/git_status_panel.py"
+  ]
+ },
+ "只读检查 SPA 站点与相邻 Laravel 后端，不会改 vhost": {
+  "count": 1,
+  "files": [
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
+ "只读检查 public/hot、构建清单和本机端口，不会启动 Vite 或 npm": {
+  "count": 1,
+  "files": [
+   "ui/plugins/front_dev_panel.py"
   ]
  },
  "只读模式": {
@@ -4805,6 +5092,24 @@
    "ui/plugins/php_errors_panel.py"
   ]
  },
+ "可下载": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "可下载 {version}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "可下载语言包：": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "可分析的 access 日志：": {
   "count": 1,
   "files": [
@@ -4815,6 +5120,12 @@
   "count": 1,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "可在设置页或「语言」菜单中选择该语言；切换后需重启 Gearbox 生效": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "可安装": {
@@ -4837,9 +5148,16 @@
   ]
  },
  "可更新": {
+  "count": 2,
+  "files": [
+   "ui/download_dialog.py",
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "可更新 {old} → {new}": {
   "count": 1,
   "files": [
-   "ui/download_dialog.py"
+   "cli_app/cmd_langpack.py"
   ]
  },
  "可最小化到系统托盘后台运行，或完全退出。": {
@@ -4986,9 +5304,21 @@
   ]
  },
  "后台：{state}": {
-  "count": 3,
+  "count": 4,
   "files": [
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "后端": {
+  "count": 1,
+  "files": [
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
+ "后端存在，但 vhost 没有把 /api 反代出去": {
+  "count": 1,
+  "files": [
+   "ui/plugins/spa_pair_panel.py"
   ]
  },
  "后端：{b} · systemd 可用：{a}": {
@@ -4998,10 +5328,11 @@
   ]
  },
  "否": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
    "ui/site_wizard.py",
+   "ui/plugins/pwa_ready_panel.py",
    "ui/plugins/rss_panel.py",
    "cli_app/cmd_plugins.py"
   ]
@@ -5430,12 +5761,16 @@
   ]
  },
  "域名": {
-  "count": 4,
+  "count": 8,
   "files": [
    "ui/dialogs.py",
    "ui/vhost_panel.py",
+   "ui/plugins/front_dev_panel.py",
+   "ui/plugins/laravel_workers_panel.py",
    "ui/plugins/project_launcher_panel.py",
-   "ui/plugins/site_health_panel.py"
+   "ui/plugins/pwa_ready_panel.py",
+   "ui/plugins/site_health_panel.py",
+   "ui/plugins/spa_pair_panel.py"
   ]
  },
  "域名不合法": {
@@ -5457,8 +5792,9 @@
   ]
  },
  "域名过滤": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/plugins/scan_table.py",
    "ui/plugins/site_health_panel.py"
   ]
  },
@@ -5723,6 +6059,18 @@
   "count": 1,
   "files": [
    "core/crash_watchdog.py"
+  ]
+ },
+ "安全上下文": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
+ "安装": {
+  "count": 4,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "安装 / 更新 Adminer": {
@@ -6387,6 +6735,12 @@
    "ui/main_window_tools.py"
   ]
  },
+ "尚未安装任何语言包": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "尚未设置任何站点配额": {
   "count": 1,
   "files": [
@@ -6394,7 +6748,7 @@
   ]
  },
  "就绪": {
-  "count": 23,
+  "count": 26,
   "files": [
    "ui/db_panel.py",
    "ui/main_window.py",
@@ -6406,7 +6760,9 @@
    "ui/plugins/php_errors_panel.py",
    "ui/plugins/port_scan_panel.py",
    "ui/plugins/project_launcher_panel.py",
+   "ui/plugins/pwa_ready_panel.py",
    "ui/plugins/rss_panel.py",
+   "ui/plugins/scan_table.py",
    "ui/plugins/site_guard_panel.py",
    "ui/plugins/site_health_panel.py"
   ]
@@ -6845,6 +7201,24 @@
    "ui/php_panel_boot.py"
   ]
  },
+ "已卸载语言包：{code}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "已卸载语言包：{name}（{code}）": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "已卸载语言包：{name}（{code}）；已恢复跟随系统，重启后生效": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "已发现 {count} 个 PHP 版本": {
   "count": 1,
   "files": [
@@ -7054,9 +7428,10 @@
   ]
  },
  "已安装": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/download_dialog.py",
+   "ui/langpack_dialog.py",
    "cli_app/cmd_data.py"
   ]
  },
@@ -7070,6 +7445,30 @@
   "count": 1,
   "files": [
    "core/php_extension.py"
+  ]
+ },
+ "已安装 {version}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "已安装语言包": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "已安装语言包：": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "已安装语言包：{name}（{code} {version}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "已完成": {
@@ -7214,6 +7613,12 @@
    "ui/vhost_panel.py"
   ]
  },
+ "已打开目录：{path}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/scan_table.py"
+  ]
+ },
  "已打开站点：{url}": {
   "count": 2,
   "files": [
@@ -7325,10 +7730,22 @@
    "ui/db_panel.py"
   ]
  },
+ "已是最新": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "已是最新版本": {
   "count": 1,
   "files": [
    "ui/update_dialog.py"
+  ]
+ },
+ "已是最新：{name}（{code} {version}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "已暂停": {
@@ -7382,10 +7799,22 @@
    "core/site_service.py"
   ]
  },
+ "已更新语言包": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "已更新连接：{name}": {
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "已更新：{name}（{code} {old} → {new}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "已替换 {count} 处": {
@@ -7410,6 +7839,13 @@
   "count": 1,
   "files": [
    "core/net_sim.py"
+  ]
+ },
+ "已构建": {
+  "count": 2,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "已标为已读": {
@@ -7711,6 +8147,12 @@
   "count": 1,
   "files": [
    "core/hosts_manager.py"
+  ]
+ },
+ "已配对": {
+  "count": 1,
+  "files": [
+   "ui/plugins/spa_pair_panel.py"
   ]
  },
  "已采集 {target}": {
@@ -8169,6 +8611,12 @@
    "core/updater.py"
   ]
  },
+ "当前不是安全上下文（需要 HTTPS 或 localhost）": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
  "当前值": {
   "count": 1,
   "files": [
@@ -8286,6 +8734,37 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "当前用户": {
+  "count": 4,
+  "files": [
+   "core/access_hint.py",
+   "core/nginx_manager.py"
+  ]
+ },
+ "当前用户 {user} 不能写入 {path}。需要该文件的写权限；请让运维授权，或改用有权限的账号执行写入。": {
+  "count": 1,
+  "files": [
+   "core/access_hint.py"
+  ]
+ },
+ "当前用户 {user} 不能写入 {path}。需要该目录的写权限；请让运维授权，或改用有权限的账号执行写入。": {
+  "count": 1,
+  "files": [
+   "core/access_hint.py"
+  ]
+ },
+ "当前用户 {user} 不能按发行版方式启动 Nginx。发行版 Nginx 需要写入 pid / 日志并绑定特权端口；请用 root 或 systemd 启动，Gearbox 不会提权。": {
+  "count": 1,
+  "files": [
+   "core/nginx_manager.py"
+  ]
+ },
+ "当前用户 {user} 不能读取 {path}。需要该文件的读权限；请让运维授权，或改用有权限的账号执行。": {
+  "count": 1,
+  "files": [
+   "core/access_hint.py"
   ]
  },
  "当前目录及上层未找到 {name}": {
@@ -8587,9 +9066,10 @@
   ]
  },
  "打开目录失败：{err}": {
-  "count": 1,
+  "count": 2,
   "files": [
-   "ui/plugins/project_launcher_panel.py"
+   "ui/plugins/project_launcher_panel.py",
+   "ui/plugins/scan_table.py"
   ]
  },
  "打开站点失败：{err}": {
@@ -8965,7 +9445,7 @@
   ]
  },
  "提示": {
-  "count": 10,
+  "count": 11,
   "files": [
    "ui/dialogs.py",
    "ui/download_dialog.py",
@@ -9383,11 +9863,12 @@
   ]
  },
  "无": {
-  "count": 5,
+  "count": 6,
   "files": [
    "ui/main_window.py",
    "ui/main_window_services.py",
    "ui/plugins/site_guard_panel.py",
+   "ui/plugins/spa_pair_panel.py",
    "core/crash_watchdog.py",
    "cli_app/cmd_plugins.py"
   ]
@@ -9641,6 +10122,12 @@
    "core/updater.py"
   ]
  },
+ "无法连接语言包源：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "无独立配置文件": {
   "count": 2,
   "files": [
@@ -9753,9 +10240,11 @@
   ]
  },
  "是": {
-  "count": 5,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
+   "ui/plugins/front_dev_panel.py",
+   "ui/plugins/pwa_ready_panel.py",
    "ui/plugins/rss_panel.py",
    "cli_app/cmd_plugins.py"
   ]
@@ -9953,6 +10442,12 @@
    "ui/widgets.py"
   ]
  },
+ "更新": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
  "更新 /etc/hosts 需要管理员授权（已取消或失败：{err}）": {
   "count": 1,
   "files": [
@@ -10073,6 +10568,13 @@
    "ui/plugins/access_insights_panel.py"
   ]
  },
+ "有": {
+  "count": 2,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
  "有 {n} 个站点不可用，先确认 nginx 与对应 PHP 版本已启动": {
   "count": 1,
   "files": [
@@ -10085,10 +10587,22 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "有前端工程，但既没有 hot 也没有构建清单": {
+  "count": 1,
+  "files": [
+   "ui/plugins/front_dev_panel.py"
+  ]
+ },
  "有警告": {
   "count": 1,
   "files": [
    "ui/diag_dialog.py"
+  ]
+ },
+ "有进程": {
+  "count": 1,
+  "files": [
+   "ui/plugins/laravel_workers_panel.py"
   ]
  },
  "有错误": {
@@ -10101,6 +10615,12 @@
   "count": 1,
   "files": [
    "ui/nav.py"
+  ]
+ },
+ "服务健康、站点告警与最近运行": {
+  "count": 1,
+  "files": [
+   "ui/overview_panel.py"
   ]
  },
  "服务器不支持分块下载（HTTP {code}）": {
@@ -10133,6 +10653,13 @@
    "core/quota_hard.py"
   ]
  },
+ "未使用 Vite": {
+  "count": 2,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "cli_app/cmd_plugins.py"
+  ]
+ },
  "未使用独立配置文件（将读取 PHP 编译默认配置）": {
   "count": 1,
   "files": [
@@ -10149,6 +10676,12 @@
   "count": 1,
   "files": [
    "ui/php_panel_boot.py"
+  ]
+ },
+ "未匹配到站点的进程：{pid} {kind}": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
   ]
  },
  "未匹配到站点（域名：{doms}），跳过 PHP 切换": {
@@ -10188,6 +10721,12 @@
   "count": 2,
   "files": [
    "ui/redis_panel.py"
+  ]
+ },
+ "未发现 manifest 或 Service Worker": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
   ]
  },
  "未发现 {kind} 实例": {
@@ -10500,6 +11039,12 @@
    "core/plugins/project_launcher/editor.py"
   ]
  },
+ "未找到同项目或相邻的 Laravel 后端": {
+  "count": 1,
+  "files": [
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
  "未找到含 bin/mysqld 的 mysql 目录（环境根：{root}）。": {
   "count": 1,
   "files": [
@@ -10661,7 +11206,7 @@
   ]
  },
  "未授权": {
-  "count": 1,
+  "count": 2,
   "files": [
    "cli_app/cmd_plugins.py"
   ]
@@ -10849,9 +11394,10 @@
   ]
  },
  "未运行": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/mail_panel.py",
+   "ui/plugins/laravel_workers_panel.py",
    "cli_app/cmd_core.py",
    "cli_app/cmd_data.py",
    "cli_app/cmd_plugins.py"
@@ -11132,6 +11678,26 @@
    "ui/plugins/rss_panel.py"
   ]
  },
+ "检查失败": {
+  "count": 1,
+  "files": [
+   "ui/plugins/scan_table.py"
+  ]
+ },
+ "检查完成 · {n} 个站点": {
+  "count": 3,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "ui/plugins/pwa_ready_panel.py",
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
+ "检查完成 · {n} 个项目 · {p} 个进程": {
+  "count": 1,
+  "files": [
+   "ui/plugins/laravel_workers_panel.py"
+  ]
+ },
  "检查日志": {
   "count": 1,
   "files": [
@@ -11197,7 +11763,7 @@
    "ui/settings_panel.py"
   ]
  },
- "模块开关、开机自启、外观与环境维护": {
+ "模块、自启、外观与维护": {
   "count": 1,
   "files": [
    "ui/settings_panel.py"
@@ -11216,8 +11782,9 @@
   ]
  },
  "模式": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "ui/plugins/front_dev_panel.py",
    "ui/plugins/net_sim_panel.py"
   ]
  },
@@ -11324,6 +11891,12 @@
   "count": 1,
   "files": [
    "ui/update_dialog.py"
+  ]
+ },
+ "正在下载并安装语言包…": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "正在体检…": {
@@ -11563,6 +12136,12 @@
    "ui/download_dialog.py"
   ]
  },
+ "正在检查…": {
+  "count": 1,
+  "files": [
+   "ui/plugins/scan_table.py"
+  ]
+ },
  "正在检查日志…": {
   "count": 1,
   "files": [
@@ -11645,6 +12224,12 @@
   "count": 2,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "正在获取语言包目录…": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "正在落盘到目标目录": {
@@ -11788,7 +12373,7 @@
   ]
  },
  "没有匹配的站点（检查 --domain 过滤）": {
-  "count": 1,
+  "count": 2,
   "files": [
    "cli_app/cmd_plugins.py"
   ]
@@ -11809,6 +12394,30 @@
   "count": 1,
   "files": [
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "没有发现 SPA 站点": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "没有发现带 artisan 的 Laravel 站点": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "没有发现带 manifest 或 Service Worker 的站点": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_plugins.py"
+  ]
+ },
+ "没有发现队列或调度进程": {
+  "count": 1,
+  "files": [
+   "ui/plugins/laravel_workers_panel.py"
   ]
  },
  "没有可写入 hosts 的域名。": {
@@ -11833,6 +12442,12 @@
   "count": 1,
   "files": [
    "core/site_service.py"
+  ]
+ },
+ "没有已安装的语言包": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
   ]
  },
  "没有新的实质变化。": {
@@ -11954,6 +12569,12 @@
    "ui/plugins/rss_panel.py"
   ]
  },
+ "清单": {
+  "count": 1,
+  "files": [
+   "ui/plugins/front_dev_panel.py"
+  ]
+ },
  "清单：{counts}": {
   "count": 1,
   "files": [
@@ -12024,6 +12645,12 @@
    "ui/ssh_panel.py"
   ]
  },
+ "热更新": {
+  "count": 1,
+  "files": [
+   "ui/plugins/front_dev_panel.py"
+  ]
+ },
  "热门路径": {
   "count": 1,
   "files": [
@@ -12049,9 +12676,10 @@
   ]
  },
  "版本": {
-  "count": 2,
+  "count": 3,
   "files": [
-   "ui/dialogs.py"
+   "ui/dialogs.py",
+   "ui/langpack_dialog.py"
   ]
  },
  "版本信息未知": {
@@ -12086,12 +12714,13 @@
   ]
  },
  "状态": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
    "ui/dialogs.py",
    "ui/download_dialog.py",
    "ui/extension_dialog.py",
+   "ui/langpack_dialog.py",
    "ui/php_panel_consts.py",
    "ui/plugins/cert_watch_panel.py"
   ]
@@ -12400,6 +13029,18 @@
    "core/plugins/project_launcher/projects.py"
   ]
  },
+ "目录中共有 {n} 个可下载语言包": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "目录中已无此语言包：{name}（{code}）": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
  "目录占用前十五": {
   "count": 1,
   "files": [
@@ -12498,6 +13139,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "确定卸载语言包「{name}」？": {
+  "count": 1,
+  "files": [
+   "ui/langpack_dialog.py"
   ]
  },
  "确定执行": {
@@ -12751,9 +13398,12 @@
   ]
  },
  "站点数": {
-  "count": 1,
+  "count": 4,
   "files": [
-   "ui/plugins/site_health_panel.py"
+   "ui/plugins/front_dev_panel.py",
+   "ui/plugins/pwa_ready_panel.py",
+   "ui/plugins/site_health_panel.py",
+   "ui/plugins/spa_pair_panel.py"
   ]
  },
  "站点映射": {
@@ -12819,13 +13469,14 @@
   ]
  },
  "端口": {
-  "count": 6,
+  "count": 7,
   "files": [
    "ui/db_panel.py",
    "ui/dialogs.py",
    "ui/php_panel_consts.py",
    "ui/ssh_panel.py",
    "ui/vhost_panel.py",
+   "ui/plugins/front_dev_panel.py",
    "ui/plugins/port_scan_panel.py"
   ]
  },
@@ -13329,10 +13980,22 @@
    "core/plugins/rss/parser.py"
   ]
  },
+ "缺少 Service Worker": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
+  ]
+ },
  "缺少 VC 运行时导致无法运行：\n{detail}\n请下载安装对应的 vc_redist.x64.exe（{compiler} 对应运行库）后重试。": {
   "count": 1,
   "files": [
    "core/php_installer.py"
+  ]
+ },
+ "缺少 Web App Manifest": {
+  "count": 1,
+  "files": [
+   "ui/plugins/pwa_ready_panel.py"
   ]
  },
  "缺少主键条件，无法定位行": {
@@ -13363,6 +14026,13 @@
   "count": 1,
   "files": [
    "ui/ssh_panel.py"
+  ]
+ },
+ "缺少前端产物": {
+  "count": 2,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "缺少动态库：{lib}": {
@@ -14036,6 +14706,18 @@
    "cli_app/cmd_data.py"
   ]
  },
+ "该语言包正在使用，已恢复为跟随系统；重启 Gearbox 后生效": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_langpack.py"
+  ]
+ },
+ "该语言包需要更新 Gearbox：要求 {need}，当前 {cur}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "该项目没有可访问的站点（需在站点映射里配置域名）": {
   "count": 2,
   "files": [
@@ -14051,9 +14733,197 @@
   ]
  },
  "语言": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py",
+   "ui/main_window_menu.py"
+  ]
+ },
+ "语言代码不合法：{code}": {
+  "count": 3,
+  "files": [
+   "core/langpacks.py",
+   "cli_app/cmd_core.py"
+  ]
+ },
+ "语言包": {
+  "count": 2,
+  "files": [
+   "ui/langpack_dialog.py"
+  ]
+ },
+ "语言包 SHA-256 校验失败：{code}": {
   "count": 1,
   "files": [
-   "ui/main_window_menu.py"
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 存在超长词条（超过 {limit} 字符）": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的 min_app 字段无效": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的文件名不合法：{name}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的文件大小无效": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 的词条必须都是字符串": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少名称": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少有效的 SHA-256 校验和": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少有效的名称": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少有效的版本号": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少版本号": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 缺少词条 messages": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包 {code} 词条数量超过上限 {limit}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包不能覆盖内置语言：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包代码不匹配：期望 {expected}，实际 {code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包大小不匹配：收到 {got} 字节，期望 {want} 字节": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包文件不是有效的 UTF-8 JSON：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包文件过大：超过 {mb} MB 上限": {
+  "count": 2,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包未安装：{code}": {
+  "count": 2,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包格式无效：根节点必须是 JSON 对象": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包版本与目录不一致：目录 {want}，实际 {got}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录不是有效的 UTF-8 JSON：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录中没有 {code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录中的语言代码无效：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录存在重复语言代码：{code}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录条目文件名不合法：{name}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录条目格式无效": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录格式无效：根节点必须是 JSON 对象": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
+ "语言包目录缺少 packs 列表": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
   ]
  },
  "语言已切换": {
@@ -14063,14 +14933,18 @@
   ]
  },
  "说明": {
-  "count": 6,
+  "count": 10,
   "files": [
    "ui/extension_dialog.py",
    "ui/vhost_panel.py",
+   "ui/plugins/front_dev_panel.py",
    "ui/plugins/git_status_panel.py",
+   "ui/plugins/laravel_workers_panel.py",
    "ui/plugins/port_scan_panel.py",
+   "ui/plugins/pwa_ready_panel.py",
    "ui/plugins/site_guard_panel.py",
-   "ui/plugins/site_health_panel.py"
+   "ui/plugins/site_health_panel.py",
+   "ui/plugins/spa_pair_panel.py"
   ]
  },
  "说明：开启 / 关闭都只改 php.ini（自动备份 .bak 并自检，失败自动还原），重启该 PHP 版本后生效。": {
@@ -14499,6 +15373,12 @@
    "core/vhost_manager.py"
   ]
  },
+ "读取语言包失败：{err}": {
+  "count": 1,
+  "files": [
+   "core/langpacks.py"
+  ]
+ },
  "读取邮件失败：{err}": {
   "count": 1,
   "files": [
@@ -14524,6 +15404,12 @@
   "count": 1,
   "files": [
    "core/project_config.py"
+  ]
+ },
+ "调度": {
+  "count": 1,
+  "files": [
+   "ui/plugins/laravel_workers_panel.py"
   ]
  },
  "调用栈：": {
@@ -14733,7 +15619,7 @@
   ]
  },
  "运行中": {
-  "count": 11,
+  "count": 12,
   "files": [
    "ui/dialogs.py",
    "ui/mail_panel.py",
@@ -14853,9 +15739,10 @@
   ]
  },
  "进程": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/dialogs.py",
+   "ui/plugins/laravel_workers_panel.py",
    "ui/plugins/port_scan_panel.py"
   ]
  },
@@ -15626,6 +16513,12 @@
    "ui/plugins/rss_panel.py"
   ]
  },
+ "队列": {
+  "count": 1,
+  "files": [
+   "ui/plugins/laravel_workers_panel.py"
+  ]
+ },
  "阶段：{old} → {new}": {
   "count": 1,
   "files": [
@@ -15676,6 +16569,14 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "需处理": {
+  "count": 3,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "ui/plugins/pwa_ready_panel.py",
+   "ui/plugins/spa_pair_panel.py"
+  ]
+ },
  "需要平滑重载 nginx 才会加载站点目录。\n是否立即重载？": {
   "count": 1,
   "files": [
@@ -15698,6 +16599,13 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "静态站点": {
+  "count": 2,
+  "files": [
+   "ui/plugins/front_dev_panel.py",
+   "cli_app/cmd_plugins.py"
   ]
  },
  "静音规则": {
@@ -15787,9 +16695,10 @@
   ]
  },
  "项目数": {
-  "count": 1,
+  "count": 2,
   "files": [
-   "ui/plugins/git_status_panel.py"
+   "ui/plugins/git_status_panel.py",
+   "ui/plugins/laravel_workers_panel.py"
   ]
  },
  "项目根目录": {

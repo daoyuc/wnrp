@@ -218,10 +218,14 @@ class SideNav(ttk.Frame):
         c.bind("<MouseWheel>", self._on_wheel)
         c.bind("<Button-4>", self._on_wheel)
         c.bind("<Button-5>", self._on_wheel)
-        c.bind("<Up>", lambda e: self._step_page(-1))
-        c.bind("<Down>", lambda e: self._step_page(1))
-        c.bind("<Home>", lambda e: self._select_edge(True))
-        c.bind("<End>", lambda e: self._select_edge(False))
+        for seq, handler in (
+            ("<Up>", lambda e: self._step_page(-1)),
+            ("<Down>", lambda e: self._step_page(1)),
+            ("<Home>", lambda e: self._select_edge(True)),
+            ("<End>", lambda e: self._select_edge(False)),
+        ):
+            c.bind(seq, handler)
+            self.bind(seq, handler)
 
         self._layout_rows()
         self._redraw()

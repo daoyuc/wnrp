@@ -6,11 +6,6 @@ from core import process_utils as pu
 from core.config import IS_WIN
 from core.health_monitor import HealthMonitor
 from core.i18n import t
-from .dialogs import IniDialog, IniEditDialog, PortDialog, SelfCheckDialog
-from .download_dialog import DownloadDialog
-from .extension_dialog import ExtensionDialog
-from .tuning_dialog import TuningDialog
-from .xdebug_dialog import XdebugDialog
 
 
 class PhpToolsMixin:
@@ -23,12 +18,14 @@ class PhpToolsMixin:
         v = self._selected()
         if v is None:
             return
+        from .dialogs import PortDialog
         PortDialog(self, v, self.config, on_saved=self.refresh_versions)
 
     def _view_ini(self) -> None:
         v = self._selected()
         if v is None:
             return
+        from .dialogs import IniDialog
         IniDialog(self, v, self.php_mgr)
 
     def _edit_ini(self) -> None:
@@ -44,6 +41,7 @@ class PhpToolsMixin:
                 parent=self,
             )
             return
+        from .dialogs import IniEditDialog
         self._bind_metrics_refresh(IniEditDialog(
             self, v, self.php_mgr,
             on_restart=lambda: self._operate("restart"),
@@ -74,6 +72,7 @@ class PhpToolsMixin:
                 parent=self,
             )
             return
+        from .tuning_dialog import TuningDialog
         self._bind_metrics_refresh(TuningDialog(
             self,
             t("PHP 推荐设置 · {name}", name=v.name),
@@ -132,6 +131,7 @@ class PhpToolsMixin:
         v = self._selected()
         if v is None:
             return
+        from .xdebug_dialog import XdebugDialog
         self._bind_metrics_refresh(
             XdebugDialog(self, v, on_restart=lambda: self._operate("restart"),
                          notify=lambda msg: self.notify(msg)))
@@ -140,6 +140,7 @@ class PhpToolsMixin:
         v = self._selected()
         if v is None:
             return
+        from .dialogs import SelfCheckDialog
         SelfCheckDialog(self, v, HealthMonitor())
 
     def _download_version(self) -> None:
@@ -160,6 +161,7 @@ class PhpToolsMixin:
             self.notify(t("新版本已安装，正在刷新列表…"))
             self.refresh_versions()
 
+        from .download_dialog import DownloadDialog
         DownloadDialog(self, self.php_mgr, self.config, on_installed=on_installed)
 
     def _manage_ext(self) -> None:
@@ -182,6 +184,7 @@ class PhpToolsMixin:
                 parent=self,
             )
             return
+        from .extension_dialog import ExtensionDialog
         self._bind_metrics_refresh(ExtensionDialog(
             self, v, self.php_mgr,
             on_restart=lambda: self._operate("restart"),

@@ -16,14 +16,27 @@ import os
 
 from ... import app_paths, autostart
 from ..base import PluginSpec
-from .collector import (
-    IS_MAC,
-    IS_WIN,
-    open_permission_settings,
-    permission_state,
-    request_permission,
-    supported,
-)
+
+
+def _collector():
+    from . import collector
+    return collector
+
+
+def supported() -> bool:
+    return _collector().supported()
+
+
+def permission_state():
+    return _collector().permission_state()
+
+
+def request_permission():
+    return _collector().request_permission()
+
+
+def open_permission_settings():
+    return _collector().open_permission_settings()
 
 MANIFEST = PluginSpec(
     key="keymouse",
@@ -106,14 +119,14 @@ def set_paused(paused: bool) -> bool:
 # 开机自启（写 HKCU Run，值名独立于 Gearbox 自身）
 # --------------------------------------------------------------------------- #
 def autostart_enabled() -> bool:
-    if not IS_WIN:
+    if not _collector().IS_WIN:
         return False
     return bool(autostart.read_run_value(AUTOSTART_NAME))
 
 
 def set_autostart(enabled: bool) -> bool:
     """开启：把守护进程写进 HKCU Run；关闭：删除该项。"""
-    if not IS_WIN:
+    if not _collector().IS_WIN:
         return False
     if not enabled:
         return autostart.disable_run_value(AUTOSTART_NAME)

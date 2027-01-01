@@ -19,7 +19,13 @@ from . import file_backup
 from . import systemd_service
 from .config import Config, IS_WIN
 from .i18n import t
-from .vhost_manager import VhostManager, safe_conf_base
+from .vhost_manager import (
+    VhostManager,
+    directory_writable,
+    is_permission_error,
+    safe_conf_base,
+    write_permission_message,
+)
 
 BACKEND_KEY = "fpm_pool_backend"       # off | file
 DIR_KEY = "fpm_pool_dir"
@@ -211,13 +217,24 @@ def apply_pool(*, config: Config, site_key: str, php_name: str,
                      path=pool_path, sock=sock),
     }
     if dry_run:
+        if pool_dir and not directory_writable(pool_dir):
+            plan["writable"] = False
+            plan["notes"] = [write_permission_message(pool_dir)]
+        else:
+            plan["writable"] = True
         return plan
+    if pool_dir and not directory_writable(pool_dir):
+        return {"ok": False, "pool_file": pool_path,
+                "message": write_permission_message(pool_dir)}
     if not os.path.isdir(pool_dir):
         try:
             os.makedirs(pool_dir, exist_ok=True)
         except OSError as e:
-            return {"ok": False, "message": t("无法创建 pool 目录 {path}：{err}",
-                                             path=pool_dir, err=e)}
+            message = (write_permission_message(pool_dir)
+                       if is_permission_error(e) else t(
+                           "无法创建 pool 目录 {path}：{err}",
+                           path=pool_dir, err=e))
+            return {"ok": False, "message": message}
 
     backup = ""
     try:
@@ -226,7 +243,9 @@ def apply_pool(*, config: Config, site_key: str, php_name: str,
         with open(pool_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
     except OSError as e:
-        return {"ok": False, "message": t("写入 pool 失败：{err}", err=e),
+        message = (write_permission_message(pool_dir or pool_path)
+                   if is_permission_error(e) else t("写入 pool 失败：{err}", err=e))
+        return {"ok": False, "message": message,
                 "pool_file": pool_path}
 
     vhost_res: dict = {}

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """主窗口：左侧导航（PHP / Nginx / Redis / 站点 / 日志 / 插件 / 设置 / 关于）+ 顶部 cmd php 状态 + 底部状态栏。"""
+import gc
 import queue
 import tkinter as tk
 from core import app_paths, autostart, run_log, theme as theme_prefs, modules
@@ -11,9 +12,8 @@ from core.nginx_manager import NginxManager
 from core.php_manager import PhpManager
 from core.redis_manager import RedisManager
 from core.service_group import ServiceGroup, scope_label
-from .about_panel import AboutPanel
-from .settings_panel import SettingsPanel, theme_label
 from . import theme
+from .theme import theme_label
 from .update_dialog import UpdateBanner
 from .window_utils import QueueDrainer, fit_window
 from .main_window_consts import APP_TITLE
@@ -27,12 +27,16 @@ from .main_window_tray import TrayMixin
 
 
 class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, MonitorMixin, TrayMixin, tk.Tk):
-    settings_panel: SettingsPanel
-    about_panel: AboutPanel
+    settings_panel: object
+    about_panel: object
 
     def __init__(self, php_mgr: PhpManager, nginx_mgr: NginxManager,
                  redis_mgr: RedisManager, mysql_mgr: MysqlManager, config: Config):
         super().__init__()
+        # Tk 对象只能在主线程析构。循环 GC 若落在 worker 线程（总览探测、
+        # ThreadPoolExecutor）会在非主线程跑 Variable.__del__，Aqua 下直接崩溃。
+        # 关掉自动回收，由主线程定时 collect。
+        gc.disable()
         # macOS：透明标题栏、内容延伸到标题栏下（须在 geometry()/minsize 之前设置，
         # 否则 Tk 会把窗口重置成 200x200）；Windows / Linux / 旧版 Tk 静默跳过。
         self._fullsize = theme.enable_fullsize(self)
@@ -114,8 +118,18 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
         self._refresh_memory()
         # 导航状态圆点：稍后取一次（避开首屏构建与首轮面板刷新的 IO 高峰）
         self.after(1200, self._refresh_nav_states)
+        # 启动期关掉了循环 GC：首屏之后再在主线程收，避免把回收算进首屏耗时
+        self.after(2000, self._collect_gc)
 
     # ------------------------------------------------------------------ #
+    def _collect_gc(self) -> None:
+        """在主线程回收循环垃圾，避免 worker 线程析构 Tk 对象。"""
+        gc.collect()
+        try:
+            self.after(2000, self._collect_gc)
+        except tk.TclError:
+            pass
+
     def set_log(self, msg: str, level: str = "info") -> None:
         """状态栏消息；同时写入全局运行日志（「运行日志」页签可查历史）。"""
         self._log_var.set(msg)
@@ -168,6 +182,10 @@ class MainWindow(LayoutMixin, MenuMixin, NavMixin, ToolsMixin, ServicesMixin, Mo
                       self.ssh_panel, self.db_panel, self.vhost_panel,
                       *getattr(self, "_plugin_panels", [])):
             if panel is None or not self._panel_visible(panel):
+                continue
+            # 惰性页未构造时 auto_refresh 会经 __getattr__ 把整页建出来；
+            # 当前页在 select 时已经 ensure，这里只刷新已构造的页面。
+            if not getattr(panel, "built", True):
                 continue
             try:
                 panel.auto_refresh()

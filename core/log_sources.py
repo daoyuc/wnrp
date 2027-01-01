@@ -6,7 +6,7 @@
 
 分组：
 - ``Nginx``：nginx logs 目录下所有 *.log* 文件（access / error / 轮转）
-- ``PHP``：各 PHP 版本 ini 里 error_log 指向且存在的文件
+- ``PHP``：各 PHP 版本 ini / php-fpm.conf 里 error_log 指向且存在的文件
 - ``<站点域名>``：站点 root 下常见应用日志目录
   （Laravel storage/logs、ThinkPHP runtime/log、Symfony var/log、CI application/logs）
 """
@@ -115,14 +115,30 @@ def _php_error_log(v) -> str:
             text = f.read()
     except OSError:
         return ""
-    m = _ERR_LOG_RE.search(text)
+    path = _error_log_from_text(text, os.path.dirname(ini))
+    if path:
+        return path
+    # 发行版 PHP-FPM 的 error_log 写在 php-fpm.conf，主 php.ini 常常是注释掉的
+    fpm_conf = os.path.join(os.path.dirname(ini), "php-fpm.conf")
+    if os.path.isfile(fpm_conf):
+        try:
+            with open(fpm_conf, "r", encoding="utf-8", errors="replace") as f:
+                fpm_text = f.read()
+        except OSError:
+            return ""
+        return _error_log_from_text(fpm_text, os.path.dirname(fpm_conf))
+    return ""
+
+
+def _error_log_from_text(text: str, base_dir: str) -> str:
+    m = _ERR_LOG_RE.search(text or "")
     if not m:
         return ""
     p = m.group(1).strip().strip("\"'")
     if not p or p.lower() == "syslog":
         return ""
     if not os.path.isabs(p):
-        p = os.path.join(os.path.dirname(ini), p)
+        p = os.path.join(base_dir, p)
     return p
 
 

@@ -20,6 +20,7 @@ recover_history.json
 # 安装包构建也会自带模板（packaging/build.py）。历史上被误提交过，这里按仓库根
 # 精确忽略，避免误伤其它目录的同名文件；已追踪的需 git rm --cached 才会生效
 /config.json
+/php_version_cache.json
 
 # SSH 管理：主机凭据与主机指纹都是本机私有数据，不入库、不进备份包
 # 开发态的数据目录就是仓库根，故按仓库根精确忽略（含 .bak 备份）
@@ -74,6 +75,9 @@ mail/
 # 插件运行期数据（键鼠统计 SQLite / 守护进程状态）：
 # 只忽略仓库根的 plugins/，core/plugins/ 是插件代码，必须入库
 /plugins/
+
+# 用户下载安装的语言包（仓库根 langpacks/ 内的 index.json 与语言包源文件必须入库）
+/langpacks/installed/
 
 # Rust GUI 原型工程只属于 refactor/rust 分支（见该分支 spike/iced-proto/）：
 # 在 master 上它不存在，切分支后只会残留 target/ 构建缓存，不入库

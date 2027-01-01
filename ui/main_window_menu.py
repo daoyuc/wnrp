@@ -2,9 +2,9 @@
 """主窗口菜单栏与主题 / 语言切换。"""
 import tkinter as tk
 from core import theme as theme_prefs
-from core.i18n import LANGS, t
-from .settings_panel import THEME_MODES, theme_label
+from core.i18n import available_languages, t
 from . import theme
+from .theme import THEME_MODES, theme_label
 
 
 class MenuMixin:
@@ -25,7 +25,7 @@ class MenuMixin:
         menubar.add_cascade(label=t("外观"), menu=theme_menu)
         lang_menu = tk.Menu(menubar, tearoff=0)
         self._lang_var = tk.StringVar(value=self.config.get_lang())
-        for code, name in LANGS.items():
+        for code, name in available_languages().items():
             lang_menu.add_radiobutton(
                 label=name, value=code, variable=self._lang_var,
                 command=lambda c=code: self._on_lang_selected(c),
@@ -55,7 +55,7 @@ class MenuMixin:
     def _sync_theme_box(self) -> None:
         """设置页的主题下拉与当前模式保持一致。"""
         panel = getattr(self, "settings_panel", None)
-        if panel is not None:
+        if panel is not None and getattr(panel, "built", True):
             panel.sync_theme()
 
     def _check_system_theme(self) -> None:
@@ -76,7 +76,8 @@ class MenuMixin:
         if code == self.config.get_lang():
             return
         self.config.set_lang(code)
+        label = available_languages().get(code, code)
         self._offer_restart_now(
             t("语言已切换"),
-            t("界面语言已保存为 {name}。", name=LANGS[code]),
+            t("界面语言已保存为 {name}。", name=label),
         )

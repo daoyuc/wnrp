@@ -54,7 +54,7 @@ class OverviewPanel(ttk.Frame):
         self._hero = w.HeroBanner(
             self,
             title=t("欢迎使用 Gearbox"),
-            subtitle=t("一眼查看服务健康、站点告警与最近运行情况"),
+            subtitle=t("服务健康、站点告警与最近运行"),
             action_text=t("全部启动"),
             command=self._start_all,
         )
@@ -231,7 +231,7 @@ class OverviewPanel(ttk.Frame):
             mem = _format_rss(s["rss_bytes"])
             cpu = (f"{s['cpu_percent']:.0f}%" if s["cpu_percent"] >= 0
                    else t("未知"))
-            return t("内存 {mem} · CPU {cpu}", mem=mem, cpu=cpu)
+            return t("{mem} · CPU {cpu}", mem=mem, cpu=cpu)
 
         rows = []
         rows.append(("Nginx", ov.nginx.running, ov.nginx.detail or "",
@@ -258,8 +258,8 @@ class OverviewPanel(ttk.Frame):
         if not self._svc_host.winfo_ismapped():
             self._svc_host.pack(fill="both", expand=True)
 
-        # 4 个服务以内用 2 列：每张卡约 290px，hint（PID · 内存 · CPU）能在一行内放下；
-        # 固定 3 列会把 4 个服务排成 3+1，右下角留一块空洞。更多服务才升到 3 列。
+        # 4 个服务以内用 2 列；更多服务用 3 列，保证默认窗口里能看到全部卡片。
+        # hint 按卡片宽度换行，避免 3 列时把左栏撑出横向滚动条。
         cols = 2 if len(rows) <= 4 else 3
         for c in range(4):
             self._svc_host.columnconfigure(c, weight=1 if c < cols else 0)
@@ -305,6 +305,42 @@ class OverviewPanel(ttk.Frame):
                                    sticky="w", pady=(theme.PAD_SM, 0))
             else:
                 self._svc_foot.grid_forget()
+        self._wrap_service_hints(cols)
+
+    def _wrap_service_hints(self, cols: int) -> None:
+        """按当前列宽给服务卡 hint 换行。首屏返回后再排版，避免卡住启动。"""
+        self._svc_wrap_cols = cols
+        if not getattr(self, "_svc_wrap_bound", False):
+            self._svc_host.bind("<Configure>", self._on_svc_host_configure, add="+")
+            self._svc_wrap_bound = True
+        if not getattr(self, "_svc_wrap_ready", False):
+            self.after(120, self._arm_service_hint_wrap)
+            return
+        self._apply_service_hint_wrap()
+
+    def _arm_service_hint_wrap(self) -> None:
+        self._svc_wrap_ready = True
+        self._apply_service_hint_wrap()
+
+    def _on_svc_host_configure(self, _event=None) -> None:
+        if getattr(self, "_svc_wrap_ready", False):
+            self._apply_service_hint_wrap()
+
+    def _apply_service_hint_wrap(self) -> None:
+        cols = int(getattr(self, "_svc_wrap_cols", 0) or 0)
+        host_w = int(self._svc_host.winfo_width() or 0)
+        if host_w <= 1 or cols <= 0:
+            return
+        # 网格 padx + 卡片内边距之后，hint 才能按列宽换行而不撑出横向滚动。
+        card_w = max(96, host_w // cols - 2 * theme.PAD_XS - theme.PAD_MD)
+        if card_w == getattr(self, "_svc_wrap_width", None):
+            return
+        self._svc_wrap_width = card_w
+        for card in self._svc_cards.values():
+            try:
+                card.hint_lbl.configure(wraplength=card_w)
+            except tk.TclError:
+                pass
 
     @staticmethod
     def _svc_title(prefix: str, name: str) -> str:

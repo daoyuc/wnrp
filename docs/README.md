@@ -32,13 +32,14 @@ phpvm 的文档按「**读者意图**」分层，每份文档只解决一类问�
 2. **一份事实只写一遍**：功能怎么用写在 `README.md`，架构约束写在 `ARCHITECTURE.md`，其余文档用链接引用，不复制正文。
 3. **命令行契约以 `python cli.py schema --json` 为准**：`docs/CLI.md` 是它的渲染产物，
    改完命令跑 `python3 _docs_cli.py` 重新生成（`python3 _docs_cli.py --check` 可单独校验）。
-4. **新增界面文案**：用 `t()` 包裹后跑 `python _i18n_scan.py --report`，补 `i18n/<lang>/*.json` 词条。
-5. **不提交运行期文件**：`config.json`、`run_log.log*`、`recover_history.json`、`crash_watchdog.*`、`updates/`、`dist/`、`plugins/`（插件数据，如 `plugins/keymouse/` 的 `stats.db` 与 `daemon.*`）、`ssh_hosts.json*` 与 `ssh_known_hosts*`（SSH 凭据与指纹，本机私有）、`db_connections.json*` 与 `db_audit/`（数据库连接凭据与写操作审计，本机私有，ADR 28）、`net_sim.json` / `net_sim.stop` / `net_sim_pf_*`（弱网模拟运行期状态，ADR 48）、`site_guard/`（入侵检测隔离区与封禁状态，ADR 49）。
+4. **新增界面文案**：用 `t()` 包裹后跑 `python _i18n_scan.py --report`，补内置语言 `i18n/<lang>/*.json` 词条；可下载语言包 `langpacks/*.json` 也纳入 `--fail-under=0` 覆盖率检查（新增文案时一并补齐或更新语言包版本）。
+5. **不提交运行期文件**：`config.json`、`run_log.log*`、`recover_history.json`、`crash_watchdog.*`、`updates/`、`dist/`、`plugins/`（插件数据，如 `plugins/keymouse/` 的 `stats.db` 与 `daemon.*`）、`ssh_hosts.json*` 与 `ssh_known_hosts*`（SSH 凭据与指纹，本机私有）、`db_connections.json*` 与 `db_audit/`（数据库连接凭据与写操作审计，本机私有，ADR 28）、`net_sim.json` / `net_sim.stop` / `net_sim_pf_*`（弱网模拟运行期状态，ADR 48）、`site_guard/`（入侵检测隔离区与封禁状态，ADR 49）、`php_version_cache.json`（PHP 版本探测缓存）。
 6. **正确性靠 `tests/test_docs.py` 兜底**：链接可达、引用的代码路径存在、`docs/CLI.md` 与代码同步、
    Markdown 表格列数一致（单元格里出现裸 `|` 会撑坏表格，需写成 `\|`）。改完文档跑一次：
    `python -m unittest tests.test_docs`。
 7. **文档事实基线**：本文档体系初次建立并核对代码于 `1d5c5e9`（2026-09-24）；此后按第 1 条滚动维护，不单独维护「基线」，因为每轮改动都必须同步。
-8. **新增内置插件**：在 `core/plugins/<name>/` 放 `MANIFEST`（`PluginSpec`）+ 逻辑与可选后台脚本，面板放 `ui/plugins/`；插件 key 由 `core/modules.py` 自动并入模块开关，设置页与启动快照无需改枚举；新面板要实现 `auto_refresh()` / `refresh_theme()`，并确认已进 `ui/main_window.py::_refresh_panels()` 的插件面板列表。
+8. **新增内置插件**：在 `core/plugins/<name>/` 放 `MANIFEST`（`PluginSpec`）+ 逻辑与可选后台脚本，面板放 `ui/plugins/`；插件 key 由 `core/modules.py` 自动并入模块开关，设置页与启动快照无需改枚举；新面板要实现 `auto_refresh()` / `refresh_theme()`，并确认已进 `ui/main_window.py::_refresh_panels()` 的插件面板列表。新装把新 key 写入 `core/config.py` 的 `DEFAULT_SETTINGS["disabled_modules"]`，已有该键的配置不覆盖。
+9. **多语言 README 同步**：根目录 `README.md` 是简体中文基准，`README.zh-TW.md` / `README.en.md` / `README.ja.md` / `README.ko.md` 同步其功能清单与语言切换链接；`tests/test_docs.py` 已把各语言 README 纳入链接与表格校验。
 
 ## 现有实现基调（写文档时请守住这些前提）
 

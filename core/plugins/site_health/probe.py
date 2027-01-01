@@ -19,7 +19,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
-DEFAULT_TIMEOUT = 5.0
+DEFAULT_TIMEOUT = 2.0
 MAX_BODY = 64 * 1024
 USER_AGENT = "phpvm-site-health/1.0"
 SCHEMES = ("http", "https")

@@ -11,6 +11,8 @@ from unittest import mock
 from core import i18n as _i18n
 from tests import tk_support
 
+load_tests = tk_support.load_module_in_fresh_interpreter("tests.test_ssh_files_pane")
+
 
 class _Lang(unittest.TestCase):
     def setUp(self):

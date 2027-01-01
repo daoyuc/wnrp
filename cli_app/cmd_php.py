@@ -2,13 +2,16 @@
 """PHP 版本与推荐调优命令：php / tune。"""
 import os
 
-from core import php_changelog, xdebug
 from core.config import Config, WNRP_ROOT
 from core.health_monitor import HealthMonitor
 from core.i18n import t
-from core.php_extension import apply_extensions, read_enabled_exts, scan_ext_dir
-from core.service_group import sync_crash_watch
-from core.vhost_manager import VhostManager
+from core.php_extension import (
+    apply_extensions,
+    debian_extension_message,
+    debian_mods_dir,
+    list_local_extensions,
+    read_enabled_exts,
+)
 from . import common as c
 from .common import (
     COMMON,
@@ -41,6 +44,7 @@ def cmd_php_list(a, r: Result) -> Result:
 
 def cmd_php_changelog(a, r: Result) -> Result:
     """只读：查询 php.net 官方更新日志，回答「升级到某版本会带来什么」。"""
+    from core import php_changelog
     series = str(a.series or "").strip()
     parts = series.split(".")
     if len(parts) != 2 or not all(p.isdigit() for p in parts):
@@ -122,6 +126,7 @@ def _php_batch(a, r: Result, action: str) -> Result:
             done.append(v.name)
             results.append({"name": v.name, "ok": True, "message": msg})
     # 与 GUI 一致：停止后解除崩溃自愈看护，否则守护进程会把它们重新拉起
+    from core.service_group import sync_crash_watch
     sync_crash_watch(done, action != "stop")
     r.ok = ok_all
     r.data = {"action": action, "results": results}
@@ -163,6 +168,7 @@ def cmd_php_port(a, r: Result) -> Result:
     conflict = next((k for k, p in cfg.ports.items() if p == new and k != v.name), None)
     if conflict:
         return r.fail(f"端口 {new} 已被 {conflict} 占用", conflict=conflict)
+    from core.vhost_manager import VhostManager
     vm = VhostManager(cfg)
     hits = vm.entries_with_port(old) if old != new else []
     if a.dry_run:
@@ -228,8 +234,8 @@ def cmd_php_check(a, r: Result) -> Result:
     if not res["ok"]:
         r.data["error"] = "自检未通过"
     r.say(f"{v.name}（PHP {res['version']}）自检：{'通过' if res['ok'] else '存在问题'}")
-    for c in res["checks"]:
-        r.say(f"  {'✓' if c['ok'] else '✗'} {c['name']}：{c['detail']}")
+    for item in res["checks"]:
+        r.say(f"  {'✓' if item['ok'] else '✗'} {item['name']}：{item['detail']}")
     return r
 
 
@@ -239,8 +245,10 @@ def cmd_php_ext_list(a, r: Result) -> Result:
     v = _pick_php(pm, a.name, r)
     if v is None:
         return r
-    infos = scan_ext_dir(v.dir)
-    data = {"name": v.name, "ext_dir": os.path.join(v.dir, "ext"),
+    infos = list_local_extensions(v.dir, v.ini)
+    debian = bool(debian_mods_dir(v.ini))
+    ext_dir = debian_mods_dir(v.ini) if debian else os.path.join(v.dir, "ext")
+    data = {"name": v.name, "ext_dir": ext_dir,
             "count": len(infos),
             "extensions": [{"key": i.key, "file": i.dll, "enabled": bool(i.enabled),
                             "desc": i.desc} for i in infos]}
@@ -267,6 +275,15 @@ def cmd_php_ext_set(a, r: Result) -> Result:
         return r.fail("请用 --enable / --disable 指定扩展（逗号分隔）")
     if enable & disable:
         return r.fail("同一扩展不能同时启用与禁用：" + "、".join(sorted(enable & disable)))
+    if debian_mods_dir(v.ini):
+        msg = debian_extension_message(v.ini)
+        if a.dry_run:
+            r.data = {"dry_run": True, "ini": v.ini, "enable": sorted(enable),
+                      "disable": sorted(disable), "debian_mods": True}
+            r.say("[dry-run] " + msg)
+            r.note(msg)
+            return r
+        return r.fail(msg, ini=v.ini)
     if a.dry_run:
         r.data = {"dry_run": True, "ini": v.ini, "enable": sorted(enable),
                   "disable": sorted(disable)}
@@ -287,6 +304,7 @@ def cmd_php_ext_set(a, r: Result) -> Result:
 # Xdebug 调试开关
 # --------------------------------------------------------------------------- #
 def cmd_php_xdebug_status(a, r: Result) -> Result:
+    from core import xdebug
     cfg = c.new_config()
     pm = _php_manager(cfg, refresh=False)
     v = _pick_php(pm, a.name, r)
@@ -304,6 +322,7 @@ def cmd_php_xdebug_status(a, r: Result) -> Result:
 
 
 def cmd_php_xdebug_enable(a, r: Result) -> Result:
+    from core import xdebug
     cfg = c.new_config()
     pm = _php_manager(cfg, refresh=False)
     v = _pick_php(pm, a.name, r)
@@ -338,6 +357,7 @@ def cmd_php_xdebug_enable(a, r: Result) -> Result:
 
 
 def cmd_php_xdebug_disable(a, r: Result) -> Result:
+    from core import xdebug
     cfg = c.new_config()
     pm = _php_manager(cfg, refresh=False)
     v = _pick_php(pm, a.name, r)
@@ -464,8 +484,9 @@ def register_php(sub) -> None:
                    help="已装版本（不含）；省略则只看目标版本本身的变更")
     p.add_argument("--to", dest="to_version", metavar="VERSION",
                    help="目标版本（含）；省略取该系列日志里的最新版")
-    p.add_argument("--limit", type=int, default=php_changelog.MAX_VERSIONS,
-                   help=f"最多展示的版本数（默认 {php_changelog.MAX_VERSIONS}，新到旧）")
+    # 与 core.php_changelog.MAX_VERSIONS 一致；注册 parser 时不导入该模块
+    p.add_argument("--limit", type=int, default=40,
+                   help="最多展示的版本数（默认 40，新到旧）")
     p.add_argument("--summary", action="store_true", help="只输出统计，不逐条列出（文本模式）")
     p = _leaf(gs, "status", cmd_php_status, "php.status", "查看单个版本状态")
     p.add_argument("name", help="版本名，如 php82 / 8.2 / 82")
@@ -497,8 +518,9 @@ def register_php(sub) -> None:
     p = _leaf(gs, "xdebug-enable", cmd_php_xdebug_enable, "php.xdebug-enable",
               "开启 Xdebug 调试（写 ini：加载行 + 调试指令，自动备份并自检）")
     p.add_argument("name", help="版本名")
-    p.add_argument("--port", type=int, default=xdebug.DEFAULT_PORT,
-                   help=f"调试端口（默认 {xdebug.DEFAULT_PORT}）")
+    # 与 core.xdebug.DEFAULT_PORT 一致；注册 parser 时不导入该模块
+    p.add_argument("--port", type=int, default=9003,
+                   help="调试端口（默认 9003）")
     p.add_argument("--dry-run", action="store_true", help="只报告将做什么")
     p = _leaf(gs, "xdebug-disable", cmd_php_xdebug_disable, "php.xdebug-disable",
               "关闭 Xdebug 调试（注释加载行，调试指令保留）")

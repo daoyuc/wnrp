@@ -5,18 +5,9 @@ from core import plugins, modules
 from core.config import WNRP_ROOT
 from core.i18n import t
 from core.vhost_manager import VhostManager
-from .about_panel import AboutPanel
-from .mysql_panel import MysqlPanel
 from .nav import LazyPage, SideNav
-from .nginx_log_panel import LogPanel
-from .nginx_panel import NginxPanel
-from .php_panel import PhpPanel
-from .redis_panel import RedisPanel
-from .run_log_panel import RunLogPanel
-from .settings_panel import SettingsPanel
 from . import theme
 from . import widgets as w
-from .vhost_panel import VhostPanel
 from .main_window_consts import APP_TITLE, CLI_PREFIX
 
 
@@ -92,24 +83,42 @@ class LayoutMixin:
                 self.config, self.services,
                 on_navigate=lambda key: self.nav.select_key(key)
                 if getattr(self, "nav", None) else False)
-        self.php_panel = lazy("php", lambda m: PhpPanel(
-            m, self.php_mgr, self.config, self.set_log,
-            on_autostart_change=self._on_php_autostart_change,
-            services=self.services,
-        ))
-        self.nginx_panel = lazy("nginx", lambda m: NginxPanel(
-            m, self.nginx_mgr, self.set_log, on_new_site=self._open_site_wizard))
+        def _make_php(master):
+            from .php_panel import PhpPanel
+            return PhpPanel(
+                master, self.php_mgr, self.config, self.set_log,
+                on_autostart_change=self._on_php_autostart_change,
+                services=self.services,
+            )
+
+        def _make_nginx(master):
+            from .nginx_panel import NginxPanel
+            return NginxPanel(
+                master, self.nginx_mgr, self.set_log, on_new_site=self._open_site_wizard)
+
+        def _make_redis(master):
+            from .redis_panel import RedisPanel
+            return RedisPanel(master, self.redis_mgr, self.set_log)
+
+        def _make_mysql(master):
+            from .mysql_panel import MysqlPanel
+            return MysqlPanel(master, self.mysql_mgr, self.set_log)
+
+        def _make_vhost(master):
+            from .vhost_panel import VhostPanel
+            return VhostPanel(
+                master, self.vhost_mgr, self.set_log, php_mgr=self.php_mgr)
+
+        self.php_panel = lazy("php", _make_php)
+        self.nginx_panel = lazy("nginx", _make_nginx)
         self.redis_panel = None
         if self.redis_mgr is not None:
-            self.redis_panel = lazy("redis", lambda m: RedisPanel(
-                m, self.redis_mgr, self.set_log))
+            self.redis_panel = lazy("redis", _make_redis)
         self.mysql_panel = None
         if self.mysql_mgr is not None:
-            self.mysql_panel = lazy("mysql", lambda m: MysqlPanel(
-                m, self.mysql_mgr, self.set_log))
+            self.mysql_panel = lazy("mysql", _make_mysql)
         # —— 站点组 ——
-        self.vhost_panel = lazy("vhost", lambda m: VhostPanel(
-            m, self.vhost_mgr, self.set_log, php_mgr=self.php_mgr))
+        self.vhost_panel = lazy("vhost", _make_vhost)
         # 数据库连接 / 只读浏览（ADR 28）；停用时不 import 面板
         self.db_panel = None
         if modules.is_enabled("db", self.config):
@@ -131,13 +140,18 @@ class LayoutMixin:
         # —— 诊断组 ——
         self.log_panel = None
         if modules.is_enabled("log", self.config):
-            self.log_panel = lazy("log", lambda m: LogPanel(
-                m, self.set_log, self.nginx_mgr, self.config, self.vhost_mgr))
+            def _make_log(master):
+                from .nginx_log_panel import LogPanel
+                return LogPanel(
+                    master, self.set_log, self.nginx_mgr, self.config, self.vhost_mgr)
+            self.log_panel = lazy("log", _make_log)
         # 邮件页（可选模块）：查看 PHP mail() 捕获到的 .eml
         self.mail_panel = None
         if modules.is_enabled("mail", self.config):
-            from .mail_panel import MailPanel
-            self.mail_panel = MailPanel(host, self.set_log, self.php_mgr, self.config)
+            def _make_mail(master):
+                from .mail_panel import MailPanel
+                return MailPanel(master, self.set_log, self.php_mgr, self.config)
+            self.mail_panel = lazy("mail", _make_mail)
         # SSH 管理（可选模块）：主机清单 / 测试连接 / 命令片段，凭据独立存放
         self.ssh_panel = None
         if modules.is_enabled("ssh", self.config):
@@ -146,24 +160,35 @@ class LayoutMixin:
                 return SshPanel(master, self.config, self.set_log)
             self.ssh_panel = lazy("ssh", _make_ssh)
         # 运行日志：全局记录（应用启停 / 服务启停结果 / 异常），不受模块开关影响
-        self.run_panel = lazy("run_log", lambda m: RunLogPanel(m, self.set_log))
-        self.settings_panel = SettingsPanel(
-            host, self.config,
-            notify=self.set_log,
-            on_theme_selected=self._on_theme_selected,
-            on_lang_selected=self._on_lang_selected,
-            on_open_update=self.open_update_dialog,
-            on_open_update_dir=self._open_update_dir,
-            on_all_services=self._all_services,
-            on_export_backup=self._export_backup,
-            on_restore_backup=self._restore_backup,
-            on_install_adminer=self._install_adminer,
-            on_open_adminer=self._open_adminer,
-            on_toggle_recover=self._toggle_recover,
-            on_restart=self._do_restart,
-            on_refresh_boot_preview=self._refresh_php_boot_preview,
-        )
-        self.about_panel = AboutPanel(host, self.config, app_title=APP_TITLE)
+        def _make_run(master):
+            from .run_log_panel import RunLogPanel
+            return RunLogPanel(master, self.set_log)
+        self.run_panel = lazy("run_log", _make_run)
+        def _make_settings(master):
+            from .settings_panel import SettingsPanel
+            return SettingsPanel(
+                master, self.config,
+                notify=self.set_log,
+                on_theme_selected=self._on_theme_selected,
+                on_lang_selected=self._on_lang_selected,
+                on_open_update=self.open_update_dialog,
+                on_open_update_dir=self._open_update_dir,
+                on_all_services=self._all_services,
+                on_export_backup=self._export_backup,
+                on_restore_backup=self._restore_backup,
+                on_install_adminer=self._install_adminer,
+                on_open_adminer=self._open_adminer,
+                on_toggle_recover=self._toggle_recover,
+                on_restart=self._do_restart,
+                on_refresh_boot_preview=self._refresh_php_boot_preview,
+            )
+
+        def _make_about(master):
+            from .about_panel import AboutPanel
+            return AboutPanel(master, self.config, app_title=APP_TITLE)
+
+        self.settings_panel = lazy("settings", _make_settings)
+        self.about_panel = lazy("about", _make_about)
         settings = self.settings_panel
         about = self.about_panel
         # 登记（顺序即同组内的显示顺序；分组由 core.modules.GROUPS 决定）
@@ -211,5 +236,9 @@ class LayoutMixin:
         self._bind_global_shortcuts()
 
     @property
-    def _settings_nb(self) -> ttk.Notebook:
-        return self.settings_panel.notebook
+    def _settings_nb(self):
+        panel = self.settings_panel
+        ensure = getattr(panel, "ensure", None)
+        if callable(ensure):
+            panel = ensure()
+        return panel.notebook

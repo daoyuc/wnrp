@@ -6,7 +6,11 @@ cd "$(dirname "$0")" || exit 1
 PY=""
 for cand in \
     /opt/homebrew/opt/python@3.13/bin/python3.13 \
-    /opt/homebrew/bin/python3.12 \
+    /opt/homebrew/opt/python@3.12/bin/python3.12 \
+    /usr/local/opt/python@3.13/bin/python3.13 \
+    /usr/local/opt/python@3.12/bin/python3.12 \
+    /opt/homebrew/bin/python3 \
+    /usr/local/bin/python3 \
     python3; do
     if command -v "$cand" >/dev/null 2>&1 || [ -x "$cand" ]; then
         if "$cand" -c "import tkinter" >/dev/null 2>&1; then

@@ -173,7 +173,7 @@ TEMPLATES = [
         "key": "php",
         "name": "通用 PHP（无框架）",
         "summary": "无框架 / 自带路由的纯 PHP 站点：静态资源缓存 + 不存在路径回退 index.php。",
-        "hint": "文档根即所选项目目录（不自动拼子目录）。适合 TP3、原生 PHP、Yii/CodeIgniter 老项目等。",
+        "hint": "文档根即所选项目目录（不自动拼子目录）。适合 TP3、原生 PHP、以及入口就在项目根的老项目。",
         "needs_php": True,
         "root_suffix": "",
         "body": r"""server {
@@ -263,6 +263,351 @@ TEMPLATES = [
     #     proxy_set_header Host $host;
     #     proxy_set_header X-Real-IP $remote_addr;
     # }
+}
+""",
+    },
+    {
+        "key": "symfony",
+        "name": "Symfony",
+        "summary": "Symfony 4.x ~ 7.x：root 指向 /public，前端控制器回退 index.php，"
+                   "并禁止访问 .env/.git 等点文件。",
+        "hint": "项目目录请选择 Symfony 项目根（包含 public/index.php 的目录），工具会自动把文档根拼为 <项目>/public。\n"
+                "Symfony 2/3 入口在 web/，请改选 web 目录后改用「通用 PHP（无框架）」模板。",
+        "needs_php": True,
+        "root_suffix": "/public",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # Symfony 前端控制器
+    location / {
+        try_files $uri /index.php$is_args$args;
+    }
+
+    # 拦截点文件（.env / .git 等），放行 /.well-known
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    # 编译产物 / 静态资源长缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 30d;
+        access_log off;
+        add_header Cache-Control "public, immutable";
+    }
+
+{{php_block}}
+}
+""",
+    },
+    {
+        "key": "codeigniter",
+        "name": "CodeIgniter",
+        "summary": "CodeIgniter 4：root 指向 /public，伪静态回退 index.php，并禁止访问点文件。",
+        "hint": "项目目录请选择 CodeIgniter 4 项目根（包含 public 的目录），工具自动把文档根拼为 <项目>/public。\n"
+                "若为 CodeIgniter 3（入口在项目根），请改用「通用 PHP（无框架）」模板。",
+        "needs_php": True,
+        "root_suffix": "/public",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php index.html index.htm;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # CodeIgniter 前端控制器
+    location / {
+        try_files $uri $uri/ /index.php$is_args$args;
+    }
+
+    # 拦截点文件（.env / .git / .htaccess 等），放行 /.well-known
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    # 静态资源缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 7d;
+        access_log off;
+        add_header Cache-Control "public";
+    }
+
+{{php_block}}
+}
+""",
+    },
+    {
+        "key": "yii",
+        "name": "Yii",
+        "summary": "Yii 2 基础模板：root 指向 /web，伪静态回退 index.php，"
+                   "并禁止 /assets 下的 PHP 被执行。",
+        "hint": "项目目录请选择 Yii 2 基础模板的项目根（包含 web 的目录），工具自动把文档根拼为 <项目>/web。\n"
+                "高级模板请直接选择 frontend/web 或 backend/web，并改用「通用 PHP（无框架）」模板。",
+        "needs_php": True,
+        "root_suffix": "/web",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # Yii 前端控制器
+    location / {
+        try_files $uri $uri/ /index.php$is_args$args;
+    }
+
+    # 安全加固：assets 下文件不作为 PHP 执行
+    location ~ ^/assets/.*\.php$ {
+        deny all;
+    }
+
+    # 拦截点文件，放行 /.well-known
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    # 静态资源缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 7d;
+        access_log off;
+        add_header Cache-Control "public";
+    }
+
+{{php_block}}
+}
+""",
+    },
+    {
+        "key": "drupal",
+        "name": "Drupal",
+        "summary": "Drupal 8+：干净 URL 回退 index.php；Composer 安装默认把文档根拼为 /web。",
+        "hint": "Composer 安装请选择项目根（包含 web 的目录），工具自动把文档根拼为 <项目>/web。\n"
+                "传统压缩包安装（入口在项目根）请改用「通用 PHP（无框架）」模板。",
+        "needs_php": True,
+        "root_suffix": "/web",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # Drupal 干净 URL
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # 拦截点文件，放行 /.well-known
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    # 静态资源缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 30d;
+        access_log off;
+        add_header Cache-Control "public";
+    }
+
+{{php_block}}
+}
+""",
+    },
+    {
+        "key": "hyperf",
+        "name": "Hyperf",
+        "summary": "Hyperf 协程框架：nginx 反代到本机 9501，不走 PHP-FPM。"
+                   "需先启动 Hyperf 进程。",
+        "hint": "文档根选 Hyperf 项目目录即可；请先在项目里执行 php bin/hyperf.php start（默认监听 9501）。\n"
+                "本模板不选择 PHP-FPM 端口，请求全部反代到 127.0.0.1:9501。",
+        "needs_php": False,
+        "root_suffix": "",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # Hyperf HTTP 服务（默认 9501）；请先启动 php bin/hyperf.php start
+    location / {
+        proxy_pass http://127.0.0.1:9501;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+""",
+    },
+    {
+        "key": "slim",
+        "name": "Slim",
+        "summary": "Slim 4：root 指向 /public，前端控制器回退 index.php。",
+        "hint": "项目目录请选择 Slim 项目根（包含 public/index.php 的目录），工具会自动把文档根拼为 <项目>/public。",
+        "needs_php": True,
+        "root_suffix": "/public",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # Slim 前端控制器
+    location / {
+        try_files $uri /index.php$is_args$args;
+    }
+
+    # 静态资源缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 7d;
+        access_log off;
+        add_header Cache-Control "public";
+    }
+
+{{php_block}}
+}
+""",
+    },
+    {
+        "key": "typecho",
+        "name": "Typecho",
+        "summary": "Typecho 博客：伪静态回退 index.php，禁止直接下载 usr 下的数据库与备份，"
+                   "并禁止 uploads 目录执行 PHP。",
+        "hint": "项目目录请选择 Typecho 安装目录（含 index.php / usr 的目录），文档根即该目录。",
+        "needs_php": True,
+        "root_suffix": "",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php index.html;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # Typecho 永久链接：不存在的路径交给 index.php
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # 安全加固：禁止直接下载 SQLite 库与备份
+    location ~ ^/usr/(.+\.db$|backups/) {
+        deny all;
+    }
+
+    # 安全加固：uploads 下文件不作为 PHP 执行
+    location ~* /usr/uploads/.*\.(php|php\d)$ {
+        deny all;
+    }
+
+    # 静态资源缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 30d;
+        access_log off;
+        add_header Cache-Control "public";
+    }
+
+{{php_block}}
+}
+""",
+    },
+    {
+        "key": "zblogphp",
+        "name": "Z-BlogPHP",
+        "summary": "Z-BlogPHP 博客：伪静态回退 index.php，并禁止 zb_users 上传/缓存目录执行 PHP。",
+        "hint": "项目目录请选择 Z-BlogPHP 安装目录（含 index.php / zb_users 的目录），文档根即该目录。\n"
+                "伪静态需在后台「插件 → 静态化选项」中开启。",
+        "needs_php": True,
+        "root_suffix": "",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php index.html;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # Z-BlogPHP 伪静态
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # 安全加固：上传 / 缓存目录不作为 PHP 执行
+    location ~* ^/zb_users/(upload|cache)/.*\.(php|php\d)$ {
+        deny all;
+    }
+
+    # 静态资源缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 30d;
+        access_log off;
+        add_header Cache-Control "public";
+    }
+
+{{php_block}}
+}
+""",
+    },
+    {
+        "key": "emlog",
+        "name": "emlog",
+        "summary": "emlog 博客：不存在的路径 rewrite 到 index.php，静态资源缓存。",
+        "hint": "项目目录请选择 emlog 安装目录（含 index.php 的目录），文档根即该目录。\n"
+                "伪静态需在后台设置中开启。",
+        "needs_php": True,
+        "root_suffix": "",
+        "body": r"""server {
+    listen       80;
+    server_name  {{server_name}};
+
+    root "{{docroot}}";
+    index index.php index.html index.htm;
+    charset utf-8;
+    client_max_body_size 50m;
+    keepalive_timeout 65;
+
+    # emlog 伪静态（官方 nginx 规则）
+    location / {
+        if (!-e $request_filename) {
+            rewrite ^/(.*)$ /index.php last;
+        }
+    }
+
+    # 静态资源缓存
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|eot|ttf)$ {
+        expires 30d;
+        access_log off;
+        add_header Cache-Control "public";
+    }
+
+{{php_block}}
 }
 """,
     },

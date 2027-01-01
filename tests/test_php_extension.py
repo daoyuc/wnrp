@@ -158,5 +158,34 @@ class PickPeclTest(unittest.TestCase):
         self.assertIn("6.0.2", str(cm.exception))
 
 
+class DebianModsTest(_Lang):
+    def test_reads_conf_d_and_so_names(self):
+        with tempfile.TemporaryDirectory() as root:
+            fpm = os.path.join(root, "8.3", "fpm")
+            confd = os.path.join(fpm, "conf.d")
+            mods = os.path.join(root, "8.3", "mods-available")
+            os.makedirs(confd)
+            os.makedirs(mods)
+            ini = os.path.join(fpm, "php.ini")
+            with open(ini, "w", encoding="utf-8") as f:
+                f.write("; no extensions here\n")
+            with open(os.path.join(confd, "20-calendar.ini"), "w", encoding="utf-8") as f:
+                f.write("extension=calendar.so\n")
+            with open(os.path.join(confd, "10-opcache.ini"), "w", encoding="utf-8") as f:
+                f.write("zend_extension=opcache.so\n")
+            with open(os.path.join(mods, "calendar.ini"), "w", encoding="utf-8") as f:
+                f.write("extension=calendar.so\n")
+            with open(os.path.join(mods, "curl.ini"), "w", encoding="utf-8") as f:
+                f.write("extension=curl.so\n")
+            enabled = ext_mod.read_enabled_exts(ini)
+            self.assertIn("calendar", enabled)
+            self.assertIn("opcache", enabled)
+            infos = {i.key: i.enabled for i in ext_mod.scan_debian_mods(ini)}
+            self.assertTrue(infos["calendar"])
+            self.assertFalse(infos["curl"])
+            listed = ext_mod.list_local_extensions("/usr/sbin", ini)
+            self.assertEqual({i.key for i in listed}, {"calendar", "curl"})
+
+
 if __name__ == "__main__":
     unittest.main()

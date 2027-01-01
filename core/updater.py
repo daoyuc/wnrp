@@ -68,11 +68,8 @@ class Release:
 # --------------------------------------------------------------------------- #
 def platform_key() -> str:
     """当前平台标识（与 version.PLATFORM_SUFFIX 的键一致）。"""
-    if sys.platform.startswith("win"):
-        return "windows"
-    if sys.platform == "darwin":
-        return "macos"
-    return "linux"
+    from .version import platform_key as _platform_key
+    return _platform_key()
 
 
 def mac_app_bundle() -> str | None:

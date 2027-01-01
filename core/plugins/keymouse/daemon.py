@@ -2,8 +2,9 @@
 """键鼠统计后台守护进程（独立进程，Gearbox 关闭后继续记录）。
 
 约定（与 ``core/crash_watchdog.py`` 同一套范式）：
-- 单实例：``daemon.lock`` 记录 PID，``daemon.heartbeat`` 每 2 秒刷新；
-  ``is_running()`` = PID 存活 + 心跳新鲜（心跳还能识别「进程在但循环卡死」）；
+- 单实例：``daemon.lock`` 上持有排他文件锁，并写入 PID；``daemon.heartbeat``
+  每 2 秒刷新。``is_running()`` = 文件锁仍被持有，或（兼容旧进程）PID 存活
+  + 心跳新鲜。心跳还能识别「进程在但循环卡死」；
 - 与 GUI / CLI 只通过三个文件通信：``paused``（暂停标记）、``stop``（停止请求）、
   以及只读的 SQLite 统计库，不做 IPC / socket；
 - 插件在设置页停用后，本进程下一轮配置检查（≤60s）自行 flush 并退出；
@@ -114,6 +115,10 @@ def tail_log(lines: int = 120) -> str:
 # --------------------------------------------------------------------------- #
 # 单实例 / 心跳
 # --------------------------------------------------------------------------- #
+_lock_fd: int | None = None  # 本进程持有的排他锁 fd；未持有为 None
+_DAEMON_MARK = os.path.join("core", "plugins", "keymouse", "daemon.py")
+
+
 def _read_int(path: str) -> int | None:
     try:
         with open(path, "r", encoding="ascii") as f:
@@ -135,8 +140,73 @@ def _heartbeat_age() -> float | None:
     return max(0.0, time.time() - ts)
 
 
-def is_running() -> bool:
-    """是否有存活的守护进程（PID 存活 + 心跳新鲜；心跳缺失视为刚启动）。"""
+def _open_lock_fd(*, create: bool) -> int | None:
+    path = lock_path()
+    flags = os.O_RDWR
+    if create:
+        flags |= os.O_CREAT
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        except OSError:
+            return None
+    elif not os.path.exists(path):
+        return None
+    try:
+        fd = os.open(path, flags, 0o644)
+    except OSError:
+        return None
+    try:
+        if os.name == "nt":
+            import msvcrt
+            if os.fstat(fd).st_size < 1:
+                os.write(fd, b"0")
+                os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        return None
+    return fd
+
+
+def _unlock_fd(fd: int) -> None:
+    try:
+        if os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+
+
+def _flock_held() -> bool:
+    """是否已有进程持有本数据目录的排他锁。探测后立即释放，不抢锁。"""
+    if _lock_fd is not None:
+        return True
+    if not os.path.exists(lock_path()):
+        return False
+    fd = _open_lock_fd(create=False)
+    if fd is None:
+        # 文件在但抢不到锁：视为仍有实例，避免再拉起一份
+        return True
+    _unlock_fd(fd)
+    return False
+
+
+def _legacy_pid_running() -> bool:
+    """兼容尚未改用文件锁的旧守护进程：PID 存活 + 心跳新鲜。"""
     pid = lock_pid()
     if not pid:
         return False
@@ -149,30 +219,118 @@ def is_running() -> bool:
     return age is None or age <= STALE_SECONDS
 
 
-def _write_pid(path: str) -> None:
+def is_running() -> bool:
+    """是否有存活的守护进程（文件锁，或旧进程的 PID + 心跳）。"""
+    if _flock_held():
+        return True
+    return _legacy_pid_running()
+
+
+def _write_pid_fd(fd: int) -> None:
+    payload = str(os.getpid()).encode("ascii")
     try:
-        with open(path, "w", encoding="ascii") as f:
-            f.write(str(os.getpid()))
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.ftruncate(fd, 0)
+        os.write(fd, payload)
+        os.fsync(fd)
     except OSError:
         pass
 
 
 def _acquire() -> bool:
     """尝试接管单实例锁；已有存活实例返回 False。"""
-    if is_running():
+    global _lock_fd
+    if _lock_fd is not None:
+        return True
+    # 旧进程只写了 PID、没持文件锁：不能抢，避免双开
+    if _legacy_pid_running():
         return False
-    _write_pid(lock_path())
+    fd = _open_lock_fd(create=True)
+    if fd is None:
+        return False
+    _lock_fd = fd
+    _write_pid_fd(fd)
     return True
 
 
 def _release() -> None:
-    if lock_pid() != os.getpid():
+    global _lock_fd
+    if lock_pid() != os.getpid() and _lock_fd is None:
+        return
+    if _lock_fd is not None:
+        _unlock_fd(_lock_fd)
+        _lock_fd = None
+    if lock_pid() not in (None, os.getpid()):
         return
     for path in (lock_path(), heartbeat_path(), stop_path()):
         try:
             os.remove(path)
         except OSError:
             pass
+
+
+def _iter_daemon_pids() -> list[int]:
+    """本机命令行包含本插件 daemon.py 的进程。"""
+    pids: list[int] = []
+    snap = None
+    try:
+        snap = pu.get_process_cmd_snapshot(force=True)
+    except Exception:  # noqa: BLE001
+        snap = None
+    needle = _DAEMON_MARK.replace("\\", "/").lower()
+    if snap:
+        for pid, cmd in snap.items():
+            text = (cmd or "").replace("\\", "/").lower()
+            if needle in text or text.endswith("keymouse/daemon.py"):
+                pids.append(int(pid))
+        return pids
+    # Windows：命令行快照不可用时退回 tasklist 不够精确，只返回锁 PID
+    pid = lock_pid()
+    return [pid] if pid else []
+
+
+def _pid_bound_to_our_store(pid: int) -> bool:
+    """该 PID 是否打开了本数据目录的统计库（区分测试临时目录与生产目录）。"""
+    target = os.path.abspath(os.path.join(
+        app_paths.data_dir(), STATE_DIR_NAME, "stats.db"))
+    try:
+        from core.plugins.keymouse import store as store_mod
+        target = os.path.abspath(store_mod.db_path())
+    except Exception:  # noqa: BLE001
+        pass
+    if os.name == "nt":
+        return pid == lock_pid()
+    try:
+        code, out, _ = pu.run_cmd(["lsof", "-p", str(pid)], timeout=8)
+    except Exception:  # noqa: BLE001
+        return False
+    if code != 0 or not out:
+        return False
+    needle = os.path.abspath(target)
+    for line in out.splitlines():
+        if needle in line:
+            return True
+    return False
+
+
+def reap_orphans(*, include_lock_pid: bool = False) -> list[int]:
+    """结束仍挂在本数据目录统计库上、但不是当前锁持有者的守护进程。"""
+    mine = os.getpid()
+    keeper = lock_pid()
+    killed: list[int] = []
+    for pid in _iter_daemon_pids():
+        if pid == mine:
+            continue
+        if not include_lock_pid and keeper and pid == keeper and _legacy_pid_running():
+            continue
+        if not _pid_bound_to_our_store(pid):
+            continue
+        try:
+            pu.kill_pid(pid)
+            killed.append(pid)
+        except Exception:  # noqa: BLE001
+            pass
+    return killed
 
 
 def _touch_heartbeat() -> None:
@@ -189,10 +347,14 @@ def _touch_heartbeat() -> None:
 # --------------------------------------------------------------------------- #
 def spawn() -> tuple[bool, str]:
     """幂等拉起守护进程（无窗口）。返回 (是否在跑, 提示文本)。"""
+    if os.environ.get("PHPVM_FORBID_DAEMON_SPAWN") == "1":
+        return False, "当前环境禁止拉起键鼠守护进程"
     if not supported():
         return False, "当前平台不支持键盘采集（仅 Windows / macOS）"
     if is_running():
         return True, "键鼠记录已在后台运行"
+    # 锁已失效时先清掉仍挂在本库上的孤儿进程，避免越积越多
+    reap_orphans(include_lock_pid=True)
     perm = permission_state()
     if perm.get("required") and not perm.get("granted"):
         return False, ("需要先在「系统设置 → 隐私与安全性 → 输入监控」中"
@@ -233,6 +395,7 @@ def stop() -> tuple[bool, str]:
     """请求守护进程优雅退出（flush 后自行清理），超时则强杀。"""
     pid = lock_pid()
     if not pid:
+        reap_orphans(include_lock_pid=True)
         _cleanup_state()
         return True, "键鼠记录未在运行"
     if not is_running():
@@ -243,6 +406,7 @@ def stop() -> tuple[bool, str]:
                 time.sleep(0.3)
         except Exception:  # noqa: BLE001
             pass
+        reap_orphans(include_lock_pid=True)
         _cleanup_state()
         return True, "已清理残留的键鼠记录进程"
     try:
@@ -253,6 +417,7 @@ def stop() -> tuple[bool, str]:
     for _ in range(25):  # 最多等 5 秒（守护进程每 1 秒检查一次）
         time.sleep(0.2)
         if not is_running():
+            reap_orphans(include_lock_pid=True)
             _cleanup_state()
             return True, "已停止键鼠记录"
     try:
@@ -260,6 +425,7 @@ def stop() -> tuple[bool, str]:
     except Exception:  # noqa: BLE001
         pass
     time.sleep(0.3)
+    reap_orphans(include_lock_pid=True)
     if not is_running():
         _cleanup_state()
         return True, "已停止键鼠记录"
@@ -327,6 +493,7 @@ def main() -> int:
     last_beat = 0.0
     last_pause_poll = 0.0
     last_config = time.monotonic()
+    last_perm = time.monotonic()
     last_cleanup = time.monotonic() - CLEANUP_INTERVAL  # 启动即清理一次
     last_hook_check = time.monotonic()
     hook_fail_logged = False
@@ -384,6 +551,25 @@ def main() -> int:
                 _log("收到停止请求，准备退出")
                 break
 
+            if mono - last_perm >= HEARTBEAT_INTERVAL:
+                last_perm = mono
+                perm_now = permission_state()
+                if perm_now.get("required") and not perm_now.get("granted"):
+                    tap_on = True
+                    enabled = getattr(collector, "enabled", None)
+                    if callable(enabled):
+                        try:
+                            tap_on = bool(enabled())
+                        except Exception:  # noqa: BLE001
+                            tap_on = False
+                    idle = (not events and
+                            (time.time() - (collector.last_event_ts or 0) > 60))
+                    # tap 已被系统挂起：一个心跳内退出。tap 仍启用但探针失败时，
+                    # 近期有按键则继续记，避免误停仍在工作的旧授权会话。
+                    if (not tap_on) or idle:
+                        _log("未获「输入监控」授权，停止记录")
+                        break
+
             if mono - last_config >= CONFIG_POLL:
                 last_config = mono
                 try:
@@ -395,6 +581,10 @@ def main() -> int:
                         cfg, "keymouse", "retention_days", retention) or 0)
                 except Exception as e:  # noqa: BLE001 - 配置读失败不致命
                     _log(f"读取配置失败（继续记录）：{type(e).__name__}: {e}")
+                try:
+                    writer.checkpoint()
+                except Exception:  # noqa: BLE001
+                    pass
 
             if mono - last_cleanup >= CLEANUP_INTERVAL:
                 last_cleanup = mono

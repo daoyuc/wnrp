@@ -300,14 +300,18 @@ def get_process_cmd_snapshot(force: bool = False) -> dict[int, str] | None:
         return None
     snapshot: dict[int, str] = {}
     for raw in out.splitlines():
-        sp = raw.find(" ")
+        # GNU ps 会把 pid 右对齐并留下前导空格；不能用「第一个字符是空格」当成分隔失败
+        line = raw.strip()
+        if not line:
+            continue
+        sp = line.find(" ")
         if sp <= 0:
             continue
         try:
-            pid = int(raw[:sp].strip())
+            pid = int(line[:sp])
         except ValueError:
             continue
-        cmd = raw[sp:].strip()
+        cmd = line[sp:].strip()
         if cmd:
             snapshot[pid] = cmd
     with _posix_proc_lock:

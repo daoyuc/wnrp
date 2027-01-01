@@ -22,11 +22,6 @@ from core import (
 )
 from core.config import Config
 from core.i18n import t
-from core.mysql_manager import MysqlManager
-from core.nginx_manager import NginxManager
-from core.php_manager import PhpManager
-from core.redis_manager import RedisManager
-from core.vhost_manager import nginx_path, safe_conf_base, valid_domain
 from . import common as c
 from .common import (
     COMMON,
@@ -72,6 +67,13 @@ def _nginx_action(a, r: Result, action: str) -> Result:
     r.say(msg or f"nginx {action} 完成")
     r.say(f"当前状态：{'运行中' if running else '已停止'}"
           + (f"（PID {pids}）" if pids else ""))
+    failed = (
+        (action in ("start", "restart", "reload") and not running)
+        or (action == "stop" and running)
+    )
+    if failed:
+        return r.fail(msg or f"nginx {action} 失败",
+                      action=action, running=running, pids=pids)
     return r
 
 
@@ -242,6 +244,9 @@ def cmd_project_apply(a, r: Result) -> Result:
         project = project_config.load_project(path)
     except project_config.ProjectConfigError as e:
         return r.fail(str(e))
+    from core.mysql_manager import MysqlManager
+    from core.nginx_manager import NginxManager
+    from core.redis_manager import RedisManager
     cfg = c.new_config()
     res = project_config.apply_project(
         project, cfg, c.new_vhost_manager(cfg), _php_manager(cfg),
@@ -335,6 +340,8 @@ def _emit_diag(r: Result, entry, items) -> None:
 
 def _ready_deps(cfg):
     """构造诊断所需的就绪数据（站点 / PHP 版本 / nginx 状态），避免每个站点重复扫描。"""
+    from core.nginx_manager import NginxManager
+    from core.php_manager import PhpManager
     vm = c.new_vhost_manager(cfg)
     pm = PhpManager(cfg)
     pm.scan_versions()
@@ -401,6 +408,7 @@ def _plan_site(a, r: Result):
     if not doms:
         r.fail("请提供 --domain（可多个，空格分隔）")
         return None
+    from core.vhost_manager import nginx_path, safe_conf_base, valid_domain
     bad = [d for d in doms if not valid_domain(d)]
     if bad:
         r.fail("域名不合法：" + "、".join(bad))
@@ -511,13 +519,17 @@ def cmd_site_create(a, r: Result) -> Result:
         if content is None:
             return r.fail((cert_res or {}).get("message", "配置渲染失败"),
                           cert=cert_res or {})
+        blocked = vm.write_blocker()
         r.data = {"dry_run": True, "template": tpl["key"], "domains": doms,
                   "docroot": docroot, "port": port, "php": php_name,
                   "socket": socket, "conf": conf,
                   "path": os.path.join(vm.vhost_dir, conf),
                   "hosts": [d for d in doms if not d.startswith("*.")],
-                  "content": content}
+                  "content": content,
+                  "writable": not bool(blocked)}
         r.say(f"[dry-run] 将写入 {os.path.join(vm.vhost_dir, conf)}")
+        if blocked:
+            r.note(blocked)
         r.say(content)
         return r
 
@@ -1109,9 +1121,13 @@ def cmd_hosts_remove(a, r: Result) -> Result:
 def _site_create_args(p: argparse.ArgumentParser) -> None:
     """site render / create 共用参数。"""
     p.add_argument("--domain", required=True, help="域名，可多个（空格分隔，支持 *.dev 泛解析）")
-    p.add_argument("--root", required=True, help="项目目录（Laravel/ThinkPHP 自动拼 /public）")
+    p.add_argument("--root", required=True,
+                   help="项目目录（Laravel/ThinkPHP/Symfony/CodeIgniter/Slim 自动拼 /public；"
+                        "Yii/Drupal 自动拼 /web）")
     p.add_argument("--template", default="laravel",
-                   help="模板：laravel / wordpress / thinkphp / php / static / spa")
+                   help="模板：laravel / wordpress / thinkphp / php / static / spa / "
+                        "symfony / codeigniter / yii / drupal / hyperf / slim / "
+                        "typecho / zblogphp / emlog")
     p.add_argument("--php", help="PHP 版本名（决定 fastcgi_pass 端口）")
     p.add_argument("--port", help="直接指定 FastCGI 端口（与 --php 二选一）")
     p.add_argument("--no-php", action="store_true", help="不使用 PHP（静态 / 纯前端站点）")

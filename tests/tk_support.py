@@ -17,6 +17,7 @@ import gc
 import os
 import subprocess
 import sys
+import unittest
 
 try:
     import tkinter as tk
@@ -87,6 +88,44 @@ def destroy_root(root) -> None:
         root.destroy()
     except tk.TclError:
         pass
+
+
+def load_module_in_fresh_interpreter(module_name: str):
+    """让 discover 在子进程里跑会创建 MainWindow / Tk 根的模块。
+
+    macOS Aqua 下同一进程里先建过 Tk root，再创建第二个解释器（MainWindow
+    本身就是 Tk()）可能直接 SIGSEGV，unittest discover 表现为退出码 139、
+    后半段用例全部没跑。子进程保证这些模块面对的是干净的 Tcl 解释器。
+    """
+
+    class _FreshInterpreterModuleTest(unittest.TestCase):
+        def test_module_in_fresh_interpreter(self):
+            env = os.environ.copy()
+            env["PHPVM_TK_CHILD"] = "1"
+            env.setdefault("PYTHONFAULTHANDLER", "1")
+            cwd = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            proc = None
+            # Aqua 下偶发 SIGSEGV（-11 / 139）；子进程已隔离，崩溃后再跑一次即可区分真失败
+            for _attempt in range(2):
+                proc = subprocess.run(
+                    [sys.executable, "-m", "unittest", module_name, "-q"],
+                    env=env, cwd=cwd,
+                )
+                if proc.returncode == 0:
+                    break
+                if proc.returncode not in (-11, 139, -5, 133):
+                    break
+            self.assertEqual(proc.returncode, 0, module_name)
+
+    def load_tests(loader, standard_tests, pattern):
+        if os.environ.get("PHPVM_TK_CHILD") == "1":
+            return standard_tests
+        suite = unittest.TestSuite()
+        suite.addTest(_FreshInterpreterModuleTest(
+            "test_module_in_fresh_interpreter"))
+        return suite
+
+    return load_tests
 
 
 @contextlib.contextmanager

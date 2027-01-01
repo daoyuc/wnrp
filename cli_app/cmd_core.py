@@ -1,26 +1,17 @@
 # -*- coding: utf-8 -*-
 """核心系统命令：version / env / schema / config / overview / monitor / services / update / module。"""
 import json
+import os
 import sys
 
 from core import (
     app_paths,
     config as config_mod,
     modules,
-    overview,
-    resource_monitor,
-    systemd_service,
-    updater,
     version,
 )
 from core.config import Config, WNRP_ROOT
 from core.i18n import t
-from core.mysql_manager import MysqlManager
-from core.nginx_manager import NginxManager
-from core.php_manager import PhpManager
-from core.redis_manager import RedisManager
-from core.service_group import PHP_SCOPES, scope_label
-from core.vhost_manager import VhostManager
 from . import common as c
 from .common import (
     COMMON,
@@ -38,13 +29,18 @@ from .common import (
 )
 
 
+def _updater():
+    from core import updater
+    return updater
+
+
 def cmd_version(a, r: Result) -> Result:
     data = {
         "app_name": version.APP_NAME,
         "app_display_name": version.APP_DISPLAY_NAME,
         "app_version": version.version(),
         "app_id": version.APP_ID,
-        "platform": updater.platform_key(),
+        "platform": version.platform_key(),
         "python": sys.version.split()[0],
         "executable": sys.executable,
         "env_root": WNRP_ROOT,
@@ -52,8 +48,8 @@ def cmd_version(a, r: Result) -> Result:
         "data_dir": app_paths.data_dir(),
         "config_path": config_mod.default_config_path(),
         "installed_bundle": app_paths.is_installed_bundle(),
-        "auto_update_supported": updater.supports_auto_update(),
-        "updates_dir": updater.updates_dir(),
+        "auto_update_supported": _updater().supports_auto_update(),
+        "updates_dir": _updater().updates_dir(),
         "repo": version.GITHUB_REPO,
         "release_page": version.RELEASES_PAGE.format(repo=version.GITHUB_REPO),
     }
@@ -71,7 +67,7 @@ def cmd_env(a, r: Result) -> Result:
     pm = _php_manager(cfg, refresh=True, fast=True)
     data = {
         "app_version": version.version(),
-        "platform": updater.platform_key(),
+        "platform": version.platform_key(),
         "env_root": WNRP_ROOT,
         "data_dir": app_paths.data_dir(),
         "config_path": config_mod.default_config_path(),
@@ -80,9 +76,11 @@ def cmd_env(a, r: Result) -> Result:
         "php": [_php_dict(v) for v in pm.versions],
     }
     if modules.is_enabled("redis", cfg):
+        from core.redis_manager import RedisManager
         redis_mgr = RedisManager(config=cfg)
         data["redis"] = [_redis_dict(i, redis_mgr) for i in redis_mgr.refresh_instances()]
     if modules.is_enabled("mysql", cfg):
+        from core.mysql_manager import MysqlManager
         mysql_mgr = MysqlManager(config=cfg)
         data["mysql"] = [_mysql_dict(i, mysql_mgr) for i in mysql_mgr.instances]
     r.data = data
@@ -195,6 +193,7 @@ def cmd_config_set(a, r: Result) -> Result:
         cfg.set_port(name, port)
         r.data = {"key": a.key, "value": port, "old": old}
         r.say(f"已设置 ports.{name} = {port}（原 {old}）")
+        from core.vhost_manager import VhostManager
         vm = VhostManager(cfg)
         hits = vm.entries_with_port(old) if old != port else []
         if hits:
@@ -205,6 +204,12 @@ def cmd_config_set(a, r: Result) -> Result:
     key = parts[-1]
     if key not in config_mod.DEFAULT_SETTINGS:
         return r.fail("未知设置键：" + key, available=sorted(config_mod.DEFAULT_SETTINGS))
+    if key == "lang":
+        from core.i18n import available_languages
+        langs = available_languages()
+        if value is not None and value not in langs:
+            return r.fail(t("语言代码不合法：{code}", code=value),
+                          available=sorted(langs))
     if a.dry_run:
         r.data = {"dry_run": True, "key": a.key, "value": value,
                   "old": cfg.get_setting(key)}
@@ -221,11 +226,16 @@ def cmd_config_set(a, r: Result) -> Result:
 
 def cmd_overview_summary(a, r: Result) -> Result:
     cfg = c.new_config()
+    from core.mysql_manager import MysqlManager
+    from core.nginx_manager import NginxManager
+    from core.redis_manager import RedisManager
+    from core.vhost_manager import VhostManager
     nginx = NginxManager(cfg)
     php = _php_manager(cfg)
     redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
     mysql = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
     vhost = VhostManager(cfg)
+    from core import overview
     ov = overview.build_overview(cfg, php, nginx, redis, mysql, vhost)
     r.data = ov.to_dict()
     r.say(t("总览摘要："))
@@ -250,10 +260,14 @@ def cmd_overview_summary(a, r: Result) -> Result:
 # --------------------------------------------------------------------------- #
 def cmd_monitor_snapshot(a, r: Result) -> Result:
     cfg = c.new_config()
+    from core.mysql_manager import MysqlManager
+    from core.nginx_manager import NginxManager
+    from core.redis_manager import RedisManager
     nginx = NginxManager(cfg)
     php = _php_manager(cfg)
     redis = RedisManager(config=cfg) if modules.is_enabled("redis", cfg) else None
     mysql = MysqlManager(config=cfg) if modules.is_enabled("mysql", cfg) else None
+    from core import resource_monitor
     data = resource_monitor.collect_service_metrics(
         cfg, php, nginx, redis, mysql)
     r.data = data
@@ -280,6 +294,7 @@ def _php_scope_arg(raw: str | None) -> tuple[str, list[str] | None]:
     「按 PHP 页勾选」，名单取自 settings.autostart_php_versions）；给出的是
     版本名（如 php82,php85）时 scope 回落 "all"、由 names 精确指定（未知版本名只告警）。
     """
+    from core.service_group import PHP_SCOPES
     text = (raw or "").strip()
     if not text:
         return "all", None
@@ -300,6 +315,7 @@ def cmd_services_start(a, r: Result) -> Result:
                   "php_names": [v.name for v in targets],
                   "php_skipped": [v.name for v in skipped]}
         r.say("[dry-run] 将按顺序启动 PHP → Redis → MySQL → Nginx")
+        from core.service_group import scope_label
         r.say(f"PHP（{scope_label(scope)}）："
               + ("、".join(v.name for v in targets) or "（无）"))
         if skipped:
@@ -308,11 +324,45 @@ def cmd_services_start(a, r: Result) -> Result:
     msg = group.start_all(php_scope=scope, php_names=names)
     r.data = {"action": "start_all", "php_scope": scope, "message": msg}
     r.say(msg)
+    down = _services_still_down(cfg, scope, names)
+    if down:
+        return r.fail(msg, action="start_all", php_scope=scope, down=down)
     return r
+
+
+def _services_still_down(cfg, scope, names) -> list[str]:
+    """start-all 之后仍未运行的服务名。缺省安装的组件才检查。"""
+    down: list[str] = []
+    try:
+        group = _service_group(cfg)
+        targets, _skipped = group.php_targets(scope, names)
+        for v in targets:
+            running, _pid = group.php_mgr.get_status(v)
+            if not running:
+                down.append(v.name)
+        if group.redis_mgr is not None:
+            for inst in group.redis_mgr.refresh_instances():
+                running, _pids = group.redis_mgr.get_status(inst)
+                if not running:
+                    down.append(inst.name)
+        if group.mysql_mgr is not None:
+            for inst in group.mysql_mgr.instances or []:
+                running, _pids = group.mysql_mgr.get_status(inst)
+                if not running:
+                    down.append(getattr(inst, "name", "mysql"))
+        ng = group.nginx_mgr
+        if ng is not None and os.path.exists(getattr(ng, "exe", "") or ""):
+            running, _pids = ng.get_status()
+            if not running:
+                down.append("nginx")
+    except Exception:  # noqa: BLE001 —— 状态复核失败时不掩盖原始启动摘要
+        return down
+    return down
 
 
 def cmd_services_systemd_status(a, r: Result) -> Result:
     cfg = c.new_config()
+    from core import systemd_service
     if a.refresh:
         systemd_service.invalidate_cache()
     data = systemd_service.report(cfg)
@@ -340,6 +390,7 @@ def cmd_services_stop(a, r: Result) -> Result:
 
 
 def cmd_update_check(a, r: Result) -> Result:
+    updater = _updater()
     try:
         rel = updater.check_update()
     except Exception as e:  # noqa: BLE001 —— 网络类异常统一收敛
@@ -364,6 +415,7 @@ def cmd_update_check(a, r: Result) -> Result:
 
 
 def cmd_update_download(a, r: Result) -> Result:
+    updater = _updater()
     try:
         rel = updater.check_update()
     except Exception as e:  # noqa: BLE001

@@ -9,6 +9,7 @@
 
 ```
 python/phpvm.bat 启动
+ ├─ 注入 vendor（macOS 安装包优先 vendor-arm64 / vendor-x86_64，否则 vendor/）
  ├─ _install_excepthook()                     未捕获异常 → run_log.error + traceback
  ├─ 单实例：Win CreateMutexW / posix socket 锁
  │    └─ 已存在实例且 PHPVM_RESTART≠1 → 弹框提示 + 写 warn 日志 → 退出
@@ -18,7 +19,7 @@ python/phpvm.bat 启动
  ├─ _enable_high_dpi()                       必须在创建 Tk 根窗口之前
  ├─ 按 modules.is_enabled() 决定是否实例化 Redis / MySQL manager（停用则不 import）
  ├─ MainWindow(...)  ← 建窗口 → _build() → 8s 轮询 _tick() → 托盘 → 启动静默检查更新
- │     ├─ _build() 只构造「上次停留的那页」；其余页面登记为 LazyPage 占位，
+ │     ├─ _build() 只构造「上次停留的那页」；其余页面（含邮件、设置、关于）登记为 LazyPage 占位，
  │     │    首次点开才构造（面板 __init__ 里的首次加载随之推迟，见 ADR 33）
  │     ├─ _build() 末尾按 plugins.enabled_specs() 登记插件页签（同样惰性，见流程 8）
  │     ├─ after(1200ms) _refresh_nav_states()：worker 扫 PHP 版本 + 各服务状态
@@ -66,7 +67,7 @@ ServiceGroup.start_all(php_scope=…)
 
 ```
 第1步 域名 + 项目目录 + PHP 版本（→ 决定 fastcgi_pass 端口）
-第2步 选模板（Laravel/WordPress/ThinkPHP/通用/静态/SPA）+ 实时预览；可选启用 HTTPS
+第2步 选模板（Laravel/WordPress/ThinkPHP/Symfony/CodeIgniter/Yii/Drupal/Hyperf/Slim/通用/静态/SPA/Typecho/Z-BlogPHP/emlog）+ 实时预览；可选启用 HTTPS
 第3步 hosts 映射预览（已映射跳过 / 指向其它 IP 不覆盖）
 第4步 确认创建 → 执行编排（create_site，步骤顺序固定）：
   ① [可选] 生成证书到 <nginx>/SSL/（mkcert 优先，openssl 自签兜底）
@@ -142,15 +143,22 @@ NginxManager.mode == "system"（PATH 上的发行版 nginx）
        其它：  available=<prefix>/vhost（与开发机一致）
 
 site create / write_vhost
+  → 先检查 available_dir（Debian 另查 enabled_dir）是否可写；不可写则说明当前用户、路径与所需写权限
+  → `site create --dry-run` 仍返回将写入的配置，目录不可写时把同一说明放进 warnings
   → 写入 available_dir/<name>.conf
   → Debian：ensure_enabled_link（相对 symlink → sites-enabled）
   → include_status：认 sites-enabled / conf.d 为已覆盖
   → 发行版布局未覆盖时 ensure_include **只报告、不改** nginx.conf
+  → `nginx -t`：非 root 时 pid / 日志 / 特权端口的 Permission denied
+     在语法已通过的前提下不视为配置失败（ADR 53）
 
 PhpManager.scan_versions 额外扫 /usr/sbin/php-fpm*
   → backend=fpm + socket=/run/php/phpX.Y-fpm.sock
   → 建站 / site php：fastcgi_pass unix:…（优先于 TCP 端口）
-  → start：无 systemd unit 则拒绝进程直管（提示配 service_units）
+  → 无 systemd 时，FPM 是否在跑看 php-fpm 进程，不看 config.ports 的 TCP 端口
+  → php check：FPM 用 php-fpm -v/-m，配置加载用同系列 CLI php -c php.ini -r
+  → 扩展列表读 conf.d / mods-available；不改发行版 mods
+  → start / stop：无 systemd unit 则拒绝进程直管（systemd 未运行时说明当前状态）
 ```
 
 **边界**：不是宝塔克隆 —— 不做 FTP / 防火墙 / cron / 一键装栈；远端继续走 SSH（ADR 24）。
@@ -290,7 +298,7 @@ CLI 等价：`python3 cli.py site sync-port --old 9082 --new 9083 --reload`。
  ├─ 主窗口 _build() 末尾：按 enabled_specs(config) 延迟 import ui/plugins/*_panel.py
  │    └─ 面板进 _plugin_panels + _refresh_panels()（定时刷新 / 主题重绘）
  ├─ after(2600ms) ensure_backgrounds(config) → keymouse.ensure_daemon()
- │    └─ daemon.spawn()：pythonw + CREATE_NO_WINDOW；daemon.lock(PID) + daemon.heartbeat 判活，幂等
+ │    └─ daemon.spawn()：pythonw + CREATE_NO_WINDOW；daemon.lock 排他文件锁判活（兼容旧 PID+心跳），幂等；测试进程设 `PHPVM_FORBID_DAEMON_SPAWN=1` 禁止真拉起
  └─ 关闭主窗口：不杀守护进程，记录继续
 
 采集（独立进程，Windows / macOS）
@@ -304,8 +312,10 @@ CLI 等价：`python3 cli.py site sync-port --old 9082 --new 9083 --reload`。
    ├─ 过滤 LLKHF_INJECTED 注入事件；只计「抬起→按下」跳变（排除长按自动重复）
    └─ 主循环每 2s / 攒够 600 事件：内存聚合 → 一个事务 upsert
         key_day(day,vk,count) + typing_minute(ts_minute,presses,peak_kpm)（WAL）
+        配置检查周期（≤60s）对 stats.db 做 WAL checkpoint，避免 -wal 长期大于主库
  暂停：写 <数据目录>/plugins/keymouse/paused（≤1s 生效，flush 后停钩子）
  停止：写 daemon.stop；停用插件：下一轮配置检查（≤60s）自行 flush 并退出
+ 权限：每心跳复核「输入监控」；tap 被挂起则立即 flush 退出。探针未授权但 tap 仍启用时，超过 60 秒无按键也退出
  钩子看护：每 5s 检查、每 60s 重装一次（句柄丢失立即重装、正在打字时推迟），
            兜住回调超时被系统静默移除的低层钩子；失败只在状态翻转时记一条日志
  保留期：默认 730 天，每 24h 清理一次
@@ -364,7 +374,7 @@ CLI 等价：`python3 cli.py site sync-port --old 9082 --new 9083 --reload`。
  ├─ sites()：VhostManager().scan() → 每个 server_name 展开为域名
  │    ├─ 跳过 *.x 泛解析、`_` 默认 server、非法域名、已禁用站点（.conf.disabled）
  │    └─ 去重 + 按域名排序 → http(s)://<domain>/
- ├─ probe(url, timeout=5)
+ ├─ probe(url, timeout=2)
  │    ├─ http.client 直连（不经系统代理），connect → GET /（UA 固定、Connection: close）
  │    ├─ 不跟随重定向：3xx 原样记 status + Location
  │    ├─ 响应体最多读 64 KB 用于计数，读完立即 close
@@ -417,7 +427,37 @@ CLI 对应 `health sites` / `health probe --domain <substr> --scheme https`。
 CLI 对应 `repos list --only <substr>` / `repos show <name> --files 20`。
 
 **失败分支**：安全软件拦截全局键盘钩子 → 守护进程写 `daemon.log` 并退出，面板显示「后台未运行」+ 诊断提示；
-插件面板导入失败 → warn + 跳过该导航项；非 Windows → `supported()` 为 False，页面显示「当前平台不支持采集」而非报错。
+插件面板导入失败 → warn + 跳过该导航项；Linux 上 `supported()` 为 False，页面显示「当前平台不支持采集」而非报错。
+
+**TALL / SPA 四个只读插件**（ADR 55）同样无后台进程。站点清单共用 `core/plugins/vhost_sites.py`：
+域名只来自 vhost `server_name`；项目根看文档根本身及其上一级的 `artisan` / `composer.json` /
+`package.json` / `vite.config.*`，文档根名为 `public` / `site-dist` / `dist` / `build` / `html`
+时优先上溯；不读 `.phpvm.json`。面板共用 `ui/plugins/scan_table.py`；
+`self.shell = ScanTable(...)` 完成后再 `refresh()`，否则构造失败会被惰性页工厂吞掉，右侧变成空白页。
+
+```
+front report
+ ├─ public/hot 存在且回环端口在听 → vite_dev
+ ├─ hot 还在但端口没听 → vite_stale
+ ├─ Vite / Mix 清单，或 SPA dist 只有 index.html → built
+ └─ 有 vite / mix 工程却没有产物 → missing_assets
+
+pwa report
+ ├─ 文档根出现白名单 manifest / SW 才列入
+ ├─ GET 只打「vhost 域名 + 该文件名」，不跟随重定向、不走系统代理
+ └─ HTTP 且域名不是 localhost / 127.0.0.1 / ::1 → insecure_context；SW 被长缓存 → worker_cached
+
+workers list
+ └─ 只读 ps / lsof（Windows 用 CIM）找 artisan queue|schedule|horizon
+      按 cwd 或命令行里的项目路径挂到带 artisan 的站点；不启停进程
+
+spa report
+ └─ 无 PHP、有 index.html 的站点：产物目录先收到项目目录，再按同项目 / 路径包含 / www.|api. 域名配对
+      再读 vhost 是否有 location /api 与 proxy_pass；不改配置
+```
+
+CLI 对应 `front report` / `pwa report [--scheme https]` / `workers list` / `spa report`。
+
 **隐私**：只落 vkCode 与时间戳，不记录字符 / 输入文本 / 窗口标题 / 剪贴板，数据仅在本机且不上传。
 **排查现场**：`<数据目录>/plugins/keymouse/daemon.log` 是守护进程自己的日志（不写共享 `run_log.log`，避免多进程追加截断）。
 
@@ -541,7 +581,7 @@ CLI 可先 `--dry-run`。GUI 嵌在 `SshPanel` Notebook，切主机不自动连�
 | 改配置没生效 | php.ini 类需重启该版本；nginx 类需 reload；模块改动在设置页点「立即重启」；语言切换对话框可选立即重启 |
 | php-cgi 反复崩溃 | 崩溃详情对话框 + `recover_history.json`；Windows 事件查看器；本机 php85 记得 JIT 必须关闭 |
 | CLI 行为与界面不一致 | 先 `python3 cli.py schema --json` 核对参数契约（文档只写典型用法） |
-| SSH 提示「缺少依赖 paramiko」 | 开发态 `pip install -r requirements.txt`；安装包看 `<包目录>/vendor/paramiko` 是否存在（vendor 装失败构建日志里有 warn），或就地 `pip install -r requirements.txt`（流程 9） |
+| SSH 提示「缺少依赖 paramiko」 | 开发态 `pip install -r requirements.txt`；安装包看 `<包目录>/vendor/paramiko` 以及 macOS 的 `vendor-arm64` / `vendor-x86_64` 是否存在（vendor 装失败构建日志里有 warn），或就地 `pip install -r requirements.txt`（流程 9） |
 | SSH 首次连接被拒 / 指纹变了 | 面板弹窗确认指纹（或 `--trust-host`）后写入 `ssh_known_hosts`；指纹变化需先手工删掉该行再确认 |
 | SSH 连上但远端执行没输出 | 看 `exit_status` 与 `stderr`（`exit_status=-1` 表示超时被截断）；`truncated=true` 说明超过 256 KB 上限 |
 | 键鼠统计一直显示「后台未运行」 | `<数据目录>/plugins/keymouse/daemon.log`（钩子是否被安全软件拦截）→ `daemon.lock` 的 PID 与 `daemon.heartbeat` 是否新鲜 → 设置页是否启用了「键鼠统计」模块（流程 8） |

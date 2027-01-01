@@ -17,7 +17,9 @@ class DaemonStateTest(unittest.TestCase):
                                   return_value=self._tmp.name)
         patch.start()
         self.addCleanup(patch.stop)
+        daemon._release()
         daemon._cleanup_state()
+        self.addCleanup(daemon._release)
 
     def _write(self, path: str, text: str) -> None:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -55,6 +57,37 @@ class DaemonStateTest(unittest.TestCase):
         self._write(daemon.lock_path(), "999999")
         self._write(daemon.heartbeat_path(), str(int(time.time())))
         self.assertFalse(daemon.is_running())
+
+    def test_acquire_is_exclusive(self):
+        self.assertTrue(daemon._acquire())
+        self.assertTrue(daemon.is_running())
+        # 同一进程再次 acquire 视为已持有
+        self.assertTrue(daemon._acquire())
+        daemon._release()
+        self.assertFalse(daemon.is_running())
+
+    def test_spawn_forbidden_in_tests(self):
+        with mock.patch.dict(os.environ, {"PHPVM_FORBID_DAEMON_SPAWN": "1"}):
+            ok, msg = daemon.spawn()
+        self.assertFalse(ok)
+        self.assertIn("禁止", msg)
+
+    def test_spawn_refuses_without_permission(self):
+        with mock.patch.dict(os.environ, {"PHPVM_FORBID_DAEMON_SPAWN": "0"}), \
+                mock.patch.object(daemon, "supported", return_value=True), \
+                mock.patch.object(daemon, "is_running", return_value=False), \
+                mock.patch.object(daemon, "reap_orphans", return_value=[]), \
+                mock.patch.object(daemon, "permission_state",
+                                  return_value={"required": True, "granted": False}):
+            ok, msg = daemon.spawn()
+        self.assertFalse(ok)
+        self.assertIn("输入监控", msg)
+
+    def test_main_exits_when_permission_missing(self):
+        with mock.patch.object(daemon, "supported", return_value=True), \
+                mock.patch.object(daemon, "permission_state",
+                                  return_value={"required": True, "granted": False}):
+            self.assertEqual(daemon.main(), 6)
 
     def test_cleanup_state_removes_files(self):
         self._write(daemon.lock_path(), "1")

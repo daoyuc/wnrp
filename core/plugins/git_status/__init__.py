@@ -15,7 +15,6 @@
 import sys
 
 from ..base import PluginSpec
-from . import repos
 
 MANIFEST = PluginSpec(
     key="git_status",
@@ -34,3 +33,10 @@ def supported(platform: str = "") -> bool:
 
 
 __all__ = ["MANIFEST", "supported", "repos"]
+
+
+def __getattr__(name: str):
+    if name == "repos":
+        import importlib
+        return importlib.import_module(__name__ + ".repos")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

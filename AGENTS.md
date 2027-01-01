@@ -51,7 +51,7 @@ python3 cli.py mcp serve      # stdio + JSON-RPC 2.0，供 Claude / Cursor 等 M
 - **写 hosts 必须显式 `--hosts`**（会触发系统授权弹窗，无 TTY 时可能失败）。
 - **不要编辑 `ui/` 下代码来做自动化**；也不要在脚本里 import `ui/*`（会拉起 tkinter）。
 - 所有写入自动备份 `.bak`；`nginx -t` 失败会自动回滚并置 `rolled_back: true`。
-- 不要提交运行期文件：`config.json`、`recover_history.json`、`crash_watchdog.*`、`run_log.log*`、`updates/`、`dist/`、`plugins/`（键鼠统计的 `stats.db` / `daemon.*`）、`ssh_hosts.json*` 与 `ssh_known_hosts*`（SSH 凭据与指纹，本机私有）、`db_connections.json*` 与 `db_audit/`（数据库连接凭据与写操作审计，本机私有，ADR 28）。
+- 不要提交运行期文件：`config.json`、`recover_history.json`、`crash_watchdog.*`、`run_log.log*`、`updates/`、`dist/`、`plugins/`（键鼠统计的 `stats.db` / `daemon.*`）、`ssh_hosts.json*` 与 `ssh_known_hosts*`（SSH 凭据与指纹，本机私有）、`db_connections.json*` 与 `db_audit/`（数据库连接凭据与写操作审计，本机私有，ADR 28）、`php_version_cache.json`（PHP 版本探测缓存）。
 - **SSH 凭据纪律**：密码 / 私钥口令只能经 `--password-stdin` / `--passphrase-stdin` 或面板输入，**任何情况下都不要拼进命令行**（会进进程列表与历史）；交互式终端只拼 `ssh -p/-i user@host` 外加客户端保活 `-o ServerAliveInterval/ServerAliveCountMax`（`ssh_manager.SSH_KEEPALIVE_OPTIONS`），Windows 下优先 `wt.exe`（argv 逐项传入），没装才回退 cmd；首次连接必须显式确认指纹（`--trust-host`），不要为了「跑通」改成静默信任。**保存与连通性无关**：`ssh host add/update` 与面板「确定」都只做本地字段校验，密码 / 私钥可暂缺（`data.host.credential_ready=false` 且 `notes` 有提示），不要为了存进去而编造凭据，也不要给保存路径加连通性校验。私钥留空会自动填 `~/.ssh` 里的 `id_ed25519`/`id_ecdsa`/`id_rsa`/`id_dsa`（`ssh_store.default_key_path()`，目录可用 `PHPVM_SSH_KEY_DIR` 覆盖）——这是「表单默认值」，填的是具体路径、用户可见可改，**不要**以此为由打开 ssh-agent 或自动尝试其它密钥。预置命令片段（`ssh_store.builtin_snippets()`）**只许放只读探测命令**：不提权、不带 `sudo`、不改远端状态、输出必须截断；是否已播种看 `settings.ssh_snippets_builtin`（用户删掉的片段不能因重启复活），别手工把该值改回 0 来「补回」内置片段。系统概览（`core/ssh_overview`）同样只跑只读采集脚本（读 `/proc` + `df`），**不装 agent、不开端口、不写远端、不存历史**——想要实时刷新就再点一次「刷新状态」，不要为了「自动刷新」在远端放常驻进程或在本机加轮询连接（与零驻留纪律冲突，见 ADR 24 ⑦）。
 - **磁盘配额 P2a 只读**：`core/disk_quota.py` 只调 helper 的 `disk-probe` / `disk-show`，**不 chattr、不 setquota、不改 `/etc/projid`、不碰 fstab**；docroot 必须在 `settings.disk_quota_root` 下，默认 `disk_quota_backend=off`。不支持 project quota 时明确报「需运维改 /etc/fstab 并 remount」，不静默降级、不自动改挂载（ADR 32）。
 - **cgroup 硬限制只走极窄 helper**：`core/quota_hard.py` 固定用 `sudo -n <helper>`（**非交互、绝不 `-S`/`--stdin`、绝不等待密码**）；helper 是独立的 `tools/phpvm_quota_helper.py`，unit 名白名单、只调 `systemctl set-property|reset-property|show`。站点 unit **必须**显式写在 `settings.quota_units`，phpvm 不创建 unit、不改 sudoers、不以 root 跑整个程序；默认 `settings.quota_backend=soft`。硬限制失败只报告，不回滚已写好的 nginx 软限制（ADR 31）。
@@ -72,7 +72,7 @@ python3 cli.py mcp serve      # stdio + JSON-RPC 2.0，供 Claude / Cursor 等 M
 ```bash
 # 建站（推荐：先预览再落盘）
 python3 cli.py site create --domain app.test --root ~/wnrp/www/app \
-    --template laravel --php php82 --dry-run
+    --template laravel --php php82 --dry-run   # 目录不可写时仍成功，warnings 说明当前用户与路径
 python3 cli.py site create --domain app.test --root ~/wnrp/www/app \
     --template laravel --php php82 --hosts          # 写 vhost → 补 include → nginx -t → hosts → 重载
 
@@ -108,6 +108,14 @@ python3 cli.py hosts restore --yes
 python3 cli.py config get settings.theme
 python3 cli.py config set settings.theme dark
 
+# 语言包（内置 5 种语言；es / pt_BR / de / fr 为可下载语言包；写操作先 --dry-run，卸载需 --yes）
+python3 cli.py langpack list --json
+python3 cli.py langpack list --remote --json
+python3 cli.py langpack install es --dry-run
+python3 cli.py langpack install es
+python3 cli.py langpack update --dry-run
+python3 cli.py langpack remove es --yes --dry-run
+
 # 服务编排（--php 决定启动哪些 PHP：newest|used|active|custom|all|<版本名列表>，默认 all）
 python3 cli.py services start-all        # PHP → Redis → MySQL → Nginx
 python3 cli.py services start-all --php newest   # 只启动版本号最新的 PHP（开机自启的默认策略）
@@ -133,6 +141,10 @@ python3 cli.py insights report --file access.log --errors --json   # 只读 ngin
 python3 cli.py health sites --json                                  # 只列 vhost 域名，不发起请求
 python3 cli.py health probe --domain gmlbm --json                   # 只读 GET /，不跟随重定向
 python3 cli.py repos list --json                                    # 只读 git status / log，不 fetch
+python3 cli.py front report --json                                  # 只读 Vite / 构建产物，不启动 npm
+python3 cli.py pwa report --json                                    # 只探测 vhost 域名上已有的 manifest / SW
+python3 cli.py workers list --json                                  # 只读 queue / schedule 进程，不启停
+python3 cli.py spa report --json                                    # 只读 SPA 与 /api 反代，不改 vhost
 python3 cli.py repos show phpvm --files 10 --json                   # 单仓库详情与变更文件
 python3 cli.py launcher add --label "Dev server" --command "php -S 127.0.0.1:8000" --dry-run --json
 python3 cli.py launcher open --project demo --id php-v --dry-run --json
@@ -209,11 +221,12 @@ python3 cli.py nginx test                # 任何改配置后都建议先跑
 - `cli.py` + `cli_app/` 命令行薄入口与领域命令包（`common` / `cmd_{core,php,web,data,ssh,plugins}`），每个领域内处理器与 argparse 参数注册就近共置，绝不 import `ui/*`
 - `docs/` 开发者文档体系（`docs/README.md` 导航、`ARCHITECTURE.md` 架构与横切铁律、`MODULES.md` 能力→落点对照、`FLOWS.md` 关键流程、`GOVERNANCE.md` 架构治理台账）——改代码后按 `docs/README.md` 的维护规则同步文档
 - `core/` 服务层（nginx / php / redis / mysql / vhost / hosts / sqlite / updater / modules …），CLI 与 GUI 共用
+  - 多语言资源：`core/i18n.py`（内置 5 种 + 已安装语言包发现/加载）、`core/langpack_store.py`（已安装包存储，单独拆出避免循环依赖）、`core/langpacks.py`（目录/下载/SHA-256 校验/安装更新卸载）；内置词条在 `i18n/<lang>/`，可下载语言包源文件在 `langpacks/`（运行期安装到 `<数据目录>/langpacks/installed/`）
   - 建站流程只有一个实现：`core/site_service.py`（证书 → 写 vhost → 补 include → `nginx -t` → hosts → 重载 + 回滚），CLI 与 GUI 向导都调它
   - 文件安全落盘统一走 `core/file_backup.py`（写配置前必 `.bak`，私有文件权限 `set_secret_permissions`，原子 JSON 写 `atomic_write_json`）
   - SSH 管理：`core/ssh_store.py`（主机凭据 + 片段持久化，不碰 paramiko）与 `core/ssh_manager.py`（paramiko 传输，函数内导入），面板 `ui/ssh_panel.py`；凭据在 `ssh_hosts.json`（0600），片段在 `settings.ssh_snippets`
   - 数据库连接 / 只读浏览：`core/db/`（`store` / `audit` / `mysql_cli` / `sqlite_file` / `facade`），面板 `ui/db_panel.py`（模块 key=`db`，须进 `_refresh_panels()`），CLI `db` 分组；凭据在 `db_connections.json`（0600），审计在 `db_audit/`；读写模式按连接开启（`access_mode`，默认 `readonly`，ADR 47）：语句分类在 `sql_guard.py`，行级构造在 `writes.py`，写入唯一入口 `facade._run_write`（先 `audit.append(pending)` 再执行，ADR 28）；面板行编辑 / 写确认在 `db_panel.py`，读写徽标在 `db_editor.py`
-  - `core/plugins/` 插件注册表与内置插件（声明式 `MANIFEST`，只声明面板路径、不 import `ui/*`）；运行期数据在 `<数据目录>/plugins/keymouse/`，不入库
+  - `core/plugins/` 插件注册表与内置插件（声明式 `MANIFEST`，只声明面板路径、不 import `ui/*`）；运行期数据在 `<数据目录>/plugins/keymouse/`，不入库。TALL / SPA 只读检查见 `front_dev` / `pwa_ready` / `laravel_workers` / `spa_pair`（ADR 55）：不启动 Vite / 队列，不改 vhost，探测地址只来自 `server_name`
 - `ui/plugins/` 插件面板（由主窗口延迟导入）：新增面板必须实现 `auto_refresh()` / `refresh_theme()`，`core` 不得反向依赖它
 - `tests/` 单元测试（标准库 unittest）：`python -m unittest discover -s tests -t .`；其中 `tests/test_architecture.py` 守护分层/无环 DAG/`DEFAULT_SETTINGS`/基础设施单一权威源/UI 与 CLI 契约，`tests/test_docs.py` 守护文档（链接 / 引用的代码路径 / `docs/CLI.md` 与代码一致性 / Markdown 表格列数），`tests/test_main_window_smoke.py` 真建一次主窗口（守 GUI 启动崩溃，无显示环境自动跳过）；`tests/test_regression_guard.py` 字节码级检查所有模块引用的全局名都可解析（守漏导入，如 `IS_WIN`），并含变异自检；`tests/test_plugin_smoke.py` 校验每个插件的 MANIFEST / 面板 / 后台入口可解析；Tk 测试统一用 `tests/tk_support.py`（`has_display` / `new_root` / `destroy_root` / `gc_paused`），新增 Tk 测试不要再手写 root 生命周期
 - `docs/` 的 `CLI.md` 由 `_docs_cli.py` 从 `cli.py` 的 argparse 结构生成（**勿手改**）：改完命令跑 `python3 _docs_cli.py`，或用 `python3 _docs_cli.py --check` 单独校验

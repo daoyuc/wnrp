@@ -5,6 +5,7 @@
 - 「在线安装」页：Redis / Xdebug / ImageMagick / Swoole / Memcached，
   按本机 PHP 版本 + NTS/TS + 架构自动匹配 PECL / xdebug.org 最新构建。
 """
+import os
 import queue
 import threading
 import time
@@ -140,10 +141,7 @@ class ExtensionDialog(tk.Toplevel):
     def _load(self) -> None:
         def worker():
             try:
-                infos = ext_mod.scan_ext_dir(self.version.dir)
-                enabled = ext_mod.read_enabled_exts(self.version.ini)
-                for info in infos:
-                    info.enabled = info.key in enabled
+                infos = ext_mod.list_local_extensions(self.version.dir, self.version.ini)
                 rt = ext_mod.detect_runtime(self.version.dir)
                 self._queue.put(("loaded", (infos, rt)))
             except Exception as e:  # noqa: BLE001
@@ -191,7 +189,8 @@ class ExtensionDialog(tk.Toplevel):
         self._render_local(infos)
         self._render_online(infos, rt)
 
-        ext_dir = f"{self.version.dir}\\ext"
+        ext_dir = (ext_mod.debian_mods_dir(self.version.ini)
+                   or os.path.join(self.version.dir, "ext"))
         n_enabled = ext_mod.read_enabled_exts(self.version.ini).__len__()
         rt_txt = f"{rt.series} · {rt.ts.upper()} · {rt.arch}" if rt.series else t("版本信息未知")
         self.sub_label.configure(
@@ -270,6 +269,10 @@ class ExtensionDialog(tk.Toplevel):
         disable = enabled - wanted
         if not enable and not disable:
             messagebox.showinfo(t("提示"), t("没有需要保存的变更。"), parent=self)
+            return
+        if ext_mod.debian_mods_dir(self.version.ini):
+            messagebox.showinfo(t("提示"), ext_mod.debian_extension_message(self.version.ini),
+                                parent=self)
             return
         self._busy = True
         self.btn_save.configure(state="disabled")

@@ -14,7 +14,6 @@
 import sys
 
 from ..base import PluginSpec
-from . import probe
 
 MANIFEST = PluginSpec(
     key="site_health",
@@ -33,3 +32,10 @@ def supported(platform: str = "") -> bool:
 
 
 __all__ = ["MANIFEST", "supported", "probe"]
+
+
+def __getattr__(name: str):
+    if name == "probe":
+        import importlib
+        return importlib.import_module(__name__ + ".probe")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

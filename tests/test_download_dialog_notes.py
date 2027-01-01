@@ -11,6 +11,9 @@ from core import php_changelog as pc
 from core.php_downloader import PhpPackage, SeriesCandidate
 from tests import tk_support
 
+load_tests = tk_support.load_module_in_fresh_interpreter(
+    "tests.test_download_dialog_notes")
+
 try:
     import tkinter as tk
 

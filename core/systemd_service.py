@@ -71,6 +71,14 @@ _available = False
 _units_cache: dict[str, str] = {}
 
 
+def system_state() -> str:
+    """``systemctl is-system-running`` 的原文；没有 systemd 时返回空串。"""
+    if not (_IS_LINUX and shutil.which("systemctl")):
+        return ""
+    _code, out, err = pu.run_cmd(["systemctl", "is-system-running"], timeout=5)
+    return (out or err or "").strip()
+
+
 def available() -> bool:
     """本机是否是可用的 systemd 环境（Linux + systemctl + PID 1 是 systemd）。"""
     global _checked, _available
@@ -244,6 +252,7 @@ def report(config=None) -> dict:
     data = {
         "backend": backend(cfg),
         "systemd_available": available(),
+        "systemd_state": system_state(),
         "platform": sys.platform,
         "units": {},
         "php_units": {},

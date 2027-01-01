@@ -21,7 +21,7 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--json` |  |  | 以 JSON 输出（stdout 只有一个 JSON 文档，供程序解析） |
-| `--lang` |  |  | 输出语言（en / zh_CN / zh_TW / ja / ko），默认取配置 |
+| `--lang` |  |  | 输出语言（内置 en / zh_CN / zh_TW / ja / ko 或已安装语言包），默认取配置 |
 | `--quiet -q` |  |  | 安静模式（仅输出错误） |
 | `--debug` |  |  | 出错时打印完整堆栈 |
 | `--version` |  |  | 输出版本信息后退出 |
@@ -38,11 +38,13 @@
 | `diag` | 一键体检 / 502 诊断（只读） | `all` · `site` |
 | `env` | 输出全部服务快照（nginx / PHP / Redis / MySQL） | — |
 | `errors` | PHP 错误日志（只读尾部） | `report` |
+| `front` | 前端开发态（只读 Vite / 构建产物） | `report` |
 | `guard` | 网站入侵检测与防范 | `block` · `blocks` · `logs` · `purge` · `quarantine` · `restore` · `scan` · `unblock` |
 | `health` | 站点巡检（只读 HTTP(S) 探测 vhost 域名） | `probe` · `sites` |
 | `hosts` | hosts 映射管理 | `add` · `remove` · `restore` · `status` |
 | `insights` | 访问日志聚合（只读解析 nginx access.log） | `files` · `report` |
 | `keymouse` | 键鼠统计插件 | `clear` · `daemon`（`start` · `status` · `stop`） · `export` · `pause` · `resume` · `status` · `summary` |
+| `langpack` | 语言包管理（下载 / 更新 / 卸载） | `install` · `list` · `remove` · `update` |
 | `launcher` | 项目启动器（列出项目 / 打开站点 / 一键终端） | `add` · `browse` · `commands` · `editor` · `list` · `open` · `remove` · `set-editor` · `set-www` |
 | `logs` | 站点与应用日志聚合（只读） | `sources` · `tail` |
 | `mail` | 邮件捕获（.eml 落盘：Unix 走 sendmail_path，Windows 走 SMTP sink） | `clear` · `disable` · `enable` · `list` · `show` · `status` |
@@ -57,17 +59,20 @@
 | `plugin` | 内置插件管理 | `disable` · `enable` · `list` · `status` |
 | `ports` | 端口占用（只读 netstat / lsof） | `list` |
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
+| `pwa` | PWA 就绪（只读 manifest 与 Service Worker） | `report` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
 | `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `archive-export` · `archive-import` · `articles` · `bookmark` · `bookmarks` · `brief` · `changes` · `conditions` · `discover` · `events` · `export` · `feedback` · `feeds` · `filter-add` · `filter-remove` · `filters` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `topic-add` · `topic-create` · `topic-delete` · `topic-events` · `topic-export` · `topic-import` · `topic-remove` · `topics` · `unbookmark` · `unwatch` · `update` · `watch` · `watch-natural` · `watches` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
+| `spa` | SPA 接口配对（只读 vhost 与站点目录） | `report` |
 | `sqlite` | SQLite 只读查询 | `columns` · `query` · `tables` |
 | `ssh` | SSH 主机、命令片段与远端文件 | `file`（`cat` · `get` · `ls` · `mkdir` · `put` · `rm` · `stat`） · `host`（`add` · `connect` · `list` · `overview` · `remove` · `test` · `update`） · `snippet`（`add` · `list` · `remove` · `run` · `update`） |
 | `tune` | 开发环境配置推荐（PHP / Nginx） | `apply` · `suggest` |
 | `update` | 软件更新 | `check` · `download` |
 | `version` | 输出版本与环境路径信息 | — |
+| `workers` | Laravel 队列（只读进程列表） | `list` |
 
 ## 分组与动作
 
@@ -255,6 +260,14 @@
 | `--top` |  | 10 | 最多列出多少条聚合项 |
 | `--limit` |  | 200 | 最近错误保留条数（默认 200） |
 
+## `front` — 前端开发态（只读 Vite / 构建产物）
+
+### `front report` — 检查站点当前走 Vite 热更新还是已构建产物
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--domain` |  |  | 按域名或项目路径子串过滤 |
+
 ## `guard` — 网站入侵检测与防范
 
 ### `guard block` — 封禁日志检测中出现的来源地址
@@ -322,7 +335,7 @@
 |---|---|---|---|
 | `--domain` |  |  | 按域名子串过滤 |
 | `--scheme` |  | http | 探测协议（默认 http） |
-| `--timeout` |  | 5.0 | 单站点超时秒数（默认 5） |
+| `--timeout` |  | 2.0 | 单站点超时秒数（默认 2） |
 | `--limit` |  |  | 最多探测多少个站点（默认全部） |
 
 ### `health sites` — 列出可巡检的站点域名（不发起请求）
@@ -426,6 +439,36 @@
 |---|---|---|---|
 | `--range` |  | today | 时间范围（默认 today） |
 | `--top` |  | 10 | 键位排名条数（默认 10） |
+
+## `langpack` — 语言包管理（下载 / 更新 / 卸载）
+
+### `langpack install` — 下载并安装语言包（SHA-256 校验后写入数据目录）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<code>` | 是 |  | 语言代码，如 es / pt_BR / de / fr |
+| `--dry-run` |  |  | 只报告将安装哪一版，不下载 |
+
+### `langpack list` — 列出内置语言、已安装语言包（加 --remote 联网查看可下载目录）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--remote` |  |  | 联网读取语言包目录，显示可下载 / 可更新项 |
+
+### `langpack remove` — 卸载已安装语言包（需 --yes；内置语言不可卸载）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<code>` | 是 |  | 语言代码 |
+| `--dry-run` |  |  | 只报告将卸载哪个语言包 |
+| `--yes` |  |  | 确认卸载 |
+
+### `langpack update` — 更新已安装语言包（省略 code 更新全部）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `<code>` | 是 |  | 只更新某个已安装语言包 |
+| `--dry-run` |  |  | 只报告将更新哪些语言包 |
 
 ## `launcher` — 项目启动器（列出项目 / 打开站点 / 一键终端）
 
@@ -847,6 +890,16 @@
 |---|---|---|---|
 | `--path` |  |  | 项目配置路径或所在目录 |
 
+## `pwa` — PWA 就绪（只读 manifest 与 Service Worker）
+
+### `pwa report` — 检查站点的 manifest、Service Worker 与缓存策略
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--domain` |  |  | 按域名子串过滤 |
+| `--scheme` |  | http | 探测协议（默认 http） |
+| `--timeout` |  | 2.0 | 单次探测超时秒数（默认 2） |
+
 ## `redis` — Redis 管理
 
 ### `redis cmd` — 执行单条命令
@@ -1241,8 +1294,8 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--domain` | 是 |  | 域名，可多个（空格分隔，支持 *.dev 泛解析） |
-| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP 自动拼 /public） |
-| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa |
+| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP/Symfony/CodeIgniter/Slim 自动拼 /public；Yii/Drupal 自动拼 /web） |
+| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa / symfony / codeigniter / yii / drupal / hyperf / slim / typecho / zblogphp / emlog |
 | `--php` |  |  | PHP 版本名（决定 fastcgi_pass 端口） |
 | `--port` |  |  | 直接指定 FastCGI 端口（与 --php 二选一） |
 | `--no-php` |  |  | 不使用 PHP（静态 / 纯前端站点） |
@@ -1380,8 +1433,8 @@
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `--domain` | 是 |  | 域名，可多个（空格分隔，支持 *.dev 泛解析） |
-| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP 自动拼 /public） |
-| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa |
+| `--root` | 是 |  | 项目目录（Laravel/ThinkPHP/Symfony/CodeIgniter/Slim 自动拼 /public；Yii/Drupal 自动拼 /web） |
+| `--template` |  | laravel | 模板：laravel / wordpress / thinkphp / php / static / spa / symfony / codeigniter / yii / drupal / hyperf / slim / typecho / zblogphp / emlog |
 | `--php` |  |  | PHP 版本名（决定 fastcgi_pass 端口） |
 | `--port` |  |  | 直接指定 FastCGI 端口（与 --php 二选一） |
 | `--no-php` |  |  | 不使用 PHP（静态 / 纯前端站点） |
@@ -1425,6 +1478,14 @@
 |---|---|---|---|
 | `<target>` | 是 |  | 域名 / 配置文件名 / 配置文件路径 |
 | `--dry-run` |  |  | 只报告将做什么 |
+
+## `spa` — SPA 接口配对（只读 vhost 与站点目录）
+
+### `spa report` — 检查 SPA 站点是否把 /api 反代到对应后端
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--domain` |  |  | 按域名子串过滤 |
 
 ## `sqlite` — SQLite 只读查询
 
@@ -1531,3 +1592,9 @@
 | `--dry-run` |  |  | 只报告将做什么 |
 
 ## `version` — 输出版本与环境路径信息
+
+## `workers` — Laravel 队列（只读进程列表）
+
+### `workers list` — 列出 Laravel 项目对应的 queue / schedule 进程
+
+（无参数）

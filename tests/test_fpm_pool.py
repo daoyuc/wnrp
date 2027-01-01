@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from core import fpm_pool as fp
+from core.config import IS_WIN
 from core.vhost_manager import VhostManager
 from tests.fakes import FakeConfig, SUCCESS, make_layout, read
 
@@ -30,6 +31,7 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(fp.backend(cfg), "off")
 
 
+@unittest.skipIf(IS_WIN, "Windows 不支持系统 PHP-FPM pool 文件后端")
 class ApplyClearTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -61,8 +63,13 @@ class ApplyClearTest(unittest.TestCase):
                 "}\n"
             )
         self.ng.test_output = SUCCESS
+        # apply_pool / clear_pool 内部会新建 VhostManager，必须挂上假 nginx，
+        # 否则 Linux CI 会打到发行版 /etc/nginx 或缺失的 WNRP nginx。
+        self._vm_patch = mock.patch.object(fp, "VhostManager", return_value=self.vm)
+        self._vm_patch.start()
 
     def tearDown(self):
+        self._vm_patch.stop()
         self.tmp.cleanup()
 
     def test_apply_writes_pool_and_switches_fastcgi(self):
@@ -86,8 +93,25 @@ class ApplyClearTest(unittest.TestCase):
             config=self.cfg, site_key="app.test", php_name="php82",
             vhost_path=self.conf, server_name="app.test", dry_run=True)
         self.assertTrue(res["ok"] and res["dry_run"])
+        self.assertTrue(res.get("writable"))
         self.assertFalse(os.path.exists(res["pool_file"]))
         self.assertIn("127.0.0.1:9000", read(self.conf))
+
+    def test_write_explains_unwritable_pool_dir(self):
+        with mock.patch("core.fpm_pool.directory_writable", return_value=False):
+            dry = fp.apply_pool(
+                config=self.cfg, site_key="app.test", php_name="php82",
+                vhost_path=self.conf, server_name="app.test", dry_run=True)
+            res = fp.apply_pool(
+                config=self.cfg, site_key="app.test", php_name="php82",
+                vhost_path=self.conf, server_name="app.test")
+        self.assertTrue(dry["ok"] and dry["dry_run"])
+        self.assertFalse(dry.get("writable"))
+        self.assertTrue(dry.get("notes"))
+        self.assertIn(self.pool_dir, dry["notes"][0])
+        self.assertFalse(res["ok"], res)
+        self.assertIn(self.pool_dir, res["message"])
+        self.assertFalse(os.path.exists(os.path.join(self.pool_dir, "phpvm-app.test.conf")))
 
     def test_off_backend_rejects(self):
         self.cfg.set_setting("fpm_pool_backend", "off")

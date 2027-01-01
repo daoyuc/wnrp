@@ -1,0 +1,9 @@
+{
+  "Nginx 日志": "Nginx logs",
+  "总览仪表盘": "Overview",
+  "邮件捕获": "Mail catcher",
+  "服务健康、站点告警与最近运行": "Service health, site alerts, and recent activity",
+  "模块、自启、外观与维护": "Modules, autostart, appearance, and maintenance",
+  "刚需保持开启。取消勾选后，对应页面下次启动不再加载。": "Required modules stay on. Unchecked pages will not load on the next launch.",
+  "{mem} · CPU {cpu}": "{mem} · CPU {cpu}"
+}

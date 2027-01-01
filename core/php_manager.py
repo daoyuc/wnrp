@@ -15,6 +15,7 @@
   ``/run/php/phpX.Y-fpm.sock``），backend=fpm，启停走 systemd（ADR 30/43）。
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -23,7 +24,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from . import process_utils as pu
+from . import app_paths, file_backup, process_utils as pu
 from .config import Config, IS_WIN, WNRP_ROOT, brew_prefixes
 from .i18n import t
 
@@ -453,9 +454,61 @@ class PhpManager:
                     v.running, v.pid = self.get_status(v, fast=fast)
         return self.versions
 
-    # 版本号缓存：{可执行文件绝对路径: (版本号, 失败原因, mtime)}，mtime 未变即复用
+    # 版本号缓存：{可执行文件绝对路径: (版本号, 失败原因, mtime)}，mtime 未变即复用。
+    # 进程内缓存之外再落盘，CLI 每次都是新进程，避免重复拉起 php -v。
     _VERSION_CACHE: dict[str, tuple[str, str, float]] = {}
     _VERSION_CACHE_LOCK: threading.Lock = threading.Lock()
+    _VERSION_CACHE_IO: threading.Lock = threading.Lock()
+    _VERSION_CACHE_LOADED = False
+    _VERSION_CACHE_DIRTY = False
+
+    @classmethod
+    def _version_cache_path(cls) -> str:
+        return app_paths.data_file("php_version_cache.json")
+
+    @classmethod
+    def _load_version_cache(cls) -> None:
+        if cls._VERSION_CACHE_LOADED:
+            return
+        with cls._VERSION_CACHE_LOCK:
+            if cls._VERSION_CACHE_LOADED:
+                return
+            cls._VERSION_CACHE_LOADED = True
+        path = cls._version_cache_path()
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+        except (OSError, ValueError):
+            return
+        if not isinstance(raw, dict):
+            return
+        loaded: dict[str, tuple[str, str, float]] = {}
+        for exe, item in raw.items():
+            if not isinstance(exe, str) or not isinstance(item, list) or len(item) != 3:
+                continue
+            version, why, mtime = item
+            if isinstance(version, str) and isinstance(why, str) and isinstance(mtime, (int, float)):
+                loaded[exe] = (version, why, float(mtime))
+        with cls._VERSION_CACHE_LOCK:
+            for exe, item in loaded.items():
+                cls._VERSION_CACHE.setdefault(exe, item)
+
+    @classmethod
+    def _save_version_cache(cls) -> None:
+        # 落盘串行：并发探测时后写的快照必须覆盖先写的，避免旧快照把新条目冲掉。
+        with cls._VERSION_CACHE_IO:
+            if not cls._VERSION_CACHE_DIRTY:
+                return
+            with cls._VERSION_CACHE_LOCK:
+                payload = {exe: [ver, why, mtime]
+                           for exe, (ver, why, mtime) in cls._VERSION_CACHE.items()}
+                cls._VERSION_CACHE_DIRTY = False
+            try:
+                file_backup.atomic_write_json(
+                    cls._version_cache_path(), payload, indent=None)
+            except OSError:
+                with cls._VERSION_CACHE_LOCK:
+                    cls._VERSION_CACHE_DIRTY = True
 
     def _probe_version(self, v: PhpVersion) -> tuple[str, str]:
         """运行 ``php -v``：返回 ``(版本号, 失败原因)``，成功时原因为空串。
@@ -463,6 +516,7 @@ class PhpManager:
         失败原因取输出的首条有效行（如 Homebrew 升级 icu 后的 dyld 缺库），
         比只显示「未知」更利于定位；版本号与原因一起按 mtime 缓存。
         """
+        self._load_version_cache()
         exe = os.path.join(os.path.dirname(v.cgi), CLI_NAME)
         if not os.path.exists(exe):
             exe = v.cgi
@@ -483,6 +537,10 @@ class PhpManager:
             version, why = t("未知"), error_hint(text) or t("无法执行：{exe}", exe=exe)
         with self._VERSION_CACHE_LOCK:
             self._VERSION_CACHE[exe] = (version, why, mtime)
+            # 布尔标志必须写在类上：self.X = True 只会造出实例属性，
+            # 类方法 _save_version_cache 读到的仍是 False，缓存永远不落盘。
+            PhpManager._VERSION_CACHE_DIRTY = True
+        self._save_version_cache()
         return version, why
 
     def parse_version(self, v: PhpVersion) -> str:
@@ -509,6 +567,8 @@ class PhpManager:
             active, pids = unit.status()
             v.running, v.pid = active, (pids[0] if pids else None)
             return v.running, v.pid
+        if getattr(v, "backend", "cgi") == "fpm":
+            return self._fpm_native_status(v)
         pids = pu.port_to_pid_fast(v.port)
         if not pids:
             v.running, v.pid = False, None
@@ -525,6 +585,30 @@ class PhpManager:
         v.running, v.pid = False, None
         return v.running, v.pid
 
+    def _fpm_native_status(self, v: PhpVersion) -> tuple[bool, int | None]:
+        """无 systemd 时，按 FPM 进程（及 socket）判断是否在跑。
+
+        发行版 PHP-FPM 听 unix socket，不占用 ``config.ports`` 里的 TCP 端口；
+        继续按端口探测会把已经起来的 FPM 报成未运行。
+        """
+        base = os.path.basename(v.cgi or "").lower()
+        series = _fpm_series_from_path(v.cgi or "")
+        needles = [n for n in (base, f"php-fpm{series}" if series else "",
+                               f"/etc/php/{series}/fpm" if series else "") if n]
+        cmds = pu.get_process_cmd_snapshot()
+        pid = None
+        if cmds:
+            for cand, cmd in cmds.items():
+                text = (cmd or "").lower()
+                if any(n in text for n in needles) and pu.is_pid_alive_fast(cand):
+                    pid = cand
+                    break
+        sock = (getattr(v, "socket", "") or "").strip()
+        sock_ok = bool(sock) and os.path.exists(sock)
+        running = bool(pid) or (cmds is None and sock_ok)
+        v.running, v.pid = running, pid if running else None
+        return v.running, v.pid
+
     def refresh_all_status(self, versions: list[PhpVersion] | None = None, fast: bool = True) -> None:
         """一次进程/端口快照内批量刷新全部版本状态。
 
@@ -534,7 +618,8 @@ class PhpManager:
         versions = versions if versions is not None else self.versions
         if not versions:
             return
-        if any(self._systemd_unit(v) for v in versions):
+        if any(self._systemd_unit(v) or getattr(v, "backend", "cgi") == "fpm"
+               for v in versions):
             for v in versions:
                 self.get_status(v, fast=fast)
             return
@@ -578,16 +663,28 @@ class PhpManager:
             "PHP_FCGI_MAX_REQUESTS": "1000",
         }
 
+    def _require_fpm_systemd(self, v: PhpVersion) -> None:
+        """系统 PHP-FPM 只能走 systemd；没有可用 unit 时说明原因。"""
+        from . import systemd_service
+        if not systemd_service.available():
+            state = systemd_service.system_state() or t("不可用")
+            raise RuntimeError(t(
+                "[{name}] 是系统 PHP-FPM，需由 systemd 管理；"
+                "当前环境的 systemd 未在运行（{state}）。"
+                "请在 systemd 可用的环境中操作，Gearbox 不会改进程直管。",
+                name=v.name, state=state))
+        raise RuntimeError(t(
+            "[{name}] 是系统 PHP-FPM，需由 systemd 管理；"
+            "请确认已安装对应 unit，或在 settings.service_units 中指定"
+            "（如 {{\"php82\": \"php8.2-fpm.service\"}}）",
+            name=v.name))
+
     def start(self, v: PhpVersion) -> str:
         unit = self._systemd_unit(v)
         if unit:
             return unit.start()
         if getattr(v, "backend", "cgi") == "fpm":
-            raise RuntimeError(t(
-                "[{name}] 是系统 PHP-FPM，需由 systemd 管理；"
-                "请确认已安装对应 unit，或在 settings.service_units 中指定"
-                "（如 {{\"php82\": \"php8.2-fpm.service\"}}）",
-                name=v.name))
+            self._require_fpm_systemd(v)
         running, pid = self.get_status(v)
         if running:
             return t("[{name}] 已在运行（PID {pid}，端口 {port}）",
@@ -627,6 +724,8 @@ class PhpManager:
         unit = self._systemd_unit(v)
         if unit:
             return unit.stop()
+        if getattr(v, "backend", "cgi") == "fpm":
+            self._require_fpm_systemd(v)
         pids = pu.port_to_pid(v.port)
         if not pids:
             return t("[{name}] 未在运行（端口 {port} 无监听）", name=v.name, port=v.port)
@@ -742,5 +841,10 @@ class PhpManager:
                     result[key] = line.split("=", 1)[1].strip()
                     break
 
+        try:
+            from .php_extension import read_enabled_exts
+            enabled_ext = sorted(read_enabled_exts(v.ini)) or enabled_ext
+        except Exception:  # noqa: BLE001 —— 扩展清单失败时仍返回主 ini 解析结果
+            pass
         result["__extensions__"] = enabled_ext
         return result

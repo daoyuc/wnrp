@@ -63,6 +63,17 @@ class LogSourcesPureTest(unittest.TestCase):
         self.assertEqual(logsrc._php_error_log(types.SimpleNamespace(ini="")), "")
         self.assertEqual(logsrc._php_error_log(types.SimpleNamespace(ini="/no/ini")), "")
 
+    def test_php_fpm_conf_error_log(self):
+        tmp = tempfile.mkdtemp()
+        ini = os.path.join(tmp, "php.ini")
+        with open(ini, "w") as f:
+            f.write(";error_log = php_errors.log\n")
+        with open(os.path.join(tmp, "php-fpm.conf"), "w") as f:
+            f.write("error_log = /var/log/php8.3-fpm.log\n")
+        self.assertEqual(
+            logsrc._php_error_log(types.SimpleNamespace(ini=ini)),
+            "/var/log/php8.3-fpm.log")
+
 
 class CollectTest(unittest.TestCase):
     def setUp(self):

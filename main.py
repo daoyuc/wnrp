@@ -6,6 +6,7 @@
   探测到活实例即静默退出（已运行实例会在 Dock/窗口栏可见）。
 """
 import os
+import platform
 import socket
 import sys
 import tempfile
@@ -16,11 +17,38 @@ import traceback
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 
+
+def _mac_vendor_arch() -> str:
+    """macOS 安装包按 CPU 分目录放 SSH wheel：arm64 / x86_64。"""
+    name = platform.machine().lower()
+    if name in ("arm64", "aarch64"):
+        return "arm64"
+    if name in ("x86_64", "amd64"):
+        return "x86_64"
+    return ""
+
+
+def _vendor_dir(here: str) -> str:
+    """返回应加入 sys.path 的 vendor 目录；源码运行或不存在时返回空串。
+
+    macOS 安装包同时带 ``vendor-arm64`` 与 ``vendor-x86_64``，按当前解释器
+    CPU 选用。旧包只有 ``vendor/`` 时回退到该目录。
+    """
+    if sys.platform == "darwin":
+        arch = _mac_vendor_arch()
+        if arch:
+            specific = os.path.join(here, "vendor-" + arch)
+            if os.path.isdir(os.path.join(specific, "paramiko")):
+                return specific
+    generic = os.path.join(here, "vendor")
+    return generic if os.path.isdir(generic) else ""
+
+
 # 安装包把第三方依赖（paramiko 等，见 requirements.txt）放在 vendor/：
 # 构建脚本 packaging/build.py 按平台 pip install --target 装入，源码运行时不存
 # 在该目录，则忽略（依赖装在当前解释器里）。
-_VENDOR = os.path.join(_HERE, "vendor")
-if os.path.isdir(_VENDOR):
+_VENDOR = _vendor_dir(_HERE)
+if _VENDOR:
     sys.path.insert(0, _VENDOR)
 
 MUTEX_NAME = "Global\\wnrp_phpvm_singleton_mutex"

@@ -137,6 +137,13 @@ class Writer:
                 )
         return len(rows_key) + len(rows_min)
 
+    def checkpoint(self) -> None:
+        """把 WAL 合并回主库，避免长期运行后 -wal 远大于 stats.db。"""
+        try:
+            self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.Error:
+            pass
+
     def cleanup(self, retention_days: int) -> int:
         """删除早于保留期的数据，返回删除行数（retention_days<=0 表示永久保留）。"""
         if not retention_days or retention_days <= 0:
@@ -159,6 +166,10 @@ class Writer:
             self.conn.execute("DELETE FROM typing_minute")
 
     def close(self) -> None:
+        try:
+            self.checkpoint()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             self.conn.close()
         except sqlite3.Error:

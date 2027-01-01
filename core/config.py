@@ -55,14 +55,30 @@ DEFAULT_PORTS = {
 DEFAULT_SETTINGS = {
     "auto_recover_crash": False,  # php-cgi 崩溃后自动重启（自愈），默认关闭
     "auto_recover_limit": 3,      # 每小时每版本自愈次数上限
-    "lang": None,                 # 界面语言；None = 跟随系统 locale（en/zh_CN/zh_TW/ja/ko）
+    "lang": None,                 # 界面语言；None = 跟随系统 locale（内置 en/zh_CN/zh_TW/ja/ko + 已安装语言包）
     "sqlite_last_db": "",         # SQLite 查询页上次打开的数据库文件（下次启动自动带回）
     "last_page": "",              # 主窗口上次停留的导航页 key（重启恢复，失效回落首页）
     "log_last_source": "",        # 日志页上次选择的来源（分组::标签，重启恢复）
     "mail_php": "",               # 邮件捕获页上次选择的 PHP 版本名
-    # 新装默认关掉旧「SQLite 数据库」页（已并入「数据库」）；升级用户若配置里
-    # 已有 disabled_modules 键则保持原样，不会被默认值覆盖。
-    "disabled_modules": ["sqlite"],
+    # 新装默认关掉旧「SQLite 数据库」页（已并入「数据库」）以及非核心插件；
+    # 升级用户若配置里已有 disabled_modules 键则保持原样，不会被默认值覆盖。
+    "disabled_modules": [
+        "sqlite",
+        "access_insights",
+        "cert_watch",
+        "git_status",
+        "keymouse",
+        "net_sim",
+        "php_errors",
+        "port_scan",
+        "project_launcher",
+        "site_guard",
+        "site_health",
+        "front_dev",
+        "pwa_ready",
+        "laravel_workers",
+        "spa_pair",
+    ],
     "check_update_on_start": True,  # 启动时静默检查新版本（发现后仅状态栏提示）
     "skipped_version": "",          # 用户点过「跳过此版本」的版本号，启动检查不再提示
     "theme": "system",              # 界面主题：light / dark / aurora / system（跟随系统外观，见 core/theme.py）
@@ -117,16 +133,24 @@ DEFAULT_SETTINGS = {
 }
 
 
+_BREW_PREFIX_CACHE: tuple[str, list[str]] | None = None
+
+
 def brew_prefixes() -> list[str]:
     """返回存在的 Homebrew 前缀根（仅 posix；Windows 返回空）。
 
     用于 mac/Linux 自动发现 brew 安装的 php/nginx/redis。常见前缀：
     /opt/homebrew（Apple Silicon）、/usr/local（Intel）、/home/linuxbrew/.linuxbrew。
+    同一进程内前缀几乎不变，按 ``HOMEBREW_PREFIX`` 缓存，避免反复 ``isdir``。
     """
+    global _BREW_PREFIX_CACHE
     if IS_WIN:
         return []
+    env = os.environ.get("HOMEBREW_PREFIX", "")
+    if _BREW_PREFIX_CACHE is not None and _BREW_PREFIX_CACHE[0] == env:
+        return list(_BREW_PREFIX_CACHE[1])
     cands = [
-        os.environ.get("HOMEBREW_PREFIX", ""),
+        env,
         "/opt/homebrew",
         "/usr/local",
         "/home/linuxbrew/.linuxbrew",
@@ -136,7 +160,14 @@ def brew_prefixes() -> list[str]:
         c = c.rstrip("/")
         if c and c not in out and os.path.isdir(os.path.join(c, "opt")):
             out.append(c)
+    _BREW_PREFIX_CACHE = (env, list(out))
     return out
+
+
+def clear_brew_prefix_cache() -> None:
+    """测试或前缀变化后丢弃缓存。"""
+    global _BREW_PREFIX_CACHE
+    _BREW_PREFIX_CACHE = None
 
 
 def _derive_port(name: str) -> int:
@@ -203,17 +234,17 @@ class Config:
 
     # ---- 界面语言 ----
     def get_lang(self) -> str:
-        """返回当前界面语言 code；配置为空时按系统 locale 探测。"""
-        from .i18n import LANGS, detect_language
+        """返回当前界面语言 code；配置为空或语言包已卸载时按系统 locale 探测。"""
+        from .i18n import available_languages, detect_language
 
         saved = self.settings.get("lang")
-        return saved if saved in LANGS else detect_language()
+        return saved if saved in available_languages() else detect_language()
 
     def set_lang(self, lang: str) -> None:
         """持久化界面语言（None 表示恢复“跟随系统”）。"""
-        from .i18n import LANGS
+        from .i18n import available_languages
 
-        if lang in LANGS or lang is None:
+        if lang is None or lang in available_languages():
             self.settings["lang"] = lang
             self.save()
 

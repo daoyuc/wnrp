@@ -74,6 +74,19 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.first_day(conn), "")
         self.assertEqual(store.typing_totals(conn, 0, 10)["presses"], 0)
 
+    def test_checkpoint_truncates_wal_and_keeps_counts(self):
+        self.writer.flush({("2026-11-04", 65): 4}, {10: (4, 20)})
+        wal = self.path + "-wal"
+        self.assertTrue(os.path.exists(wal))
+        before = os.path.getsize(wal)
+        self.assertGreater(before, 0)
+        self.writer.checkpoint()
+        after = os.path.getsize(wal) if os.path.exists(wal) else 0
+        self.assertLessEqual(after, before)
+        self.assertEqual(after, 0)
+        conn = self._read()
+        self.assertEqual(store.key_total(conn, "2026-11-04", "2026-11-05"), 4)
+
     def test_missing_db_returns_none(self):
         missing = os.path.join(self._tmp.name, "nope.db")
         self.assertIsNone(store.open_readonly(missing))

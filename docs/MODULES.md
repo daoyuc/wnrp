@@ -11,7 +11,7 @@
 ```
 服务  总览(overview) │ PHP 版本管理(php,刚需) │ Nginx 管理(nginx,刚需) │ Redis 管理(redis) │ MySQL 管理(mysql)
 站点  站点映射(vhost,刚需) │ 数据库(db) │ SQLite 数据库(sqlite,新装默认关/已并入数据库)
-诊断  Nginx 日志(log) │ 邮件(mail) │ 运行日志(常驻，不受开关影响) │ 访问日志聚合(access_insights) │ 端口占用(port_scan) │ PHP 错误日志(php_errors) │ 证书到期(cert_watch) │ 弱网模拟(net_sim) │ 入侵检测(site_guard)
+诊断  Nginx 日志(log) │ 邮件(mail) │ 运行日志(常驻，不受开关影响) │ 访问日志聚合(access_insights) │ 端口占用(port_scan) │ PHP 错误日志(php_errors) │ 证书到期(cert_watch) │ 弱网模拟(net_sim) │ 入侵检测(site_guard) │ 前端开发态(front_dev) │ PWA 就绪(pwa_ready) │ Laravel 队列(laravel_workers) │ SPA 接口配对(spa_pair)
 其他  SSH 管理(ssh) │ 键鼠统计(keymouse) │ 项目启动器(project_launcher) │ 站点巡检(site_health) │ Git 工作区(git_status) │ 设置(settings) │ 关于(about)
 ```
 
@@ -42,12 +42,12 @@
 | 讯脉 · RSS（`rss`） | `ui/plugins/rss_panel.py` | `core/plugins/rss/service.py`、`store.py`、`engine.py`、`context.py`、`assist.py`、`ai.py`、`fetcher.py`、`parser.py`、`opml.py` | `plugins/rss/rss.db`、用户选择的新 OPML / JSON 归档或专题包文件 | 仅刷新联网；事件归组、增量快照、条件追踪、时间预算、反馈排序、FTS5 搜索、收藏、本地简报、静音规则、专题与只读项目依赖关联均在本地计算；归档只写新 JSON 且只导入空库，专题包按 URL/UID/事件键合并；可选 AI 默认关闭，仅显式调用时联网；无守护进程，不自动修改环境 |
 | PHP 版本扫描与启停 | `ui/php_panel.py` | `php_manager.py`、`process_utils.py` | `config.json → ports` | 按端口 + PID + 命令行三重校验，不误杀其它版本；posix 下按 `settings.php_workers`（默认 4）注入 `PHP_FCGI_CHILDREN` fork 多个 worker、同端口并发处理，停止时按轮清理被补 fork 的进程（ADR 41）；Windows 版 php-cgi 不能 fork，恒为单进程 |
 | php.ini 查看 / 编辑 / 初始化 | `ui/php_panel.py`、`ui/dialogs.py` | `ini_editor.py`、`php_manager.ini_target/init_ini` | `<版本目录>/php.ini` + `.bak` | CLI 与 FastCGI 共用同一份 `php.ini`（`php-web.ini` 已废弃） |
-| PHP 扩展启停 / 在线安装 | `ui/extension_dialog.py` | `php_extension.py`、`php_downloader.py` | ini 写回 + `.bak` | PECL / xdebug.org 按「主版本 + NTS/TS + 编译器 + 架构」匹配；下载复用 `php_downloader`（并行分块 / 断点续传 / 有界重试），对话框有进度条 + 速度，关闭窗口即中断下载 |
+| PHP 扩展启停 / 在线安装 | `ui/extension_dialog.py` | `php_extension.py`、`php_downloader.py` | ini 写回 + `.bak` | PECL / xdebug.org 按「主版本 + NTS/TS + 编译器 + 架构」匹配；下载复用 `php_downloader`（并行分块 / 断点续传 / 有界重试），对话框有进度条 + 速度，关闭窗口即中断下载。Debian/Ubuntu 列出 `mods-available` 与 `conf.d` 启用状态，不改发行版 mods（ADR 54） |
 | PHP 更新内容（官方 ChangeLog） | `ui/download_dialog.py`（列表下方「更新内容」区）· CLI `php changelog` | `php_changelog.py`（复用 `php_downloader.http_get`） | 只读联网，主版本页进程内缓存 1 小时，不落盘 | 解析 php.net `ChangeLog-<主版本>.php`：「可更新」显示 本机版本（不含）→ 最新版（含）的累计变更，其它显示该版本说明；统计含 CVE/GHSA 的安全修复数；页面改版解析出 0 个版本时报错而不是显示「无更新」，并保留「官方完整日志」浏览器入口 |
 | 下载安装新版 PHP | `ui/download_dialog.py` | `php_installer.py`、`php_downloader.py` | 新版本目录 + `config.ports` | SHA-256 校验、防穿越解压、端口按 `9000+版本号` 推导；下载走多连接分块并行（服务器支持 Range 时自动启用，单流兜底），分片与单流均断点续传；目标已是 PHP 版本目录时**版本内升级**：整体替换文件、保留用户 `php.ini`、运行中拒绝；落盘失败或新版运行验证失败（`php -v` 失败 / 启动期扩展加载失败）**自动回滚**到旧版本，旧版模块清单缺失只给警告（`php_installer.probe_runtime`） |
 | 终端 `php` 版本切换 | 主窗口顶部下拉 / 对话框 | `path_manager.py` | Win 用户 PATH / posix shell rc | 仅影响新开的终端窗口 |
-| 版本自检 | `ui/dialogs.py` | `health_monitor.py` | — | 3 项：版本解析 / 关键扩展 / 配置加载 |
-| Nginx 启停 / 重载 / 配置检查 | `ui/nginx_panel.py` | `nginx_manager.py`、`nginx_conf.py` | nginx 进程；改 `nginx.conf` 前 `.bak` | 改配置后必须 `nginx -t` 通过才 reload，失败回滚 |
+| 版本自检 | `ui/dialogs.py` | `health_monitor.py` | — | 3 项：版本解析 / 关键扩展 / 配置加载。发行版 PHP-FPM 的配置加载走同系列 CLI `php -c`，不用 `php-fpm -r`（ADR 54） |
+| Nginx 启停 / 重载 / 配置检查 | `ui/nginx_panel.py` | `nginx_manager.py`、`nginx_conf.py` | nginx 进程；改 `nginx.conf` 前 `.bak` | 改配置后必须 `nginx -t` 通过才 reload，失败回滚。非 root 跑发行版 nginx 时，若语法已通过且 emerg 全是权限不足，视为检查通过（ADR 53） |
 | 站点映射 / 端口同步 / include 检测 | `ui/vhost_panel.py` | `vhost_manager.py` | `vhost/*.conf` + `.bak` | 只改目标 `server` 块；端口与 `config.ports` 强耦合 |
 | 站点搜索过滤 / 行操作扩展 | `ui/vhost_panel.py` | — | 只读（终端 / 复制 / 体检均不改配置） | 顶部搜索框实时过滤（域名 / root / 文件 / PHP / 端口 / 说明）；右键补「在终端打开、复制域名 / URL、体检此站点」 |
 | 既有站点一键 HTTPS | `ui/vhost_panel.py` 右键 / `site secure`（`unsecure`） | `site_service.secure_site/unsecure_site`、`site_templates.apply_https`、`cert_manager.py` | vhost（`.bak`）+ `<nginx>/SSL/` 证书 | 追加 / 移除 443 server 块，保留原站点规则；`nginx -t` 失败回滚 |
@@ -61,7 +61,7 @@
 | Adminer 数据库 GUI | `ui/main_window.py` 设置页 / `adminer` | `adminer.py` | `<数据目录>/adminer/index.php` + 站点配置 | 下载单文件 Adminer 并托管为 `adminer.test`；离线可「用户自备」；写库能力仅限本地开发 |
 | 新建站点向导 / HTTPS 证书 | `ui/site_wizard.py` | `site_service.py`、`site_templates.py`、`cert_manager.py` | vhost + hosts + 证书文件 | 5 步编排，任一步失败可整体回滚 |
 | hosts 写入 / 移除 / 还原 | `ui/vhost_panel.py` 按钮、向导 | `hosts_manager.py` | 系统 hosts + `hosts.phpvm.bak` | 只动 `# >>> phpvm-managed >>>` 块；写入需提权 |
-| Redis 多实例管理 | `ui/redis_panel.py` | `redis_manager.py` | redis 进程 / 日志 | 危险命令需二次确认 |
+| Redis 多实例管理 | `ui/redis_panel.py` | `redis_manager.py` | redis 进程 / 日志 | 发现范围：WNRP `Redis*`、Homebrew keg，以及 posix 上 PATH / 常见路径的发行版 `redis-server`（ADR 53）；危险命令需二次确认 |
 | MySQL 实例管理 | `ui/mysql_panel.py` | `mysql_manager.py` | Windows 服务 / 进程 | 实例发现：环境根 `mysql*` + 自动探测（Windows 服务 bin 路径 / PATH / 常见安装位置）+ `settings.mysql_dirs` 显式指定，`bin` 目录自动上溯；服务模式启停需管理员，非管理员时禁用并提示；「刷新状态」会重新发现实例 |
 | 数据库连接与只读浏览 / 读写（MySQL / SQLite） | `ui/db_panel.py`（行编辑、写确认）、`ui/db_editor.py`（读写徽标）/ `db` 命令组（`write sql`、`row update/delete`） | `core/db/`（`store`、`audit`、`mysql_cli`、`sqlite_file`、`sql_guard`、`writes`、`facade`） | `db_connections.json`（凭据，0600）+ `<数据目录>/db_audit/*.jsonl` | 连接 CRUD（面板对话框 / CLI `--password-stdin`）；只读：库 / 表 / 列 / 筛选分页 / 受控自由 SQL / 审计浏览；读写模式按连接开启（`access_mode`，默认 `readonly`，ADR 47）：写入只经 `facade._run_write`，先写审计再执行，DML only、无 DDL；凭据与审计不进备份包（ADR 28）；模块 key=`db`，站点组 |
 | SQLite 只读查询 | `ui/sqlite_panel.py` | `sqlite_manager.py` | `settings.sqlite_last_db` | 只读（mode=ro + query_only + 关键字白名单）；统一浏览亦可走 `db` 面板 / 命令组（ADR 28） |
@@ -83,7 +83,7 @@
 | 打包与发布 | `packaging/build.py`、`packaging/phpvm.iss` | `.github/workflows/release.yml` | `dist/` | 打 tag 自动构建双平台并发布 Release |
 | 状态栏整机内存槽位 | 主窗口底部状态栏（`ui/main_window_monitor.py::MonitorMixin._refresh_memory()`） | `core/system_memory.py` | 只读（不写文件、不缓存进程状态） | Windows `GlobalMemoryStatusEx` / Linux `/proc/meminfo` / macOS `sysctl`+`vm_stat`；每 8s 由 worker 采集、只经 `_post()` 回主线程写 `StringVar`；取不到显示「内存 —」而非报错；与 `core/resource_monitor.py` 的「phpvm 管理进程 RSS/CPU」不是一回事 |
 | 插件框架（发现 / 开关 / 设置 / 后台拉起） | 设置页「功能模块」（自动并入） | `core/plugins/__init__.py`、`base.py`、`settings.py`、`core/modules.py` | `settings.disabled_modules`、`settings.plugin_settings` | 内置目录只声明 `MANIFEST: PluginSpec`，`pkgutil` + `importlib` 发现；单插件导入失败只 warn、不阻断启动；设置页与启动快照无需各写一遍枚举 |
-| 键鼠统计（今日 / 本周 / 本月 / 本年 / 全部） | `ui/plugins/keymouse_panel.py` / `plugin`、`keymouse` 命令组 | `core/plugins/keymouse/`（`collector`、`store`、`stats`、`daemon`、`keymap`） | `<数据目录>/plugins/keymouse/stats.db` + `daemon.*` / `paused` | 独立守护进程写库，GUI / CLI 只读 `mode=ro`；Windows / macOS 采集（macOS 需「输入监控」授权）；只落 vkCode + 时间戳；插件停用后守护进程 ≤60s 自行退出 |
+| 键鼠统计（今日 / 本周 / 本月 / 本年 / 全部） | `ui/plugins/keymouse_panel.py` / `plugin`、`keymouse` 命令组 | `core/plugins/keymouse/`（`collector`、`store`、`stats`、`daemon`、`keymap`） | `<数据目录>/plugins/keymouse/stats.db` + `daemon.*` / `paused` | 独立守护进程写库，GUI / CLI 只读 `mode=ro`；Windows / macOS 采集（macOS 需「输入监控」授权）；只落 vkCode + 时间戳；单例靠 `daemon.lock` 排他文件锁，停止时清掉同库孤儿进程；插件停用后守护进程 ≤60s 自行退出 |
 | 项目启动器（本地项目 → 站点 / 命令 / 编辑器 → 浏览器、终端或 IDE） | `ui/plugins/project_launcher_panel.py` / `launcher` 命令组 | `core/plugins/project_launcher/`（`projects`、`commands`、`editor`）、`core/process_utils.py::open_terminal()` | `settings.plugin_settings.project_launcher.www_dir` / `custom_commands` / `editor` / `recent` / `recent_first` | 只读扫描 `www_dir`（默认 `<WNRP_ROOT>/www`，可在面板或 `launcher set-www` 改）+ vhost root 并去重；站点 URL 只由 vhost 的 `server_name` 生成（`launcher browse` / 面板按钮、双击、右键），命令只来自内置白名单或用户手动添加，编辑器只来自内置探测或用户模板且按 argv 启动（不拼 shell），**绝不读 `.phpvm.json` 当命令或 URL 来源**（ADR 16 / ADR 19）；无后台进程、无自动执行 |
 | 访问日志聚合（access.log → 状态码 / 热门路径 / 错误请求） | `ui/plugins/access_insights_panel.py` / `insights` 命令组 | `core/plugins/access_insights/aggregate.py` | 无（不落库、不写任何文件） | 只读 nginx 自身日志目录里的 `*access*.log`（含轮转），文件名只能从候选列表里选、`realpath` 前缀校验；解析失败的行计入 `skipped`；**不读项目内任何文件**；无后台进程、无自动执行（ADR 17） |
 | 站点巡检（vhost 域名 → 状态码 / 耗时 / 证书剩余天数） | `ui/plugins/site_health_panel.py` / `health` 命令组 | `core/plugins/site_health/probe.py` | 无（不落库、不写任何文件） | 待探测地址只由 nginx vhost 的 `server_name` 生成（泛解析 / `_` / 非法域名 / 禁用站点跳过），只发 `GET /`、**不跟随重定向**、不带 Cookie、**不经系统代理**（`http.client` 直连），响应体最多读 64 KB；HTTPS 证书校验失败（本地自签）降级不校验并标 `insecure`；无后台进程；面板自动刷新按 60s 节流（ADR 20） |
@@ -92,15 +92,19 @@
 | 磁盘配额 P2a（只读探测 / 用量） | `cli.py site quota-disk-probe` / `quota-disk-status` | `core/disk_quota.py`（默认 off / `sudo -n` 调 helper 的只读子命令）、`tools/phpvm_quota_helper.py` 的 `disk-probe`（`findmnt` 单调用取 FSTYPE/TARGET/OPTIONS）/ `disk-show`（`xfs_quota report` 或 `repquota`），docroot 白名单校验 | `settings.disk_quota_backend`（off/project）、`settings.disk_quota_root`（默认 /www） | **只读**：不 chattr、不 setquota、不改 `/etc/projid`、不碰 fstab；不支持时明确给原因；P2b 的实际设置未做（ADR 32） |
 | cgroup v2 硬限制（可选，CPUQuota / MemoryMax） | `cli.py site quota-set --cpu-quota/--memory-max`、`site quota-hard-status`（只读） | `core/quota_hard.py`（默认 soft / 检测 cgroup v2 / `sudo -n` 调 helper）、`tools/phpvm_quota_helper.py`（极窄独立脚本：白名单 unit + 固定子命令，只调 `systemctl set-property`） | `settings.quota_backend`（soft/hard）、`settings.quota_helper`、`settings.quota_units`（站点 → unit 显式映射）；字段并入 `settings.site_quotas` | **默认 soft**；切 hard 需运维自装 helper + sudoers 放行（见 helper 头部说明），phpvm 不创建 unit、不 sudo 交互、不改 sudoers；硬限制失败只报告不回滚软限制；磁盘 / 带宽硬限制不做（ADR 31） |
 | Linux systemd 服务后端（发行版已装 nginx/php-fpm/redis/mysql 单元） | `cli.py services systemd-status`（只读）；`config set settings.service_backend\|service_units` | `core/systemd_service.py`（探测 / 单元解析 / systemctl 生命周期 / 不提权）、四个 manager 生命周期方法首部委托（`nginx_manager` / `php_manager` / `redis_manager` / `mysql_manager`） | `settings.service_backend`（auto/native/systemd）与 `settings.service_units`（单元名覆盖）；须在 `DEFAULT_SETTINGS` 登记 | 只在 Linux + systemd + 探测到单元时生效，Windows / 开发机走原进程直管；不打包 unit、不 sudo，权限不足如实报错并提示 root/polkit；PHP 按版本短名推导 `php8.2-fpm.service` 再回退通用单元；系统包 nginx 从 PATH + `nginx -V` 定位（ADR 30 / 43） |
-| Linux 发行版站点布局 + 系统 PHP-FPM | `env --json`（`nginx.layout` / `php[].backend` / `socket`）；`site create` / `site php`；`config set settings.nginx_site_layout` | `core/nginx_layout.py`（sites-enabled / conf.d / vhost 探测与 symlink 启停）、`nginx_manager.layout`、`vhost_manager` 写站点与 include 判定、`php_manager` 扫 `/usr/sbin/php-fpm*`、`site_templates.fastcgi_pass` 支持 `unix:` | `settings.nginx_site_layout`（auto / vhost / sites-enabled / conf.d） | 仅 system 模式自动探测；Debian 写 sites-available + symlink 启用；**不改发行版 nginx.conf**；FPM 建站走 unix socket；不做防火墙/FTP/cron/宝塔式面板（ADR 43） |
-| 每站点 PHP-FPM pool 文件 | `cli.py site pool-status/get/set/clear` | `core/fpm_pool.py`（渲染 / 写 pool.d / 切 fastcgi / 登记表） | `settings.fpm_pool_backend`（off/file）、`fpm_pool_dir`、`fpm_pool_socket_dir`、`fpm_pool_user`/`group`、`site_fpm_pools` | 默认 off；**不创建 unit、不 sudo**；写前 `.bak`，成功后尽量 reload php-fpm；写操作先 `--dry-run`（ADR 44） |
+| Linux 发行版站点布局 + 系统 PHP-FPM | `env --json`（`nginx.layout` / `php[].backend` / `socket`）；`site create` / `site php`；`config set settings.nginx_site_layout` | `core/nginx_layout.py`（sites-enabled / conf.d / vhost 探测与 symlink 启停）、`nginx_manager.layout`、`access_hint.py` 读写权限说明、`vhost_manager` 写站点与 include 判定、`php_manager` 扫 `/usr/sbin/php-fpm*`、`site_templates.fastcgi_pass` 支持 `unix:` | `settings.nginx_site_layout`（auto / vhost / sites-enabled / conf.d） | 仅 system 模式自动探测；Debian 写 sites-available + symlink 启用；**不改发行版 nginx.conf**；FPM 建站走 unix socket；无 systemd 时按 php-fpm 进程判断是否在跑；写站点目录前检查当前用户可写性，缺权限时说明用户、路径与所需写权限，不静默提权（ADR 43 / 53 / 54）；不做防火墙/FTP/cron/宝塔式面板 |
+| 每站点 PHP-FPM pool 文件 | `cli.py site pool-status/get/set/clear` | `core/fpm_pool.py`（渲染 / 写 pool.d / 切 fastcgi / 登记表） | `settings.fpm_pool_backend`（off/file）、`fpm_pool_dir`、`fpm_pool_socket_dir`、`fpm_pool_user`/`group`、`site_fpm_pools` | 默认 off；**不创建 unit、不 sudo**；写前检查 pool 目录可写性并 `.bak`，成功后尽量 reload php-fpm；写操作先 `--dry-run`，目录不可写时 dry-run 仍成功并警告（ADR 44 / 53） |
 | 托管本地证书续签 | `cli.py certs renew <domain> --yes` | `core/cert_manager.renew_site_cert`（只允许 `ssl_dir()` 路径） | 无新设置项 | 不接 ACME；`certs list` 仍只读（ADR 27 / 44） |
 | SSH 管理（主机清单 → 连接测试 / 交互式终端 / 命令片段远端执行 / SFTP 文件） | `ui/ssh_panel.py`（Notebook：命令片段 + 远端文件；子页 `ui/ssh_files_pane.py`）/ `ssh` 命令组 | `core/ssh_store.py`（主机与片段持久化）、`core/ssh_manager.py`（paramiko 传输 + `open_sftp`）、`core/ssh_files.py`（SFTP 浏览与受控写入）、`core/ssh_overview.py`（只读系统概览） | `ssh_hosts.json`（凭据，权限收紧）+ `ssh_known_hosts`（显式确认过的指纹）+ `config.json → settings.ssh_snippets`（片段） | 凭据不进 `config.json`、不进备份导出包与安装包；**保存只做本地字段校验、不要求连通**；首次连接须确认指纹；密码不进命令行；远端执行 / 文件写操作需确认；面板 `auto_refresh` 只重载本地清单、**不自动连 SFTP**；远端文件页共用主机与指纹 UX，调用同一套 `ssh_files`（ADR 23 / 24 / 45） |
 | 端口占用（TCP 监听端口 → 归属 / PID / 地址） | `ui/plugins/port_scan_panel.py` / `ports` 命令组 | `core/plugins/port_scan/scan.py` | 无（不落库、不写任何文件） | 只跑 `netstat -ano -p TCP`（Windows，另加一次 `tasklist /FO CSV /NH` 取进程名）或 `lsof -nP -iTCP -sTCP:LISTEN -F pcn`；归属只按**可执行文件名**推断、不读进程路径；同端口多进程按 `(port, pid)` 合并地址，冲突只在**进程名不同**时判定（nginx / php-cgi 多 worker 不报冲突）；**不杀进程**，双击只复制端口号；命令缺失 / 超时归一为 `no_tool` / `timeout`；无后台进程、自动刷新按 60s 节流（ADR 25） |
 | PHP 错误日志（error_log / 站点日志 → 级别与消息聚合） | `ui/plugins/php_errors_panel.py` / `errors` 命令组 | `core/plugins/php_errors/aggregate.py` | 无（不落库、不写任何文件） | 只读各版本 `php.ini` 的 `error_log` 与站点 `storage/logs`、`runtime/logs`、`logs` 下的 `*.log`；每文件只读尾部 256 KB、全局最多 40 个（按 mtime 倒序）、不递归子目录、不跟随符号链接；聚合键归一化数字与绝对路径（否则带行号的报错聚不起来）；**不写文件、不清理日志**，双击用系统默认程序打开；无后台进程、自动刷新按 60s 节流（ADR 26） |
 | 入侵检测（可疑文件 / 日志特征 / 隔离与封禁） | `ui/plugins/site_guard_panel.py` / `guard` 命令组 | `core/site_guard.py` | 数据目录 `site_guard/`（隔离文件、最近命中地址、封禁列表） | 扫描根只来自 vhost `root`；扫描和日志检查只读。隔离、恢复、删除和封禁需确认，CLI 需 `--yes`，并支持 `--dry-run`。封禁写入受管 nginx 片段，`nginx -t` 失败则回滚（ADR 49） |
-| 弱网模拟（低带宽 / 高延迟 / 丢包） | `ui/plugins/net_sim_panel.py` / `netsim` 命令组 | `core/net_sim.py`（站点模式 TCP 中继）、`core/net_sim_system.py`（系统模式整形与恢复） | 运行期 `net_sim.json`；上次选择写入 `settings.plugin_settings.net_sim` | 默认站点模式只监听 `127.0.0.1`，域名只来自 vhost；站点模式丢包为延迟近似。系统模式须确认（CLI `--yes`），默认 600 秒、最长 3600 秒，到期自动恢复；Windows 不支持系统模式（ADR 48） |
+| 弱网模拟（低带宽 / 高延迟 / 丢包） | `ui/plugins/net_sim_panel.py` / `netsim` 命令组 | `core/net_sim.py`（站点模式 TCP 中继）、`core/net_sim_system.py`（系统模式整形与恢复） | 运行期 `net_sim.json`；上次选择写入 `settings.plugin_settings.net_sim` | 默认站点模式只监听 `127.0.0.1`，域名只来自 vhost；站点模式丢包为延迟近似。系统模式须确认（CLI `--yes`），默认 600 秒、最长 3600 秒，到期自动恢复；Windows 不支持系统模式。站点模式在 Windows 上用 `process_utils` 探测和结束中继进程（ADR 48） |
 | 证书到期（vhost `ssl_certificate` → 剩余天数 / 分级） | `ui/plugins/cert_watch_panel.py` / `certs` 命令组 | `core/plugins/cert_watch/watch.py` | 无（不落库、不写任何文件） | 只读 vhost 的 `ssl_certificate`（`$变量`跳过、相对路径按配置文件目录解析），用**系统 `openssl x509`** 取 `enddate` / `subject` / `issuer`；不联网、不续期、不内置 OpenSSL、找不到 openssl 报 `no_tool`；时间判断用 UTC 时间戳 + `strptime('%b %d %Y %H:%M:%S')`（显式处理双空格日期），不受 locale 影响；分级「已过期 / 7 天内 / 30 天内 / 正常」；双击只打开证书所在目录；无后台进程、自动刷新按 300s 节流（ADR 27） |
+| 前端开发态（Vite 热更新 / 已构建 / 产物缺失） | `ui/plugins/front_dev_panel.py` / `front` 命令组；表格壳 `ui/plugins/scan_table.py` | `core/plugins/front_dev/scan.py`、`core/plugins/vhost_sites.py` | 无（不落库、不写任何文件） | 只读 `public/hot`、Vite / Mix 清单和本机回环端口；`hot` 内容只用来解析端口，不把其中的 URL 交给浏览器；不启动 npm / Vite。面板首次刷新必须在 `self.shell` 赋值之后（ADR 55） |
+| PWA 就绪（manifest / Service Worker / 缓存头） | `ui/plugins/pwa_ready_panel.py` / `pwa` 命令组；表格壳 `ui/plugins/scan_table.py` | `core/plugins/pwa_ready/scan.py`、`core/plugins/vhost_sites.py` | 无（不落库、不写任何文件） | 域名只来自 vhost；路径只来自文档根里实际存在的白名单文件名；只发 GET、不跟随重定向、不走系统代理（ADR 55） |
+| Laravel 队列（queue / schedule / horizon 进程） | `ui/plugins/laravel_workers_panel.py` / `workers` 命令组；表格壳 `ui/plugins/scan_table.py` | `core/plugins/laravel_workers/scan.py`、`core/plugins/vhost_sites.py` | 无（不落库、不写任何文件） | 只读进程快照，按工作目录或命令行里的项目路径挂到带 `artisan` 的站点；不启动、不停止进程，不读 `.env`（ADR 55） |
+| SPA 接口配对（静态前端 ↔ Laravel `/api`） | `ui/plugins/spa_pair_panel.py` / `spa` 命令组；表格壳 `ui/plugins/scan_table.py` | `core/plugins/spa_pair/scan.py`、`core/plugins/vhost_sites.py` | 无（不落库、不写任何文件） | 只读 vhost 文本与站点目录；同项目、路径包含或 `www.` / `api.` 域名才配对；不改 vhost（ADR 55） |
 
 > 跨模块约定：`core/*` 的全部 HTTPS 请求（PHP 版本/扩展列表、PHP 与 Adminer 下载、软件更新）
 > 统一经 `core/net_ssl.py::ssl_context()` 取 SSL 上下文 —— 系统默认根 + 仓库内置
@@ -120,7 +124,7 @@
 | `redis` | Redis 管理 | ❌ | 不建导航项、不实例化 `RedisManager`、不导入该模块代码 |
 | `mysql` | MySQL 管理 | ❌ | 同上 |
 | `db` | 数据库 | ❌ | 不建导航项、不实例化 `DbPanel`；已保存连接与审计文件保留，`db` 命令组仍可用 |
-| `sqlite` | SQLite 数据库（legacy） | ❌ | 自由 SQL 旧页；能力已并入 `db`，**新装默认写入 `disabled_modules`**；升级用户若配置里已有该键则保持原样 |
+| `sqlite` | SQLite 数据库（legacy） | ❌ | 自由 SQL 旧页；能力已并入 `db`，**新装默认写入 `disabled_modules`**；升级用户若配置里已有该键则保持原样。新装同时默认停用全部内置插件，已有该键的配置不会被覆盖 |
 | `log` | Nginx 日志 | ❌ | 同上 |
 | `keymouse` | 键鼠统计 | ❌ | 不建插件导航项、不拉起后台记录进程；已在运行的守护进程下一轮配置检查（≤60s）自行 flush 并退出 |
 | `project_launcher` | 项目启动器 | ❌ | 不建插件导航项；无后台进程需停止，已添加的自定义命令保留在 `plugin_settings` 中 |
@@ -130,6 +134,12 @@
 | `port_scan` | 端口占用 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响任何进程（本插件从不杀进程） |
 | `php_errors` | PHP 错误日志 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响日志文件本身（本插件从不清理日志） |
 | `cert_watch` | 证书到期 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响证书与站点（本插件从不续期） |
+| `net_sim` | 弱网模拟 | ❌ | 不建插件导航项；无后台守护进程。已写入的运行期 `net_sim.json` 与系统整形规则不因停用自动清除，恢复仍走 `netsim stop` / `restore` |
+| `site_guard` | 入侵检测 | ❌ | 不建插件导航项；无后台进程。已有隔离文件与封禁列表保留在数据目录 |
+| `front_dev` | 前端开发态 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响 Vite / 站点本身 |
+| `pwa_ready` | PWA 就绪 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响站点本身 |
+| `laravel_workers` | Laravel 队列 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不影响已在跑的 queue / schedule |
+| `spa_pair` | SPA 接口配对 | ❌ | 不建插件导航项；无后台进程、无数据文件，停用不改 vhost |
 | `ssh` | SSH 管理 | ❌ | 不建导航项、不实例化 `SshPanel`、不 import `core/ssh_manager`；已保存的主机与片段保留在 `ssh_hosts.json` / `settings.ssh_snippets`，`ssh` 命令组返回「模块已停用」错误 |
 
 插件的 key / 名称来自各 `core/plugins/<name>/` 的 `MANIFEST`，由 `core/modules.py` 在启动期自动并入

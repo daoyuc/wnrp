@@ -21,6 +21,10 @@ import unittest
 from unittest import mock
 
 from tests.test_main_window_smoke import MainWindow, _has_display
+from tests import tk_support
+
+load_tests = tk_support.load_module_in_fresh_interpreter(
+    "tests.test_ui_stability")
 
 try:
     import tkinter as tk
@@ -57,7 +61,9 @@ class DrainContractTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         with mock.patch.object(MainWindow, "_init_tray", lambda self: None), \
-                mock.patch("ui.update_dialog.UpdateBanner.start", lambda self: None):
+                mock.patch("ui.update_dialog.UpdateBanner.start", lambda self: None), \
+                mock.patch.object(MainWindow, "_start_plugin_backgrounds",
+                                  lambda self: None):
             self.app = MainWindow(PhpManager(self.cfg), NginxManager(),
                                   RedisManager(), MysqlManager(), self.cfg)
 
@@ -78,6 +84,11 @@ class DrainContractTest(unittest.TestCase):
     def test_dispatch_error_keeps_drain_alive(self):
         """单条消息处理抛异常不得冒到 Tk 回调，drain 链必须继续。"""
         panel = self.app.mail_panel
+        # 邮件页现在是 LazyPage：patch.object 必须打在真实面板上，
+        # 否则 _drain 仍走内部面板自己的 _dispatch，桩函数接不到。
+        ensure = getattr(panel, "ensure", None)
+        if callable(ensure):
+            panel = ensure()
         # _start_drain 幂等：已挂起时不能再排一个循环（两个循环会互相吞消息）
         panel._start_drain()
         self.assertTrue(panel._draining)

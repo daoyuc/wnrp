@@ -568,3 +568,11 @@ def apply_mode(root: tk.Misc, mode=None) -> str:
 
 # 导入即按默认（跟随系统）初始化
 set_mode(prefs.DEFAULT_MODE)
+
+THEME_MODES = (prefs.LIGHT, prefs.DARK, prefs.AURORA, prefs.SYSTEM)
+
+
+def theme_label(mode: str) -> str:
+    """外观模式的展示名（经 i18n 翻译）。主窗口菜单用它，不必为此加载设置页。"""
+    from core.i18n import t
+    return t(prefs.MODE_LABELS.get(prefs.normalize(mode), "跟随系统"))
