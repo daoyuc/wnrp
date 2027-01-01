@@ -10,8 +10,9 @@ python3 cli.py <group> <action> [options] --json
 ```
 
 `cli.py` 无 GUI、完全非交互（只依赖标准库与 `core/*`，不 import tkinter），可在 SSH / CI 下运行。
-唯一第三方依赖是 SSH 命令组用的 `paramiko`（`requirements.txt`，`core/ssh_manager.py` 内延迟导入）：
-未安装时除 `ssh *` 之外的命令全部照常，`ssh *` 返回带安装命令的 `data.error`。
+可选依赖在 `requirements.txt`：SSH 管理用 `paramiko`、RSS 解析用 `feedparser`，均延迟导入；未安装不影响其它模块或 RSS 缓存阅读。
+
+讯脉：`python cli.py rss feeds --json` 查看来源，`rss articles --query PHP` 搜索本地缓存。`rss add --url URL`、`rss refresh`、`rss import --file feeds.opml`、`rss export --file new.opml` 等写操作先 `--dry-run`；只有实际刷新请求订阅源。`rss remove --feed ID` 级联删除文章，执行需要 `--yes`。导出只新建文件，注意订阅地址可能含私有参数。
 
 ## 必读第一步
 

@@ -1,0 +1,143 @@
+# -*- coding: utf-8 -*-
+"""讯脉 CLI：仅显式 refresh 联网，预览与正式操作共用 Reader 校验。"""
+import argparse
+
+from core.i18n import t
+
+from .common import COMMON, Result, _leaf
+
+
+def _reader():
+    from core.plugins.rss.service import Reader
+
+    return Reader()
+
+
+def _text(value: str) -> str:
+    """外部订阅内容不能向终端输出控制序列。"""
+    return ''.join(ch for ch in value if ch.isprintable() or ch == '\n')
+
+
+def cmd_feeds(a, r: Result) -> Result:
+    feeds = _reader().feeds()
+    r.data = {"feeds": feeds, "count": len(feeds)}
+    r.say(t("共 {n} 条", n=len(feeds)))
+    for feed in feeds:
+        state = t("已启用") if feed['enabled'] else t("已停用")
+        r.say(_text(f"#{feed['id']} [{state}] {feed['group_name']} {feed['title']} "
+                    f"{feed['url']}  unread={feed['unread']}"))
+        if feed['last_error']:
+            r.say('  ! ' + _text(feed['last_error']))
+    return r
+
+
+def cmd_articles(a, r: Result) -> Result:
+    items = _reader().articles(query=a.query, feed_id=a.feed, unread=a.unread,
+                               limit=a.limit, offset=a.offset)
+    r.data = {"articles": items, "count": len(items)}
+    r.say(t("共 {n} 条", n=len(items)))
+    for item in items:
+        marker = ' ' if item['is_read'] else '*'
+        r.say(_text(f"{marker} #{item['id']} [{item['feed_title']}] {item['title']}"))
+    return r
+
+
+def cmd_show(a, r: Result) -> Result:
+    item = _reader().article(a.id)
+    r.data = {"article": item}
+    return r.say(_text(f"{item['title']} — {item['feed_title']}\n{item['link']}\n\n{item['body']}"))
+
+
+def cmd_write(a, r: Result) -> Result:
+    if a.action == 'remove' and not a.dry_run and not a.yes:
+        return r.fail(t("删除需要 --yes"))
+    reader = _reader()
+    if a.action == 'add':
+        data = reader.add(a.url, title=a.title, group_name=a.group_name, dry_run=a.dry_run)
+    elif a.action == 'update':
+        if all(v is None for v in (a.url, a.title, a.group_name, a.enabled)):
+            return r.fail(t("请至少指定一个要更新的字段"))
+        data = reader.update(a.feed, url=a.url, title=a.title, group_name=a.group_name,
+                             enabled=a.enabled, dry_run=a.dry_run)
+    elif a.action == 'remove':
+        data = reader.remove(a.feed, dry_run=a.dry_run)
+    elif a.action == 'refresh':
+        data = reader.refresh(feed_id=a.feed, dry_run=a.dry_run)
+    elif a.action == 'mark':
+        data = reader.mark(a.id, is_read=not a.unread, dry_run=a.dry_run)
+    elif a.action == 'import':
+        data = reader.import_opml(a.file, dry_run=a.dry_run)
+    elif a.action == 'export':
+        data = reader.export_opml(a.file, dry_run=a.dry_run)
+    else:
+        raise ValueError(a.action)
+
+    r.data = {**data, 'dry_run': a.dry_run}
+    prefix = '[dry-run] ' if a.dry_run else ''
+    fields = '  '.join(f'{k}={v}' for k, v in data.items() if k not in ('dry_run', 'errors'))
+    r.say(prefix + a.command + '  ' + _text(fields))
+    if a.action == 'refresh' and data['failed']:
+        return r.fail(_text('\n'.join(data['errors'])) or f"rss.refresh: failed={data['failed']}")
+    return r
+
+
+def _positive(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError('必须是正整数')
+    return number
+
+
+def _offset(value):
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError('偏移量不能为负数')
+    return number
+
+
+def register(sub) -> None:
+    group = sub.add_parser('rss', help='讯脉：RSS / Atom 订阅与离线阅读', parents=[COMMON])
+    actions = group.add_subparsers(dest='action', metavar='<action>')
+
+    def write(name, help_text):
+        p = _leaf(actions, name, cmd_write, 'rss.' + name, help_text, allow_abbrev=False)
+        p.add_argument('--dry-run', action='store_true', help='只预览，不写入、不联网')
+        return p
+
+    _leaf(actions, 'feeds', cmd_feeds, 'rss.feeds', '列出订阅源、未读数与最近错误')
+    p = write('add', '添加订阅源（不立即抓取）')
+    p.add_argument('--url', required=True, help='RSS / Atom 订阅地址')
+    p.add_argument('--title', default='', help='自定义标题')
+    p.add_argument('--group', dest='group_name', default='', help='分组名称')
+
+    p = write('update', '修改订阅源（至少指定一个字段）')
+    p.add_argument('--feed', type=_positive, required=True, help='订阅源 ID')
+    p.add_argument('--url', help='新的订阅地址')
+    p.add_argument('--title', help='自定义标题，传空字符串清除')
+    p.add_argument('--group', dest='group_name', help='分组名称，传空字符串清除')
+    state = p.add_mutually_exclusive_group()
+    state.add_argument('--enable', dest='enabled', action='store_true', default=None, help='启用订阅')
+    state.add_argument('--disable', dest='enabled', action='store_false', default=None, help='停用订阅')
+
+    p = write('remove', '删除订阅源及其本地文章（执行需 --yes）')
+    p.add_argument('--feed', type=_positive, required=True, help='订阅源 ID')
+    p.add_argument('--yes', action='store_true', help='确认删除订阅源及文章')
+    p = write('refresh', '联网刷新订阅源，任一源失败时退出码为 1')
+    p.add_argument('--feed', type=_positive, help='订阅源 ID（默认刷新所有启用的源）')
+
+    p = _leaf(actions, 'articles', cmd_articles, 'rss.articles', '离线搜索本地文章（* 表示未读）')
+    p.add_argument('--query', default='', help='搜索关键词')
+    p.add_argument('--feed', type=_positive, help='只看指定订阅源 ID')
+    p.add_argument('--unread', action='store_true', help='只看未读文章')
+    p.add_argument('--limit', type=_positive, default=100, help='最多返回条数（1 至 500）')
+    p.add_argument('--offset', type=_offset, default=0, help='跳过条数（默认 0）')
+    p = _leaf(actions, 'show', cmd_show, 'rss.show', '查看本地文章正文，不改变已读状态')
+    p.add_argument('--id', type=_positive, required=True, help='文章 ID')
+    p = write('mark', '标记文章为已读或未读（默认已读）')
+    p.add_argument('--id', type=_positive, required=True, help='文章 ID')
+    p.add_argument('--unread', action='store_true', help='改为未读')
+
+    p = write('import', '从本地 OPML 导入订阅源，不抓取文章')
+    p.add_argument('--file', required=True, help='OPML 文件路径')
+    p = write('export', '导出订阅源到新 OPML 文件，不覆盖已有文件')
+    p.add_argument('--file', required=True, help='尚不存在的 .opml 文件路径')

@@ -16,9 +16,8 @@
    Redis 高危命令需 ``--force``；所有改动前自动备份 ``.bak``。
 6. **自描述**：``python3 cli.py schema`` 输出全部命令 / 参数 / 示例的机器可读契约，
    AI 可先读 schema 再决定调用（推荐 ``schema --json``）。
-7. **第三方依赖可选**：只有 ``ssh`` 命令组需要 ``paramiko``（``requirements.txt``），
-   且在 ``core/ssh_manager.py`` 内延迟导入 —— 未安装时其余命令照常运行，``ssh`` 返回
-   ``data.error`` 并给出安装方式。密码 / 私钥口令只从 stdin 读（``--password-stdin`` /
+7. **第三方依赖可选**：SSH 连接和 RSS 解析分别延迟导入 ``paramiko`` 和 ``feedparser``，
+   未安装不影响其他功能。密码 / 私钥口令只从 stdin 读（``--password-stdin`` /
    ``--passphrase-stdin``），绝不进命令行。
 
 命令实现按领域拆分在 ``cli_app/`` 中，本文件仅作为薄入口与对外门面。
@@ -27,7 +26,11 @@ import os
 import sys
 
 # 保证无论从哪个目录启动都能正确导入 core / cli_app 包
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
+_VENDOR = os.path.join(_HERE, 'vendor')
+if os.path.isdir(_VENDOR):
+    sys.path.insert(0, _VENDOR)
 
 from cli_app import Result, _describe_parser, build_parser, main  # noqa: E402
 

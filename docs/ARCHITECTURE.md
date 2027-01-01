@@ -16,7 +16,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 | 文案全 i18n | 界面与日志文案统一 `t("中文原文")`，词条表在 `i18n/<lang>/*.json`（5 语言） |
 | 跨平台收敛 | 平台差异集中在少数模块，其余代码平台无关（见 §6） |
 | 插件声明式注册 | 内置插件只导出 `MANIFEST: PluginSpec`（面板路径 + 后台脚本 + 默认设置 + 平台），框架用 `pkgutil` + `importlib` 发现；单插件导入失败只 warn、不阻断启动（`core/plugins/__init__.py`） |
-| 第三方依赖最小化 | 只有 SSH 管理需要 `paramiko`（`requirements.txt` 是唯一清单），且**全部在函数内延迟导入**：未安装时 GUI 与其余命令照常运行，SSH 相关命令返回可读的缺依赖错误；打包时按平台装进安装包 `vendor/`，由 `main.py` 注入 `sys.path`（[ADR 23](DECISIONS.md)） |
+| 第三方依赖最小化 | SSH 管理使用 `paramiko`，RSS 解析使用 `feedparser`（`requirements.txt` 是唯一清单），**全部在函数内延迟导入**：未安装时 GUI、RSS 缓存阅读与其余命令照常运行；打包时按平台装进安装包 `vendor/`，由 `main.py` 和 `cli.py` 注入 `sys.path`（[ADR 23](DECISIONS.md)） |
 
 ## 2. 分层与依赖方向
 
@@ -68,8 +68,7 @@ phpvm 是一个**本机开发环境管理器**（PHP 多版本 + Nginx + Redis +
 
 - `ui/` 可以 import `core/`；`core/` **不得** import `ui/`，也不得 import `tkinter`。
 - `cli.py` 只依赖标准库与 `core/*`；测试（`tests/`）同样只碰 `core/*` + 临时目录。
-- 第三方包只允许出现在 `core/ssh_manager.py` 的**函数内**导入（`paramiko`），顶层 import
-  会破坏「缺依赖也能启动」的承诺；打包后的 `vendor/` 由 `main.py` 注入 `sys.path`，源码运行时无需该目录。
+- 第三方包只允许在 `core/ssh_manager.py`（`paramiko`）和 `core/plugins/rss/parser.py`（`feedparser`）的**函数内**导入，顶层 import 会破坏「缺依赖也能启动」的承诺；打包后的 `vendor/` 由 `main.py` 和 `cli.py` 注入 `sys.path`，源码运行时无需该目录。
 - 新增跨平台分支时，优先放进 `process_utils.py` / `path_manager.py` / `autostart.py` /
   `nginx_manager.py` / `app_paths.py` / `theme.py`，不要散落到业务模块。
 
@@ -138,6 +137,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 
 | 文件 / 位置 | 内容 | 谁写 | 备注 |
 |---|---|---|---|
+| `plugins/rss/rss.db` | 订阅、条件请求标记、错误、文章、已读状态 | `core/plugins/rss/service.py`、`core/plugins/rss/store.py` | 仅实际写入建库；面板可见时按 `settings.plugin_settings.rss.interval_minutes` 节流，最多 4 个并发采集任务，逐源事务提交，版本号拦截过期响应；无守护进程 |
 | `config.json` | 端口映射 `ports` + 设置 `settings`（语言、主题、模块开关、自启动范围…） | `core/config.py` | 包目录可写时就在仓库根；只读安装态自动改用 `~/.phpvm`（`core/app_paths.py`） |
 | `run_log.log` / `.1` | phpvm 自身运行轨迹（启停结果、异常、环境快照） | `core/run_log.py` | 内存保留最近 2000 条；`PHPVM_RUN_LOG=0` 可整体关闭 |
 | `recover_history.json` | 自愈决策历史（判定与结果） | `core/recover_history.py` | GUI「崩溃详情 → 自愈历史」可查 |

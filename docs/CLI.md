@@ -59,6 +59,7 @@
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
+| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `add` · `articles` · `export` · `feeds` · `import` · `mark` · `refresh` · `remove` · `show` · `update` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
@@ -908,6 +909,86 @@
 |---|---|---|---|
 | `<name>` | 是 |  | 项目名（或路径） |
 | `--files` |  | 20 | 最多列出多少个变更文件（默认 20，0 = 不列） |
+
+## `rss` — 讯脉：RSS / Atom 订阅与离线阅读
+
+### `rss add` — 添加订阅源（不立即抓取）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--url` | 是 |  | RSS / Atom 订阅地址 |
+| `--title` |  |  | 自定义标题 |
+| `--group` |  |  | 分组名称 |
+
+### `rss articles` — 离线搜索本地文章（* 表示未读）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--query` |  |  | 搜索关键词 |
+| `--feed` |  |  | 只看指定订阅源 ID |
+| `--unread` |  |  | 只看未读文章 |
+| `--limit` |  | 100 | 最多返回条数（1 至 500） |
+| `--offset` |  |  | 跳过条数（默认 0） |
+
+### `rss export` — 导出订阅源到新 OPML 文件，不覆盖已有文件
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--file` | 是 |  | 尚不存在的 .opml 文件路径 |
+
+### `rss feeds` — 列出订阅源、未读数与最近错误
+
+（无参数）
+
+### `rss import` — 从本地 OPML 导入订阅源，不抓取文章
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--file` | 是 |  | OPML 文件路径 |
+
+### `rss mark` — 标记文章为已读或未读（默认已读）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--id` | 是 |  | 文章 ID |
+| `--unread` |  |  | 改为未读 |
+
+### `rss refresh` — 联网刷新订阅源，任一源失败时退出码为 1
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--feed` |  |  | 订阅源 ID（默认刷新所有启用的源） |
+
+### `rss remove` — 删除订阅源及其本地文章（执行需 --yes）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--feed` | 是 |  | 订阅源 ID |
+| `--yes` |  |  | 确认删除订阅源及文章 |
+
+### `rss show` — 查看本地文章正文，不改变已读状态
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--id` | 是 |  | 文章 ID |
+
+### `rss update` — 修改订阅源（至少指定一个字段）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--feed` | 是 |  | 订阅源 ID |
+| `--url` |  |  | 新的订阅地址 |
+| `--title` |  |  | 自定义标题，传空字符串清除 |
+| `--group` |  |  | 分组名称，传空字符串清除 |
+| `--enable` |  |  | 启用订阅 |
+| `--disable` |  |  | 停用订阅 |
 
 ## `schema` — 输出全部命令的自描述契约（供 AI 读取）
 
