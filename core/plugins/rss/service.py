@@ -671,6 +671,8 @@ class Reader:
         ('feedback', 'event_id,action,topic,created_at'),
         ('bookmarks', 'event_id,note,created_at,updated_at'),
         ('filters', 'id,name,include_text,exclude_text,enabled,created_at'),
+        ('topics', 'id,name,description,created_at,updated_at'),
+        ('topic_events', 'topic_id,event_id,note,added_at'),
     )
 
     def export_archive(self, path, dry_run=False, now=None):
@@ -695,7 +697,7 @@ class Reader:
                 json.dump(payload, dest, ensure_ascii=False, indent=2)
         return {'path': str(target), 'counts': counts, 'dry_run': dry_run}
 
-    def import_archive(self, path, dry_run=False):
+    def import_archive(self, path, dry_run=False, merge=False, now=None):
         target = Path(path)
         if not target.is_file() or target.stat().st_size > 64 * 1024 * 1024:
             raise ValueError(t('归档文件不存在或超过 64 MiB'))
@@ -719,22 +721,223 @@ class Reader:
                     raise ValueError(t('归档内容不完整'))
             rows_by_table[table] = (names, rows)
             counts[table] = len(rows)
+        now = int(time.time()) if now is None else int(now)
         with connect(self.path, not dry_run) as db:
-            for table, _ in self._ARCHIVE_TABLES:
-                if db.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
-                    raise ValueError(t('归档只能导入到空库，避免覆盖现有数据'))
+            if not merge:
+                for table, _ in self._ARCHIVE_TABLES:
+                    if db.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
+                        raise ValueError(t('归档只能导入到空库，避免覆盖现有数据'))
+                if dry_run:
+                    return {'path': str(target), 'counts': counts, 'dry_run': True,
+                            'merge': False}
+                for table, (names, rows) in rows_by_table.items():
+                    if not rows:
+                        continue
+                    sql = (f"INSERT INTO {table} ({','.join(names)}) "
+                           f"VALUES ({','.join('?' for _ in names)})")
+                    db.executemany(sql, [[row[name] for name in names] for row in rows])
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                              "AND name='article_fts'").fetchone():
+                    db.execute("INSERT INTO article_fts(article_fts) VALUES('rebuild')")
+                return {'path': str(target), 'counts': counts, 'dry_run': False,
+                        'merge': False}
             if dry_run:
-                return {'path': str(target), 'counts': counts, 'dry_run': True}
-            for table, (names, rows) in rows_by_table.items():
-                if not rows:
+                return {'path': str(target), 'counts': counts, 'dry_run': True,
+                        'merge': True}
+            merged = self._merge_archive(db, rows_by_table, now)
+        return {'path': str(target), 'counts': counts, 'dry_run': False,
+                'merge': True, 'merged': merged}
+
+    def _remap_state_json(self, state_json, article_map, feed_map):
+        try:
+            state = json.loads(state_json or '{}')
+        except (TypeError, ValueError):
+            return state_json
+        if isinstance(state, dict):
+            if isinstance(state.get('article_ids'), list):
+                state['article_ids'] = sorted({article_map[i] for i in state['article_ids']
+                                               if i in article_map})
+            if isinstance(state.get('source_ids'), list):
+                state['source_ids'] = sorted({feed_map[i] for i in state['source_ids']
+                                              if i in feed_map})
+            evidence = []
+            for item in state.get('evidence', []):
+                if not isinstance(item, dict):
                     continue
-                sql = (f"INSERT INTO {table} ({','.join(names)}) "
-                       f"VALUES ({','.join('?' for _ in names)})")
-                db.executemany(sql, [[row[name] for name in names] for row in rows])
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
-                          "AND name='article_fts'").fetchone():
-                db.execute("INSERT INTO article_fts(article_fts) VALUES('rebuild')")
-        return {'path': str(target), 'counts': counts, 'dry_run': False}
+                item = dict(item)
+                if item.get('article_id') in article_map:
+                    item['article_id'] = article_map[item['article_id']]
+                if item.get('feed_id') in feed_map:
+                    item['feed_id'] = feed_map[item['feed_id']]
+                evidence.append(item)
+            state['evidence'] = evidence
+        return json.dumps(state, ensure_ascii=False, sort_keys=True)
+
+    def _merge_archive(self, db, rows_by_table, now):
+        def rows(table):
+            return rows_by_table.get(table, (None, []))[1]
+
+        feed_map, article_map, event_map, topic_map = {}, {}, {}, {}
+        feeds_added = 0
+        articles_added = 0
+        feeds_cols = ['url', 'title', 'source_title', 'group_name', 'enabled', 'etag',
+                      'modified', 'last_checked', 'last_error', 'revision']
+        for row in rows('feeds'):
+            existing = db.execute('SELECT id FROM feeds WHERE url=?', (row['url'],)).fetchone()
+            if existing:
+                feed_map[row['id']] = existing['id']
+            else:
+                feed_map[row['id']] = db.execute(
+                    f"INSERT INTO feeds({','.join(feeds_cols)}) "
+                    f"VALUES({','.join('?' for _ in feeds_cols)})",
+                    [row[key] for key in feeds_cols]).lastrowid
+                feeds_added += 1
+        for row in rows('articles'):
+            feed_id = feed_map.get(row['feed_id'])
+            if feed_id is None:
+                raise ValueError(t('归档内容不完整'))
+            existing = db.execute('SELECT id,is_read FROM articles WHERE feed_id=? AND uid=?',
+                                  (feed_id, row['uid'])).fetchone()
+            if existing:
+                article_map[row['id']] = existing['id']
+                if row['is_read'] and not existing['is_read']:
+                    db.execute('UPDATE articles SET is_read=1 WHERE id=?', (existing['id'],))
+            else:
+                article_map[row['id']] = db.execute(
+                    'INSERT INTO articles(feed_id,uid,title,link,body,published,is_read) '
+                    'VALUES(?,?,?,?,?,?,?)',
+                    (feed_id, row['uid'], row['title'], row['link'], row['body'],
+                     row['published'], row['is_read'])).lastrowid
+                articles_added += 1
+        for row in rows('article_versions'):
+            article_id = article_map.get(row['article_id'])
+            if article_id is None:
+                continue
+            if not db.execute('SELECT 1 FROM article_versions WHERE article_id=? '
+                              'AND fingerprint=?', (article_id, row['fingerprint'])).fetchone():
+                db.execute('INSERT INTO article_versions(article_id,fingerprint,title,body,'
+                           'captured_at) VALUES(?,?,?,?,?)',
+                           (article_id, row['fingerprint'], row['title'], row['body'],
+                            row['captured_at']))
+        events_cols = ['event_key', 'software', 'version', 'stage', 'stage_rank', 'title',
+                       'created_at', 'updated_at', 'latest_published']
+        for row in rows('events'):
+            existing = db.execute('SELECT id FROM events WHERE event_key=?',
+                                  (row['event_key'],)).fetchone()
+            if existing:
+                event_map[row['id']] = existing['id']
+            else:
+                event_map[row['id']] = db.execute(
+                    f"INSERT INTO events({','.join(events_cols)},state_json,fingerprint) "
+                    f"VALUES({','.join('?' for _ in events_cols)},'{{}}','')",
+                    [row[key] for key in events_cols]).lastrowid
+        affected = set()
+        for row in rows('event_articles'):
+            event_id = event_map.get(row['event_id'])
+            article_id = article_map.get(row['article_id'])
+            if event_id is None or article_id is None:
+                continue
+            db.execute('''INSERT OR IGNORE INTO event_articles(event_id,article_id,software,
+                          version,stage,stage_rank,official) VALUES(?,?,?,?,?,?,?)''',
+                       (event_id, article_id, row['software'], row['version'], row['stage'],
+                        row['stage_rank'], row['official']))
+            affected.add(event_id)
+        for event_id in affected:
+            engine.recompute_event(db, event_id, now)
+        for row in rows('event_states'):
+            event_id = event_map.get(row['event_id'])
+            if event_id is None:
+                continue
+            existing = db.execute('SELECT known_at FROM event_states WHERE event_id=?',
+                                  (event_id,)).fetchone()
+            if existing and existing['known_at'] >= row['known_at']:
+                continue
+            state_json = self._remap_state_json(row['state_json'], article_map, feed_map)
+            db.execute('''INSERT INTO event_states(event_id,fingerprint,state_json,known_at)
+                          VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET
+                          fingerprint=excluded.fingerprint,state_json=excluded.state_json,
+                          known_at=excluded.known_at''',
+                       (event_id, row['fingerprint'], state_json, row['known_at']))
+        for row in rows('watch_rules'):
+            event_id = event_map.get(row['event_id'])
+            if event_id is None:
+                continue
+            existing = db.execute(
+                'SELECT id,status,triggered_at FROM watch_rules WHERE event_id=? '
+                'AND condition=? AND value=?', (event_id, row['condition'], row['value'])).fetchone()
+            if existing:
+                if row['status'] == 'triggered' and existing['status'] != 'triggered':
+                    db.execute("UPDATE watch_rules SET status='triggered',triggered_at=? "
+                               'WHERE id=?', (row['triggered_at'], existing['id']))
+                continue
+            db.execute('''INSERT INTO watch_rules(event_id,condition,value,status,
+                          baseline_json,created_at,triggered_at,checked_at)
+                          VALUES(?,?,?,?,?,?,?,?)''',
+                       (event_id, row['condition'], row['value'], row['status'],
+                        row['baseline_json'], row['created_at'], row['triggered_at'],
+                        row['checked_at']))
+        for row in rows('feedback'):
+            event_id = event_map.get(row['event_id'])
+            if event_id is None:
+                continue
+            existing = db.execute('SELECT created_at FROM feedback WHERE event_id=?',
+                                  (event_id,)).fetchone()
+            if existing and existing['created_at'] >= row['created_at']:
+                continue
+            db.execute('''INSERT INTO feedback(event_id,action,topic,created_at)
+                          VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET
+                          action=excluded.action,topic=excluded.topic,
+                          created_at=excluded.created_at''',
+                       (event_id, row['action'], row['topic'], row['created_at']))
+        for row in rows('bookmarks'):
+            event_id = event_map.get(row['event_id'])
+            if event_id is None:
+                continue
+            existing = db.execute('SELECT updated_at FROM bookmarks WHERE event_id=?',
+                                  (event_id,)).fetchone()
+            if existing and existing['updated_at'] >= row['updated_at']:
+                continue
+            db.execute('''INSERT INTO bookmarks(event_id,note,created_at,updated_at)
+                          VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET
+                          note=excluded.note,created_at=excluded.created_at,
+                          updated_at=excluded.updated_at''',
+                       (event_id, row['note'], row['created_at'], row['updated_at']))
+        for row in rows('filters'):
+            if not db.execute('SELECT 1 FROM filters WHERE name=?', (row['name'],)).fetchone():
+                db.execute('INSERT INTO filters(name,include_text,exclude_text,enabled,created_at) '
+                           'VALUES(?,?,?,?,?)',
+                           (row['name'], row['include_text'], row['exclude_text'],
+                            row['enabled'], row['created_at']))
+        for row in rows('topics'):
+            existing = db.execute('SELECT id FROM topics WHERE name=?', (row['name'],)).fetchone()
+            if existing:
+                topic_map[row['id']] = existing['id']
+            else:
+                topic_map[row['id']] = db.execute(
+                    'INSERT INTO topics(name,description,created_at,updated_at) '
+                    'VALUES(?,?,?,?)',
+                    (row['name'], row['description'], row['created_at'],
+                     row['updated_at'])).lastrowid
+        for row in rows('topic_events'):
+            topic_id = topic_map.get(row['topic_id'])
+            event_id = event_map.get(row['event_id'])
+            if topic_id is None or event_id is None:
+                continue
+            existing = db.execute('SELECT 1 FROM topic_events WHERE topic_id=? AND event_id=?',
+                                  (topic_id, event_id)).fetchone()
+            if not existing:
+                db.execute('INSERT INTO topic_events(topic_id,event_id,note,added_at) '
+                           'VALUES(?,?,?,?)',
+                           (topic_id, event_id, row['note'], row['added_at']))
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                      "AND name='article_fts'").fetchone():
+            db.execute("INSERT INTO article_fts(article_fts) VALUES('rebuild')")
+        return {
+            'feeds_added': feeds_added,
+            'articles_added': articles_added,
+            'events_merged': len(event_map),
+            'topics_merged': len(topic_map),
+        }
 
     # ------------------------------------------------------------------ #
     # 阶段 6：专题与共享专题包

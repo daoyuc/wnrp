@@ -264,6 +264,11 @@ class RssCliTest(unittest.TestCase):
         self.assertEqual(exported['counts']['feeds'], 1)
         self.run_cli('archive-export', '--file', str(path), code=1)
         self.run_cli('archive-import', '--file', str(path), code=1)
+        preview = self.run_cli('archive-import', '--file', str(path), '--merge', '--dry-run')
+        self.assertTrue(preview['merge'])
+        merged = self.run_cli('archive-import', '--file', str(path), '--merge')
+        self.assertTrue(merged['merge'])
+        self.assertEqual(self.run_cli('feeds')['count'], 1)
 
     def test_phase6_topics_and_due_refresh_option(self):
         self.parse.return_value = {'title': 'PHP', 'articles': [{

@@ -230,7 +230,7 @@ def cmd_write(a, r: Result) -> Result:
     elif a.action == 'archive-export':
         data = reader.export_archive(a.file, dry_run=a.dry_run)
     elif a.action == 'archive-import':
-        data = reader.import_archive(a.file, dry_run=a.dry_run)
+        data = reader.import_archive(a.file, dry_run=a.dry_run, merge=a.merge)
     elif a.action == 'topic-create':
         data = reader.topic_create(a.name, description=a.description, dry_run=a.dry_run)
     elif a.action == 'topic-add':
@@ -383,8 +383,9 @@ def register(sub) -> None:
     p.add_argument('--yes', action='store_true', help='确认删除静音规则')
     p = write('archive-export', '导出完整本地归档到新 JSON 文件')
     p.add_argument('--file', required=True, help='尚不存在的 .json 文件路径')
-    p = write('archive-import', '从 JSON 归档恢复到空库')
+    p = write('archive-import', '从 JSON 归档恢复到空库，或用 --merge 合并同步')
     p.add_argument('--file', required=True, help='归档 .json 文件路径')
+    p.add_argument('--merge', action='store_true', help='与现有库合并（用于多端同步）')
     p = _leaf(actions, 'topics', cmd_topics, 'rss.topics', '列出专题')
     p = _leaf(actions, 'topic-events', cmd_topic_events, 'rss.topic-events', '列出专题中的事件')
     p.add_argument('--topic', type=_positive, required=True, help='专题 ID')
