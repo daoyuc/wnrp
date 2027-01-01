@@ -114,7 +114,21 @@ CREATE TABLE IF NOT EXISTS filters (
     enabled INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL
 );
-PRAGMA user_version=4;
+CREATE TABLE IF NOT EXISTS topics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS topic_events (
+    topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    note TEXT NOT NULL DEFAULT '',
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY(topic_id, event_id)
+);
+PRAGMA user_version=5;
 """
 
 _FTS = """
@@ -165,7 +179,7 @@ def connect(path: Path, write=False):
             old_version = _version(probe)
         finally:
             probe.close()
-        if old_version in (1, 2, 3):
+        if old_version in (1, 2, 3, 4):
             uri = path.absolute().as_uri() + '?mode=rw'
     db = sqlite3.connect(uri, uri=uri.startswith('file:'))
     try:
@@ -178,8 +192,8 @@ def connect(path: Path, write=False):
         if version == 0 and (write or not exists):
             db.executescript('BEGIN IMMEDIATE;\n' + _SCHEMA + 'COMMIT;')
             _ensure_fts(db)
-            version = 4
-        elif version in (1, 2, 3):
+            version = 5
+        elif version in (1, 2, 3, 4):
             db.executescript('BEGIN IMMEDIATE;\n' + _SCHEMA + 'COMMIT;')
             if version == 1:
                 from .engine import rebuild
@@ -189,8 +203,8 @@ def connect(path: Path, write=False):
                     "SELECT 1 FROM sqlite_master WHERE type='table' "
                     "AND name='article_fts'").fetchone():
                 _ensure_fts(db)
-            version = 4
-        elif version == 4:
+            version = 5
+        elif version == 5:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
                               "AND name='article_fts'").fetchone():
                 _ensure_fts(db)

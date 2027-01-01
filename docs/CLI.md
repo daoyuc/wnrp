@@ -59,7 +59,7 @@
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
-| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `archive-export` · `archive-import` · `articles` · `bookmark` · `bookmarks` · `brief` · `changes` · `conditions` · `events` · `export` · `feedback` · `feeds` · `filter-add` · `filter-remove` · `filters` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `unbookmark` · `unwatch` · `update` · `watch` · `watch-natural` · `watches` |
+| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `archive-export` · `archive-import` · `articles` · `bookmark` · `bookmarks` · `brief` · `changes` · `conditions` · `events` · `export` · `feedback` · `feeds` · `filter-add` · `filter-remove` · `filters` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `topic-add` · `topic-create` · `topic-delete` · `topic-events` · `topic-export` · `topic-import` · `topic-remove` · `topics` · `unbookmark` · `unwatch` · `update` · `watch` · `watch-natural` · `watches` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
@@ -1054,6 +1054,7 @@
 |---|---|---|---|
 | `--dry-run` |  |  | 只预览，不写入、不联网 |
 | `--feed` |  |  | 订阅源 ID（默认刷新所有启用的源） |
+| `--due-minutes` |  |  | 只刷新距上次检查超过该分钟数的源（供外部定时任务使用） |
 
 ### `rss related` — 列出与本机 PHP 版本相关的事件
 
@@ -1091,6 +1092,66 @@
 |---|---|---|---|
 | `--minutes` |  | 5 | 阅读预算分钟数（1 至 60） |
 | `--interest` |  |  | 关注主题（可重复） |
+
+### `rss topic-add` — 将事件加入专题
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--topic` | 是 |  | 专题 ID |
+| `--event` | 是 |  | 事件 ID |
+| `--note` |  |  | 专题内备注 |
+
+### `rss topic-create` — 创建专题
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--name` | 是 |  | 专题名称 |
+| `--description` |  |  | 专题说明 |
+
+### `rss topic-delete` — 删除专题（执行需 --yes）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--id` | 是 |  | 专题 ID |
+| `--yes` |  |  | 确认删除专题 |
+
+### `rss topic-events` — 列出专题中的事件
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--topic` | 是 |  | 专题 ID |
+
+### `rss topic-export` — 导出专题为共享 JSON 包
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--topic` | 是 |  | 专题 ID |
+| `--file` | 是 |  | 尚不存在的 .json 文件路径 |
+
+### `rss topic-import` — 导入共享专题包，合并缺失的订阅、文章与事件
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--file` | 是 |  | 专题 .json 文件路径 |
+| `--name` |  |  | 导入后的专题名称（可选） |
+
+### `rss topic-remove` — 从专题移除事件（执行需 --yes）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--topic` | 是 |  | 专题 ID |
+| `--event` | 是 |  | 事件 ID |
+| `--yes` |  |  | 确认移除 |
+
+### `rss topics` — 列出专题
+
+（无参数）
 
 ### `rss unbookmark` — 取消收藏事件（执行需 --yes）
 

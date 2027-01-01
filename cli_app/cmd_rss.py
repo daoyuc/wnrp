@@ -140,6 +140,24 @@ def cmd_review(a, r: Result) -> Result:
     return r
 
 
+def cmd_topics(a, r: Result) -> Result:
+    rows = _reader().topics()
+    r.data = {'topics': rows, 'count': len(rows)}
+    r.say(t("共 {n} 条", n=len(rows)))
+    for row in rows:
+        r.say(_text(f"#{row['id']} {row['name']} events={row['event_count']}"))
+    return r
+
+
+def cmd_topic_events(a, r: Result) -> Result:
+    rows = _reader().topic_events(a.topic)
+    r.data = {'events': rows, 'count': len(rows)}
+    r.say(t("共 {n} 条", n=len(rows)))
+    for row in rows:
+        r.say(_text(f"#{row['id']} {row['title']}"))
+    return r
+
+
 def cmd_filters(a, r: Result) -> Result:
     rows = _reader().filters()
     r.data = {'filters': rows, 'count': len(rows)}
@@ -173,7 +191,8 @@ def cmd_projects(a, r: Result) -> Result:
 
 
 def cmd_write(a, r: Result) -> Result:
-    if a.action in ('remove', 'unwatch', 'unbookmark', 'filter-remove') and not a.dry_run and not a.yes:
+    if (a.action in ('remove', 'unwatch', 'unbookmark', 'filter-remove',
+                     'topic-remove', 'topic-delete') and not a.dry_run and not a.yes):
         return r.fail(t("删除需要 --yes"))
     reader = _reader()
     if a.action == 'add':
@@ -186,7 +205,8 @@ def cmd_write(a, r: Result) -> Result:
     elif a.action == 'remove':
         data = reader.remove(a.feed, dry_run=a.dry_run)
     elif a.action == 'refresh':
-        data = reader.refresh(feed_id=a.feed, dry_run=a.dry_run)
+        data = reader.refresh(feed_id=a.feed, dry_run=a.dry_run,
+                              due_minutes=getattr(a, 'due_minutes', 0))
     elif a.action == 'mark':
         data = reader.mark(a.id, is_read=not a.unread, dry_run=a.dry_run)
     elif a.action == 'ack':
@@ -211,6 +231,18 @@ def cmd_write(a, r: Result) -> Result:
         data = reader.export_archive(a.file, dry_run=a.dry_run)
     elif a.action == 'archive-import':
         data = reader.import_archive(a.file, dry_run=a.dry_run)
+    elif a.action == 'topic-create':
+        data = reader.topic_create(a.name, description=a.description, dry_run=a.dry_run)
+    elif a.action == 'topic-add':
+        data = reader.topic_add(a.topic, a.event, note=a.note, dry_run=a.dry_run)
+    elif a.action == 'topic-remove':
+        data = reader.topic_remove(a.topic, a.event, dry_run=a.dry_run)
+    elif a.action == 'topic-delete':
+        data = reader.topic_delete(a.id, dry_run=a.dry_run)
+    elif a.action == 'topic-export':
+        data = reader.topic_export(a.topic, a.file, dry_run=a.dry_run)
+    elif a.action == 'topic-import':
+        data = reader.topic_import(a.file, dry_run=a.dry_run, name=a.name)
     elif a.action == 'import':
         data = reader.import_opml(a.file, dry_run=a.dry_run)
     elif a.action == 'export':
@@ -238,6 +270,13 @@ def _offset(value):
     number = int(value)
     if number < 0:
         raise argparse.ArgumentTypeError('偏移量不能为负数')
+    return number
+
+
+def _nonnegative(value):
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError('不能为负数')
     return number
 
 
@@ -270,6 +309,8 @@ def register(sub) -> None:
     p.add_argument('--yes', action='store_true', help='确认删除订阅源及文章')
     p = write('refresh', '联网刷新订阅源，任一源失败时退出码为 1')
     p.add_argument('--feed', type=_positive, help='订阅源 ID（默认刷新所有启用的源）')
+    p.add_argument('--due-minutes', type=_nonnegative, default=0,
+                   help='只刷新距上次检查超过该分钟数的源（供外部定时任务使用）')
 
     p = _leaf(actions, 'articles', cmd_articles, 'rss.articles', '离线搜索本地文章（* 表示未读）')
     p.add_argument('--query', default='', help='搜索关键词')
@@ -344,3 +385,26 @@ def register(sub) -> None:
     p.add_argument('--file', required=True, help='尚不存在的 .json 文件路径')
     p = write('archive-import', '从 JSON 归档恢复到空库')
     p.add_argument('--file', required=True, help='归档 .json 文件路径')
+    p = _leaf(actions, 'topics', cmd_topics, 'rss.topics', '列出专题')
+    p = _leaf(actions, 'topic-events', cmd_topic_events, 'rss.topic-events', '列出专题中的事件')
+    p.add_argument('--topic', type=_positive, required=True, help='专题 ID')
+    p = write('topic-create', '创建专题')
+    p.add_argument('--name', required=True, help='专题名称')
+    p.add_argument('--description', default='', help='专题说明')
+    p = write('topic-add', '将事件加入专题')
+    p.add_argument('--topic', type=_positive, required=True, help='专题 ID')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--note', default='', help='专题内备注')
+    p = write('topic-remove', '从专题移除事件（执行需 --yes）')
+    p.add_argument('--topic', type=_positive, required=True, help='专题 ID')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--yes', action='store_true', help='确认移除')
+    p = write('topic-delete', '删除专题（执行需 --yes）')
+    p.add_argument('--id', type=_positive, required=True, help='专题 ID')
+    p.add_argument('--yes', action='store_true', help='确认删除专题')
+    p = write('topic-export', '导出专题为共享 JSON 包')
+    p.add_argument('--topic', type=_positive, required=True, help='专题 ID')
+    p.add_argument('--file', required=True, help='尚不存在的 .json 文件路径')
+    p = write('topic-import', '导入共享专题包，合并缺失的订阅、文章与事件')
+    p.add_argument('--file', required=True, help='专题 .json 文件路径')
+    p.add_argument('--name', default='', help='导入后的专题名称（可选）')

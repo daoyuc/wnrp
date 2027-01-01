@@ -135,5 +135,13 @@
   "归档格式无效": "Invalid archive format",
   "规则名称和包含关键词不能为空": "Rule name and include keywords are required",
   "请选择新的 .json 归档文件，不覆盖已有文件。": "Choose a new .json archive file. Existing files cannot be overwritten.",
-  "静音规则不存在：{id}": "Mute rule not found: {id}"
+  "静音规则不存在：{id}": "Mute rule not found: {id}",
+  "专题不存在：{id}": "Topic not found: {id}",
+  "专题中不存在该事件": "This event is not in the topic",
+  "专题包内容不完整": "Topic bundle content is incomplete",
+  "专题包文件不存在或超过 64 MiB": "Topic bundle file is missing or exceeds 64 MiB",
+  "专题包格式无效": "Invalid topic bundle format",
+  "专题名称不能为空": "Topic name is required",
+  "专题名称已存在：{name}": "Topic name already exists: {name}",
+  "请选择新的 .json 专题包文件，不覆盖已有文件。": "Choose a new .json topic bundle file. Existing files cannot be overwritten."
 }

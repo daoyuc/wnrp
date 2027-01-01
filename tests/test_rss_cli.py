@@ -265,6 +265,38 @@ class RssCliTest(unittest.TestCase):
         self.run_cli('archive-export', '--file', str(path), code=1)
         self.run_cli('archive-import', '--file', str(path), code=1)
 
+    def test_phase6_topics_and_due_refresh_option(self):
+        self.parse.return_value = {'title': 'PHP', 'articles': [{
+            'uid': 'one', 'title': 'PHP 8.5.0 Released!', 'link': 'https://www.php.net/1',
+            'body': 'body', 'published': 100,
+        }]}
+        self.run_cli('add', '--url', URL, '--title', 'PHP')
+        self.run_cli('refresh', '--due-minutes', '30', '--dry-run')
+        self.run_cli('refresh')
+        event = self.run_cli('events')['events'][0]
+        self.run_cli('topic-create', '--name', 'Upgrade', '--dry-run')
+        self.assertEqual(self.run_cli('topics')['count'], 0)
+        topic = self.run_cli('topic-create', '--name', 'Upgrade', '--description', 'PHP')
+        self.run_cli('topic-add', '--topic', str(topic['id']), '--event', str(event['id']),
+                     '--note', 'check', '--dry-run')
+        self.run_cli('topic-add', '--topic', str(topic['id']), '--event', str(event['id']),
+                     '--note', 'check')
+        self.assertEqual(self.run_cli('topic-events', '--topic', str(topic['id']))['count'], 1)
+        path = self.root / 'topic.json'
+        self.run_cli('topic-export', '--topic', str(topic['id']), '--file', str(path), '--dry-run')
+        self.assertFalse(path.exists())
+        self.assertEqual(self.run_cli('topic-export', '--topic', str(topic['id']),
+                                      '--file', str(path))['topic'], 'Upgrade')
+        self.run_cli('topic-remove', '--topic', str(topic['id']), '--event', str(event['id']),
+                     code=1)
+        self.run_cli('topic-remove', '--topic', str(topic['id']), '--event', str(event['id']),
+                     '--dry-run')
+        self.run_cli('topic-remove', '--topic', str(topic['id']), '--event', str(event['id']),
+                     '--yes')
+        self.run_cli('topic-delete', '--id', str(topic['id']), code=1)
+        self.run_cli('topic-delete', '--id', str(topic['id']), '--yes')
+        self.assertEqual(self.run_cli('topics')['count'], 0)
+
     def test_usage_errors_exit_two(self):
         for args in (['add'], ['remove', '--yes'], ['remove', '--feed', '1', '--y'],
                      ['show', '--id', '0'], ['refresh', '--feed', '-1'],
@@ -276,7 +308,9 @@ class RssCliTest(unittest.TestCase):
                      ['bookmark', '--event', '0'], ['revisions', '--article', '0'],
                      ['review', '--days', '0'], ['brief', '--event', '0'],
                      ['filter-add', '--name', 'x'], ['filter-remove', '--id', '0'],
-                     ['archive-export'], ['archive-import']):
+                     ['archive-export'], ['archive-import'], ['refresh', '--due-minutes', '-1'],
+                     ['topic-create'], ['topic-add', '--topic', '1'],
+                     ['topic-export', '--topic', '0', '--file', 'x.json']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     self.parser.parse_args(['rss', *args])

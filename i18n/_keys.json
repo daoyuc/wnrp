@@ -2730,6 +2730,48 @@
    "core/plugins/rss/engine.py"
   ]
  },
+ "专题不存在：{id}": {
+  "count": 4,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "专题中不存在该事件": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "专题包内容不完整": {
+  "count": 4,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "专题包文件不存在或超过 64 MiB": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "专题包格式无效": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "专题名称不能为空": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "专题名称已存在：{name}": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
  "丢包 %": {
   "count": 1,
   "files": [
@@ -2847,7 +2889,7 @@
   ]
  },
  "事件不存在：{id}": {
-  "count": 7,
+  "count": 8,
   "files": [
    "core/plugins/rss/service.py"
   ]
@@ -3500,7 +3542,7 @@
   ]
  },
  "共 {n} 条": {
-  "count": 8,
+  "count": 10,
   "files": [
    "ui/run_log_panel.py",
    "cli_app/cmd_rss.py"
@@ -14129,6 +14171,12 @@
   "count": 3,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "请选择新的 .json 专题包文件，不覆盖已有文件。": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/service.py"
   ]
  },
  "请选择新的 .json 归档文件，不覆盖已有文件。": {

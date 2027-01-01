@@ -122,6 +122,12 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 - 静音规则：`rss filter-add --name "不看促销" --include "促销,优惠" --exclude "官方" --dry-run --json` 添加；包含关键词需全部命中、任一排除关键词命中则不静音，匹配的事件会从今日精选、事件列表和环境相关视图中隐藏（`rss events --include-muted` 仍可查看）。`rss filters --json` 查看，`rss filter-remove --id 1 --yes` 删除。
 - 完整归档：`rss archive-export --file backup.json --json` 导出订阅、文章、事件、快照、追踪、反馈、收藏与规则到新文件（不覆盖已有文件）；`rss archive-import --file backup.json --json` 仅允许恢复到空库，先 `--dry-run` 预览。归档包含阅读状态和私有订阅地址，请按敏感数据保管。
 
+### 专题与共享专题包
+
+- 专题：`rss topic-create --name "升级计划" --description "PHP 升级相关"` 创建，`rss topic-add --topic 1 --event 2 --note "..."` 加入事件，`rss topics --json` 查看，`rss topic-events --topic 1 --json` 查看内容；移除或删除专题分别使用 `rss topic-remove --topic 1 --event 2 --yes`、`rss topic-delete --id 1 --yes`。
+- 共享专题包：`rss topic-export --topic 1 --file topic.json --json` 导出专题及其事件证据到新 JSON 文件；`rss topic-import --file topic.json --json` 导入到另一库时会按订阅地址、文章 UID 与事件键合并，不重复创建已有订阅、文章或事件，且不会覆盖已有阅读状态。可用 `--name` 指定导入后的专题名称。
+- 定时刷新：`python cli.py rss refresh --due-minutes 30 --json` 只刷新距上次检查超过 30 分钟的启用源，可由系统计划任务按需调用，不需要常驻进程。
+
 - OPML 导入跳过重复和无效地址，嵌套分组以 ` / ` 连接；导出只新建 `.opml`，不包含文章或阅读进度。分享前检查订阅地址中的私有参数。
 - 修改地址用于同一来源迁移，会保留旧文章并重置 HTTP 缓存标记。更换为无关来源请新增订阅。停用保留缓存，删除订阅会同时删除该源文章。
 - 网络异常不会清空已有缓存。每个来源最多接收 4 MiB，需公网 HTTP(S) 地址，暂不支持登录、内网或必须压缩传输的订阅源。

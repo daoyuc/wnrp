@@ -735,3 +735,278 @@ class Reader:
                           "AND name='article_fts'").fetchone():
                 db.execute("INSERT INTO article_fts(article_fts) VALUES('rebuild')")
         return {'path': str(target), 'counts': counts, 'dry_run': False}
+
+    # ------------------------------------------------------------------ #
+    # 阶段 6：专题与共享专题包
+    # ------------------------------------------------------------------ #
+    _TOPIC_TABLES = (
+        ('feeds', 'id,url,title,source_title,group_name,enabled,etag,modified,'
+                  'last_checked,last_error,revision'),
+        ('articles', 'id,feed_id,uid,title,link,body,published,is_read'),
+        ('article_versions', 'id,article_id,fingerprint,title,body,captured_at'),
+        ('events', 'id,event_key,software,version,stage,stage_rank,title,state_json,'
+                   'fingerprint,created_at,updated_at,latest_published'),
+        ('event_articles', 'event_id,article_id,software,version,stage,stage_rank,official'),
+        ('event_snapshots', 'id,event_id,fingerprint,state_json,created_at'),
+    )
+
+    def topics(self):
+        with connect(self.path) as db:
+            rows = db.execute('''SELECT t.*,
+                (SELECT count(*) FROM topic_events te WHERE te.topic_id=t.id) AS event_count
+                FROM topics t ORDER BY t.updated_at DESC,t.id DESC''').fetchall()
+            return [dict(row) for row in rows]
+
+    def topic_create(self, name, description='', dry_run=False, now=None):
+        now = int(time.time()) if now is None else int(now)
+        name = str(name or '').strip()
+        if not name:
+            raise ValueError(t('专题名称不能为空'))
+        description = str(description or '').strip()
+        with connect(self.path, not dry_run) as db:
+            if db.execute('SELECT 1 FROM topics WHERE name=?', (name,)).fetchone():
+                raise ValueError(t('专题名称已存在：{name}', name=name))
+            topic_id = None
+            if not dry_run:
+                topic_id = db.execute(
+                    'INSERT INTO topics(name,description,created_at,updated_at) '
+                    'VALUES(?,?,?,?)', (name, description, now, now)).lastrowid
+        return {'id': topic_id, 'name': name, 'description': description,
+                'dry_run': dry_run}
+
+    def topic_add(self, topic_id, event_id, note='', dry_run=False, now=None):
+        now = int(time.time()) if now is None else int(now)
+        note = str(note or '').strip()[:1000]
+        with connect(self.path, not dry_run) as db:
+            if not db.execute('SELECT 1 FROM topics WHERE id=?', (topic_id,)).fetchone():
+                raise ValueError(t('专题不存在：{id}', id=topic_id))
+            if not db.execute('SELECT 1 FROM events WHERE id=?', (event_id,)).fetchone():
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            if not dry_run:
+                db.execute('''INSERT INTO topic_events(topic_id,event_id,note,added_at)
+                              VALUES(?,?,?,?) ON CONFLICT(topic_id,event_id) DO UPDATE SET
+                              note=excluded.note''', (topic_id, event_id, note, now))
+                db.execute('UPDATE topics SET updated_at=? WHERE id=?', (now, topic_id))
+        return {'topic_id': topic_id, 'event_id': event_id, 'note': note,
+                'dry_run': dry_run}
+
+    def topic_remove(self, topic_id, event_id, dry_run=False, now=None):
+        now = int(time.time()) if now is None else int(now)
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT 1 FROM topic_events WHERE topic_id=? AND event_id=?',
+                             (topic_id, event_id)).fetchone()
+            if row is None:
+                raise ValueError(t('专题中不存在该事件'))
+            if not dry_run:
+                db.execute('DELETE FROM topic_events WHERE topic_id=? AND event_id=?',
+                           (topic_id, event_id))
+                db.execute('UPDATE topics SET updated_at=? WHERE id=?', (now, topic_id))
+        return {'topic_id': topic_id, 'event_id': event_id, 'dry_run': dry_run}
+
+    def topic_delete(self, topic_id, dry_run=False):
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT * FROM topics WHERE id=?', (topic_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('专题不存在：{id}', id=topic_id))
+            if not dry_run:
+                db.execute('DELETE FROM topics WHERE id=?', (topic_id,))
+        return {'id': topic_id, 'name': row['name'], 'dry_run': dry_run}
+
+    def topic_events(self, topic_id, context=None, now=None):
+        now = int(time.time()) if now is None else int(now)
+        context = self._context(context)
+        with connect(self.path) as db:
+            if not db.execute('SELECT 1 FROM topics WHERE id=?', (topic_id,)).fetchone():
+                raise ValueError(t('专题不存在：{id}', id=topic_id))
+            rows = db.execute('''SELECT e.*, te.note AS topic_note, te.added_at AS topic_added_at
+                                 FROM topic_events te JOIN events e ON e.id=te.event_id
+                                 WHERE te.topic_id=? ORDER BY te.added_at DESC,e.latest_published DESC''',
+                              (topic_id,)).fetchall()
+            feedback_map = self._feedback_map(db)
+            filters = self._filter_rules(db)
+            views = []
+            for row in rows:
+                view = self._view(db, row, context, now, feedback_map=feedback_map,
+                                  filters=filters)
+                view['topic_note'] = row['topic_note']
+                view['topic_added_at'] = row['topic_added_at']
+                views.append(view)
+            return views
+
+    def topic_export(self, topic_id, path, dry_run=False, now=None):
+        target = Path(path)
+        if target.suffix.lower() != '.json' or not target.parent.is_dir():
+            raise ValueError(t('请选择新的 .json 专题包文件，不覆盖已有文件。'))
+        if os.path.lexists(target):
+            raise FileExistsError(t('请选择新的 .json 专题包文件，不覆盖已有文件。'))
+        now = int(time.time()) if now is None else int(now)
+        with connect(self.path) as db:
+            topic = db.execute('SELECT * FROM topics WHERE id=?', (topic_id,)).fetchone()
+            if topic is None:
+                raise ValueError(t('专题不存在：{id}', id=topic_id))
+            topic_events = [dict(row) for row in db.execute(
+                'SELECT event_id,note,added_at FROM topic_events WHERE topic_id=? '
+                'ORDER BY added_at,event_id', (topic_id,))]
+            event_ids = [row['event_id'] for row in topic_events]
+            tables = {}
+            if event_ids:
+                marks = ','.join('?' for _ in event_ids)
+                links = [dict(row) for row in db.execute(
+                    f'SELECT event_id,article_id,software,version,stage,stage_rank,official '
+                    f'FROM event_articles WHERE event_id IN ({marks})', event_ids)]
+                article_ids = sorted({row['article_id'] for row in links})
+                feed_ids = sorted({row[0] for row in db.execute(
+                    f'SELECT DISTINCT feed_id FROM articles WHERE id IN '
+                    f'({",".join("?" for _ in article_ids)})', article_ids)}) if article_ids else []
+                def fetch(table, columns, key, ids):
+                    if not ids:
+                        return []
+                    marks = ','.join('?' for _ in ids)
+                    return [dict(row) for row in db.execute(
+                        f'SELECT {columns} FROM {table} WHERE {key} IN ({marks})', ids)]
+                tables = {
+                    'feeds': fetch('feeds', dict(self._TOPIC_TABLES)['feeds'], 'id', feed_ids),
+                    'articles': fetch('articles', dict(self._TOPIC_TABLES)['articles'], 'id', article_ids),
+                    'article_versions': fetch('article_versions',
+                                              dict(self._TOPIC_TABLES)['article_versions'],
+                                              'article_id', article_ids),
+                    'events': fetch('events', dict(self._TOPIC_TABLES)['events'], 'id', event_ids),
+                    'event_articles': links,
+                    'event_snapshots': fetch('event_snapshots',
+                                             dict(self._TOPIC_TABLES)['event_snapshots'],
+                                             'event_id', event_ids),
+                }
+            payload = {
+                'format': 'signal-rss-topic', 'version': 1, 'exported_at': now,
+                'topic': {'name': topic['name'], 'description': topic['description']},
+                'topic_events': topic_events, 'tables': tables,
+            }
+        if not dry_run:
+            with target.open('x', encoding='utf-8') as dest:
+                set_secret_permissions(str(target))
+                json.dump(payload, dest, ensure_ascii=False, indent=2)
+        counts = {table: len(rows) for table, rows in tables.items()}
+        return {'path': str(target), 'topic': topic['name'], 'counts': counts,
+                'dry_run': dry_run}
+
+    def topic_import(self, path, dry_run=False, name=None, now=None):
+        target = Path(path)
+        if not target.is_file() or target.stat().st_size > 64 * 1024 * 1024:
+            raise ValueError(t('专题包文件不存在或超过 64 MiB'))
+        try:
+            raw = json.loads(target.read_text(encoding='utf-8'))
+        except (OSError, ValueError, TypeError):
+            raise ValueError(t('专题包格式无效')) from None
+        if (not isinstance(raw, dict) or raw.get('format') != 'signal-rss-topic'
+                or raw.get('version') != 1 or not isinstance(raw.get('topic'), dict)
+                or not isinstance(raw.get('tables'), dict)
+                or not isinstance(raw.get('topic_events'), list)):
+            raise ValueError(t('专题包格式无效'))
+        topic_name = str(name or raw['topic'].get('name') or '').strip()
+        if not topic_name:
+            raise ValueError(t('专题名称不能为空'))
+        description = str(raw['topic'].get('description') or '').strip()
+        tables = raw['tables']
+        rows_by_table = {}
+        counts = {}
+        for table, columns in self._TOPIC_TABLES:
+            names = [part.strip() for part in columns.split(',')]
+            rows = tables.get(table, [])
+            if not isinstance(rows, list):
+                raise ValueError(t('专题包内容不完整'))
+            for row in rows:
+                if not isinstance(row, dict) or any(key not in row for key in names):
+                    raise ValueError(t('专题包内容不完整'))
+            rows_by_table[table] = (names, rows)
+            counts[table] = len(rows)
+        event_ids = {row['id'] for row in rows_by_table['events'][1]}
+        topic_events = []
+        for item in raw['topic_events']:
+            if not isinstance(item, dict) or item.get('event_id') not in event_ids:
+                raise ValueError(t('专题包内容不完整'))
+            topic_events.append(item)
+        now = int(time.time()) if now is None else int(now)
+        with connect(self.path, not dry_run) as db:
+            if db.execute('SELECT 1 FROM topics WHERE name=?', (topic_name,)).fetchone():
+                raise ValueError(t('专题名称已存在：{name}', name=topic_name))
+            if dry_run:
+                return {'path': str(target), 'name': topic_name, 'counts': counts,
+                        'dry_run': True}
+            feed_map, article_map, event_map = {}, {}, {}
+            feeds_cols = ['url', 'title', 'source_title', 'group_name', 'enabled', 'etag',
+                          'modified', 'last_checked', 'last_error', 'revision']
+            for row in rows_by_table['feeds'][1]:
+                existing = db.execute('SELECT id FROM feeds WHERE url=?', (row['url'],)).fetchone()
+                if existing:
+                    feed_map[row['id']] = existing['id']
+                else:
+                    feed_map[row['id']] = db.execute(
+                        f"INSERT INTO feeds({','.join(feeds_cols)}) "
+                        f"VALUES({','.join('?' for _ in feeds_cols)})",
+                        [row[key] for key in feeds_cols]).lastrowid
+            articles_cols = ['feed_id', 'uid', 'title', 'link', 'body', 'published']
+            for row in rows_by_table['articles'][1]:
+                feed_id = feed_map.get(row['feed_id'])
+                if feed_id is None:
+                    raise ValueError(t('专题包内容不完整'))
+                existing = db.execute('SELECT id FROM articles WHERE feed_id=? AND uid=?',
+                                      (feed_id, row['uid'])).fetchone()
+                if existing:
+                    article_map[row['id']] = existing['id']
+                else:
+                    article_map[row['id']] = db.execute(
+                        f"INSERT INTO articles({','.join(articles_cols)},is_read) "
+                        f"VALUES({','.join('?' for _ in articles_cols)},0)",
+                        [feed_id, row['uid'], row['title'], row['link'], row['body'],
+                         row['published']]).lastrowid
+            for row in rows_by_table['article_versions'][1]:
+                article_id = article_map.get(row['article_id'])
+                if article_id is None:
+                    continue
+                exists = db.execute(
+                    'SELECT 1 FROM article_versions WHERE article_id=? AND fingerprint=?',
+                    (article_id, row['fingerprint'])).fetchone()
+                if not exists:
+                    db.execute('INSERT INTO article_versions(article_id,fingerprint,title,body,'
+                               'captured_at) VALUES(?,?,?,?,?)',
+                               (article_id, row['fingerprint'], row['title'], row['body'],
+                                row['captured_at']))
+            events_cols = ['event_key', 'software', 'version', 'stage', 'stage_rank', 'title',
+                           'created_at', 'updated_at', 'latest_published']
+            for row in rows_by_table['events'][1]:
+                existing = db.execute('SELECT id FROM events WHERE event_key=?',
+                                      (row['event_key'],)).fetchone()
+                if existing:
+                    event_map[row['id']] = existing['id']
+                else:
+                    event_map[row['id']] = db.execute(
+                        f"INSERT INTO events({','.join(events_cols)},state_json,fingerprint) "
+                        f"VALUES({','.join('?' for _ in events_cols)},'{{}}','')",
+                        [row[key] for key in events_cols]).lastrowid
+            affected = set()
+            for row in rows_by_table['event_articles'][1]:
+                event_id = event_map.get(row['event_id'])
+                article_id = article_map.get(row['article_id'])
+                if event_id is None or article_id is None:
+                    continue
+                db.execute('''INSERT OR IGNORE INTO event_articles(event_id,article_id,software,
+                              version,stage,stage_rank,official) VALUES(?,?,?,?,?,?,?)''',
+                           (event_id, article_id, row['software'], row['version'], row['stage'],
+                            row['stage_rank'], row['official']))
+                affected.add(event_id)
+            for event_id in affected:
+                engine.recompute_event(db, event_id, now)
+            topic_id = db.execute(
+                'INSERT INTO topics(name,description,created_at,updated_at) VALUES(?,?,?,?)',
+                (topic_name, description, now, now)).lastrowid
+            added_events = 0
+            for item in topic_events:
+                event_id = event_map.get(item['event_id'])
+                if event_id is None:
+                    continue
+                db.execute('INSERT OR IGNORE INTO topic_events(topic_id,event_id,note,added_at) '
+                           'VALUES(?,?,?,?)', (topic_id, event_id, str(item.get('note') or '')[:1000],
+                                              item.get('added_at') or now))
+                added_events += 1
+        return {'path': str(target), 'topic_id': topic_id, 'name': topic_name,
+                'events': added_events, 'counts': counts, 'dry_run': False}
