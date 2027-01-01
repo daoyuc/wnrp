@@ -227,3 +227,75 @@ class RssPanelTest(unittest.TestCase):
         self.assertIn('offline', p._status.get())
         self.assertFalse(p._refresh_btn.instate(['disabled']))
         self.assertEqual(p._mark_btn.cget('text'), t('标为已读'))
+
+    def test_event_views_today_ack_watch_and_evidence(self):
+        p = self.panel
+        event = {
+            'id': 7, 'title': 'PHP 8.5.0', 'software': 'PHP', 'version': '8.5.0',
+            'stage': 'stable', 'stage_label': t('正式版'), 'stage_rank': 4,
+            'official_confirmed': True, 'article_count': 2, 'source_count': 2,
+            'latest_published': 1700000000, 'revisions': 0, 'known': False,
+            'changed': True, 'new_articles': 2,
+            'delta': {'known': False, 'changed': True, 'new_event': True, 'material': True,
+                      'new_articles': 2, 'new_article_ids': [1, 2],
+                      'changes': [{'field': 'new_event', 'from': None, 'to': 'PHP 8.5.0'}]},
+            'watch_triggered': False, 'watches': [], 'env_reasons': [
+                {'code': 'local_php_series', 'series': '8.5', 'name': 'php85'}],
+            'score': 75, 'reasons': [{'code': 'environment', 'label': t('与本机 PHP 版本有关'),
+                                      'points': 20, 'detail': '8.5'}],
+            'estimated_seconds': 30,
+        }
+        detail = dict(event, evidence=[
+            {'article_id': 1, 'title': 'PHP 8.5.0 Released!', 'link': 'https://www.php.net/1',
+             'published': 1700000000, 'feed_title': 'PHP', 'official': True}],
+            watches=[{'id': 1, 'condition_label': t('正式版发布'), 'value': '',
+                      'status': 'active', 'event_id': 7}],
+            state={}, known_state=None, snapshots=[])
+        self.reader.events = mock.Mock(return_value=[event])
+        self.reader.today = mock.Mock(return_value={
+            'minutes': 5, 'budget_seconds': 300, 'estimated_seconds': 30,
+            'events': [event], 'remaining_count': 1, 'total_events': 2})
+        self.reader.related = mock.Mock(return_value=[event])
+        self.reader.changes = mock.Mock(return_value=detail)
+        self.reader.acknowledge = mock.Mock(return_value={'event_id': 7, 'dry_run': False})
+        self.reader.watch = mock.Mock(return_value={'id': 2, 'event_id': 7, 'status': 'active'})
+        p._view_var.set(t('今日精选'))
+        p._switch_view()
+        self.finish()
+        self.assertEqual(p._view_code, 'today')
+        self.assertEqual(p._items.get_children(), ('e7',))
+        self.assertIn(t('今日精选'), p._feed_info.cget('text'))
+        self.assertFalse(p._ack_btn.instate(['!disabled']))
+        p._items.selection_set('e7')
+        p._select_article()
+        self.finish()
+        self.assertIn('PHP 8.5.0 Released!', p._body.get('1.0', 'end'))
+        self.assertTrue(p._ack_btn.instate(['!disabled']))
+        self.assertTrue(p._open_btn.instate(['!disabled']))
+        p._ack_btn.invoke()
+        self.finish()
+        self.reader.acknowledge.assert_called_once_with(7)
+        p._items.selection_set('e7')
+        p._select_article()
+        self.finish()
+        with mock.patch.object(rss, '_watch_dialog', return_value=('stable_release', '')):
+            p._watch_btn.invoke()
+            self.finish()
+        self.reader.watch.assert_called_once_with(7, 'stable_release', '')
+        p._open_btn.invoke()
+        self.finish()
+        self.open.assert_called_once_with('https://www.php.net/1')
+        p._view_var.set(t('环境相关'))
+        p._switch_view()
+        self.finish()
+        self.assertEqual(p._view_code, 'related')
+        self.reader.related.assert_called_once()
+        p._view_var.set(t('事件追踪'))
+        p._switch_view()
+        self.finish()
+        self.assertEqual(p._view_code, 'events')
+        self.reader.events.assert_called_once_with(include_unchanged=True)
+        p._view_var.set(t('全部文章'))
+        p._switch_view()
+        self.finish()
+        self.assertEqual(p._view_code, 'all')

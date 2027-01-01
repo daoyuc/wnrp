@@ -3,6 +3,7 @@
 import argparse
 
 from core.i18n import t
+from core.plugins.rss import engine
 
 from .common import COMMON, Result, _leaf
 
@@ -48,8 +49,69 @@ def cmd_show(a, r: Result) -> Result:
     return r.say(_text(f"{item['title']} — {item['feed_title']}\n{item['link']}\n\n{item['body']}"))
 
 
+def cmd_events(a, r: Result) -> Result:
+    events = _reader().events(include_unchanged=not a.changed)
+    r.data = {'events': events, 'count': len(events)}
+    r.say(t("共 {n} 条", n=len(events)))
+    for event in events:
+        flag = '!' if event['watch_triggered'] else ('*' if event['changed'] else ' ')
+        stage = event.get('stage_label') or ''
+        r.say(_text(f"{flag} #{event['id']} {event['title']} {stage} "
+                    f"score={event['score']} sources={event['source_count']}"))
+    return r
+
+
+def cmd_changes(a, r: Result) -> Result:
+    event = _reader().changes(a.event)
+    r.data = {'event': event}
+    r.say(_text(f"{event['title']} ({event.get('stage_label', '')})\n"
+                f"changed={event['changed']} new_articles={event['new_articles']}"))
+    for item in event.get('reasons', []):
+        r.say(_text('  · ' + item['label']))
+    return r
+
+
+def cmd_today(a, r: Result) -> Result:
+    data = _reader().today(minutes=a.minutes, interests=a.interest)
+    r.data = data
+    r.say(t("今日精选：预计 {seconds} 秒，还有 {left} 条未列入",
+            seconds=data['estimated_seconds'], left=data['remaining_count']))
+    for event in data['events']:
+        r.say(_text(f"#{event['id']} {event['title']} score={event['score']}"))
+        for item in event.get('reasons', []):
+            r.say(_text('  · ' + item['label']))
+    return r
+
+
+def cmd_watches(a, r: Result) -> Result:
+    rows = _reader().watches(a.event)
+    r.data = {'watches': rows, 'count': len(rows)}
+    r.say(t("共 {n} 条", n=len(rows)))
+    for row in rows:
+        r.say(_text(f"#{row['id']} event={row['event_id']} {row['condition_label']} "
+                    f"[{row['status']}] {row['event_title']}"))
+    return r
+
+
+def cmd_related(a, r: Result) -> Result:
+    events = _reader().related()
+    r.data = {'events': events, 'count': len(events)}
+    r.say(t("共 {n} 条", n=len(events)))
+    for event in events:
+        r.say(_text(f"#{event['id']} {event['title']} score={event['score']}"))
+    return r
+
+
+def cmd_conditions(a, r: Result) -> Result:
+    items = [{'code': code, 'label': engine.watch_label(code)} for code in engine.CONDITIONS]
+    r.data = {'conditions': items, 'count': len(items)}
+    for item in items:
+        r.say(_text(f"{item['code']}  {item['label']}"))
+    return r
+
+
 def cmd_write(a, r: Result) -> Result:
-    if a.action == 'remove' and not a.dry_run and not a.yes:
+    if a.action in ('remove', 'unwatch') and not a.dry_run and not a.yes:
         return r.fail(t("删除需要 --yes"))
     reader = _reader()
     if a.action == 'add':
@@ -65,6 +127,12 @@ def cmd_write(a, r: Result) -> Result:
         data = reader.refresh(feed_id=a.feed, dry_run=a.dry_run)
     elif a.action == 'mark':
         data = reader.mark(a.id, is_read=not a.unread, dry_run=a.dry_run)
+    elif a.action == 'ack':
+        data = reader.acknowledge(a.event, dry_run=a.dry_run)
+    elif a.action == 'watch':
+        data = reader.watch(a.event, a.when, value=a.value, dry_run=a.dry_run)
+    elif a.action == 'unwatch':
+        data = reader.unwatch(a.id, dry_run=a.dry_run)
     elif a.action == 'import':
         data = reader.import_opml(a.file, dry_run=a.dry_run)
     elif a.action == 'export':
@@ -141,3 +209,24 @@ def register(sub) -> None:
     p.add_argument('--file', required=True, help='OPML 文件路径')
     p = write('export', '导出订阅源到新 OPML 文件，不覆盖已有文件')
     p.add_argument('--file', required=True, help='尚不存在的 .opml 文件路径')
+
+    p = _leaf(actions, 'events', cmd_events, 'rss.events', '列出本地事件与增量状态')
+    p.add_argument('--changed', action='store_true', help='只列有新变化或已触发追踪的事件')
+    p = _leaf(actions, 'changes', cmd_changes, 'rss.changes', '查看事件证据、快照与推荐原因')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p = _leaf(actions, 'today', cmd_today, 'rss.today', '按时间预算返回今日精选')
+    p.add_argument('--minutes', type=_positive, default=5, help='阅读预算分钟数（1 至 60）')
+    p.add_argument('--interest', action='append', default=[], help='关注主题（可重复）')
+    p = _leaf(actions, 'watches', cmd_watches, 'rss.watches', '列出条件追踪规则')
+    p.add_argument('--event', type=_positive, help='只看指定事件 ID')
+    p = _leaf(actions, 'related', cmd_related, 'rss.related', '列出与本机 PHP 版本相关的事件')
+    p = _leaf(actions, 'conditions', cmd_conditions, 'rss.conditions', '列出可用追踪条件')
+    p = write('ack', '将事件当前状态记为已了解')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p = write('watch', '为事件设置条件追踪')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--when', required=True, choices=list(engine.CONDITIONS), help='触发条件')
+    p.add_argument('--value', default='', help='条件值（如版本号或提醒时间）')
+    p = write('unwatch', '删除条件追踪规则（执行需 --yes）')
+    p.add_argument('--id', type=_positive, required=True, help='追踪规则 ID')
+    p.add_argument('--yes', action='store_true', help='确认删除追踪规则')

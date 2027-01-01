@@ -59,7 +59,7 @@
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
-| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `add` · `articles` · `export` · `feeds` · `import` · `mark` · `refresh` · `remove` · `show` · `update` |
+| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `articles` · `changes` · `conditions` · `events` · `export` · `feeds` · `import` · `mark` · `refresh` · `related` · `remove` · `show` · `today` · `unwatch` · `update` · `watch` · `watches` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
@@ -912,6 +912,13 @@
 
 ## `rss` — 讯脉：RSS / Atom 订阅与离线阅读
 
+### `rss ack` — 将事件当前状态记为已了解
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--event` | 是 |  | 事件 ID |
+
 ### `rss add` — 添加订阅源（不立即抓取）
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -930,6 +937,22 @@
 | `--unread` |  |  | 只看未读文章 |
 | `--limit` |  | 100 | 最多返回条数（1 至 500） |
 | `--offset` |  |  | 跳过条数（默认 0） |
+
+### `rss changes` — 查看事件证据、快照与推荐原因
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--event` | 是 |  | 事件 ID |
+
+### `rss conditions` — 列出可用追踪条件
+
+（无参数）
+
+### `rss events` — 列出本地事件与增量状态
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--changed` |  |  | 只列有新变化或已触发追踪的事件 |
 
 ### `rss export` — 导出订阅源到新 OPML 文件，不覆盖已有文件
 
@@ -964,6 +987,10 @@
 | `--dry-run` |  |  | 只预览，不写入、不联网 |
 | `--feed` |  |  | 订阅源 ID（默认刷新所有启用的源） |
 
+### `rss related` — 列出与本机 PHP 版本相关的事件
+
+（无参数）
+
 ### `rss remove` — 删除订阅源及其本地文章（执行需 --yes）
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -978,6 +1005,21 @@
 |---|---|---|---|
 | `--id` | 是 |  | 文章 ID |
 
+### `rss today` — 按时间预算返回今日精选
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--minutes` |  | 5 | 阅读预算分钟数（1 至 60） |
+| `--interest` |  |  | 关注主题（可重复） |
+
+### `rss unwatch` — 删除条件追踪规则（执行需 --yes）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--id` | 是 |  | 追踪规则 ID |
+| `--yes` |  |  | 确认删除追踪规则 |
+
 ### `rss update` — 修改订阅源（至少指定一个字段）
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -989,6 +1031,21 @@
 | `--group` |  |  | 分组名称，传空字符串清除 |
 | `--enable` |  |  | 启用订阅 |
 | `--disable` |  |  | 停用订阅 |
+
+### `rss watch` — 为事件设置条件追踪
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--event` | 是 |  | 事件 ID |
+| `--when` | 是 |  | 触发条件 |
+| `--value` |  |  | 条件值（如版本号或提醒时间） |
+
+### `rss watches` — 列出条件追踪规则
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--event` |  |  | 只看指定事件 ID |
 
 ## `schema` — 输出全部命令的自描述契约（供 AI 读取）
 

@@ -30,12 +30,14 @@ class RssCliTest(unittest.TestCase):
         self.addCleanup(common.set_root_parser, common.get_root_parser())
         self.patch('cli_app.build_parser', return_value=self.parser)
         self.patch('core.net_sim.recover_on_startup')
-        self.patch('cli_app.cmd_rss._reader', return_value=Reader(self.db))
+        self.reader = Reader(self.db, context={'php_versions': [
+            {'name': 'php85', 'series': '8.5', 'installed': True}]})
+        self.patch('cli_app.cmd_rss._reader', return_value=self.reader)
         self.fetch = self.patch('core.plugins.rss.fetcher.fetch', return_value={
             'status': 200, 'url': URL, 'body': b'<rss/>',
         })
         # CLI 契约测试不依赖可选的 feedparser，解析规则由采集测试覆盖。
-        self.patch('core.plugins.rss.parser.parse', return_value={
+        self.parse = self.patch('core.plugins.rss.parser.parse', return_value={
             'title': 'Example', 'articles': [{
                 'uid': '1', 'title': 'First', 'link': 'https://example.org/1',
                 'body': 'Offline content', 'published': 123,
@@ -146,11 +148,56 @@ class RssCliTest(unittest.TestCase):
         self.assertEqual(self.run_cli('import', *dest)['skipped'], 1)
         self.fetch.assert_not_called()
 
+    def test_phase2_events_watch_today_changes_and_related(self):
+        self.parse.return_value = {'title': 'PHP', 'articles': [{
+            'uid': 'rc', 'title': 'PHP 8.5.0RC1 available for testing',
+            'link': 'https://www.php.net/rc', 'body': 'candidate', 'published': 100,
+        }]}
+        self.run_cli('add', '--url', URL, '--title', 'PHP')
+        self.run_cli('refresh')
+        event = self.run_cli('events')['events'][0]
+        self.assertEqual(event['version'], '8.5.0')
+        self.assertEqual(event['stage'], 'rc')
+        target = ['--event', str(event['id'])]
+        preview = self.run_cli('watch', *target, '--when', 'stable_release', '--dry-run')
+        self.assertTrue(preview['dry_run'])
+        self.assertEqual(preview['status'], 'active')
+        self.assertEqual(self.run_cli('watches')['count'], 0)
+        rule = self.run_cli('watch', *target, '--when', 'stable_release')
+        self.assertEqual(rule['status'], 'active')
+        self.run_cli('ack', *target, '--dry-run')
+        self.assertTrue(self.run_cli('events')['events'][0]['changed'])
+        self.run_cli('ack', *target)
+        self.assertFalse(self.run_cli('events')['events'][0]['changed'])
+        self.assertEqual(self.run_cli('today', '--minutes', '5')['events'], [])
+        self.assertEqual(self.run_cli('related')['count'], 1)
+        self.assertEqual(self.run_cli('conditions')['count'], 6)
+        self.parse.return_value = {'title': 'PHP', 'articles': [{
+            'uid': 'stable', 'title': 'PHP 8.5.0 Released!',
+            'link': 'https://www.php.net/stable', 'body': 'final', 'published': 200,
+        }]}
+        self.run_cli('refresh')
+        event = self.run_cli('events', '--changed')['events'][0]
+        self.assertTrue(event['watch_triggered'])
+        self.assertEqual(self.run_cli('watches', *target)['watches'][0]['status'], 'triggered')
+        detail = self.run_cli('changes', *target)['event']
+        self.assertTrue(detail['evidence'])
+        today = self.run_cli('today', '--minutes', '5', '--interest', 'PHP')
+        self.assertEqual(today['events'][0]['id'], event['id'])
+        self.run_cli('unwatch', '--id', str(rule['id']), code=1)
+        self.run_cli('unwatch', '--id', str(rule['id']), '--dry-run')
+        self.assertEqual(self.run_cli('watches')['count'], 1)
+        self.run_cli('unwatch', '--id', str(rule['id']), '--yes')
+        self.assertEqual(self.run_cli('watches')['count'], 0)
+        self.run_cli('today', '--minutes', '61', code=1)
+
     def test_usage_errors_exit_two(self):
         for args in (['add'], ['remove', '--yes'], ['remove', '--feed', '1', '--y'],
                      ['show', '--id', '0'], ['refresh', '--feed', '-1'],
                      ['articles', '--offset', '-1'], ['export'], ['import'],
-                     ['update', '--feed', '1', '--enable', '--disable']):
+                     ['update', '--feed', '1', '--enable', '--disable'],
+                     ['events', '--event', '0'], ['watch', '--event', '1', '--when', 'bad'],
+                     ['unwatch', '--id', '0'], ['today', '--minutes', '0']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     self.parser.parse_args(['rss', *args])

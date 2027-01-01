@@ -93,6 +93,16 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 
 命令行示例：`python cli.py rss add --url https://www.php.net/feed.atom --dry-run --json` 预览，确认后去掉 `--dry-run` 登记。`python cli.py rss refresh --dry-run --json` 预览刷新范围，去掉 `--dry-run` 联网采集；`python cli.py rss articles --query PHP --json` 搜索缓存。更多参数见 [CLI 参考](docs/CLI.md)。
 
+### 事件、增量与条件追踪
+
+在面板顶部的「视图」切换：**今日精选** 按 1 / 5 / 15 分钟阅读预算挑选有新变化的事件；**事件追踪** 列出所有事件及已触发的追踪；**环境相关** 只保留与本机已安装 PHP 版本系列一致的事件；**全部文章** 保留原始阅读流。
+
+同一软件、同一 `major.minor` 系列的跨来源发布归为一个事件（例如 PHP 8.6 RC 与正式版），只展示新增事实而不是重复报道。点击「已了解」保存当前事件快照；之后重复转载不会再次进入今日精选，只有版本、发布阶段、官方来源或原文修订等实质变化才重新出现。点击「设置追踪」可选择正式版发布、达到指定版本、指定来源确认、原文出现修订、事件有实质变化或到指定时间提醒，条件满足时事件会标记为「已触发」。
+
+本地环境关联只读取已安装的 PHP 目录和 `config.json` 中的端口配置，不启动进程、不判断运行状态，也不会自动修改环境。推荐原因会显示在事件详情中，所有判断都可以回溯到原始来源与时间线。可在 `config.json` 的 `settings.plugin_settings.rss.interests` 配置关注主题列表（如 `["PHP", "Redis"]`），或在命令行使用 `rss today --interest PHP`。
+
+对应命令：`python cli.py rss events --json`、`python cli.py rss today --minutes 5 --json`、`python cli.py rss changes --event 1 --json`、`python cli.py rss related --json`、`python cli.py rss watches --json`。写操作先预览：`rss watch --event 1 --when stable_release --dry-run --json`、`rss ack --event 1 --dry-run --json`；删除追踪规则需 `rss unwatch --id 1 --yes`。
+
 - OPML 导入跳过重复和无效地址，嵌套分组以 ` / ` 连接；导出只新建 `.opml`，不包含文章或阅读进度。分享前检查订阅地址中的私有参数。
 - 修改地址用于同一来源迁移，会保留旧文章并重置 HTTP 缓存标记。更换为无关来源请新增订阅。停用保留缓存，删除订阅会同时删除该源文章。
 - 网络异常不会清空已有缓存。每个来源最多接收 4 MiB，需公网 HTTP(S) 地址，暂不支持登录、内网或必须压缩传输的订阅源。

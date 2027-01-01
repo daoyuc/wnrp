@@ -1417,12 +1417,18 @@
   ]
  },
  "[停用] {name}": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/plugins/rss_panel.py"
   ]
  },
  "[失败] {name}": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "[已触发] {title}": {
   "count": 1,
   "files": [
    "ui/plugins/rss_panel.py"
@@ -2002,10 +2008,28 @@
    "ui/nginx_log_panel.py"
   ]
  },
+ "{n} 个事件 · {count} 篇未读": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "{n} 个已启用": {
   "count": 1,
   "files": [
    "ui/extension_dialog.py"
+  ]
+ },
+ "{n} 个来源": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "{n} 个相关事件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "{n} 个订阅 · {count} 篇未读": {
@@ -2044,6 +2068,12 @@
   "count": 1,
   "files": [
    "core/php_changelog.py"
+  ]
+ },
+ "{n} 篇文章": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "{n} 行": {
@@ -2550,6 +2580,12 @@
    "core/db/sql_guard.py"
   ]
  },
+ "不支持的追踪条件": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
  "不是有效的 Gearbox 备份（缺少 manifest.json）。": {
   "count": 1,
   "files": [
@@ -2620,6 +2656,12 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "与本机 PHP 版本有关": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
   ]
  },
  "丢包 %": {
@@ -2738,10 +2780,28 @@
    "ui/mail_panel.py"
   ]
  },
+ "事件不存在：{id}": {
+  "count": 4,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
  "事件日志 Application/1000": {
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "事件有新的版本或状态变化": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
+ "事件追踪": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "仅 Linux 支持 cgroup 硬限制": {
@@ -2786,6 +2846,30 @@
   "count": 1,
   "files": [
    "ui/plugins/rss_panel.py"
+  ]
+ },
+ "今天没有新的重要变化。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "今日精选": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "今日精选：预计 {seconds} 秒 · 还有 {left} 条未列入": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "今日精选：预计 {seconds} 秒，还有 {left} 条未列入": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_rss.py"
   ]
  },
  "从 SSH 导入": {
@@ -2885,8 +2969,14 @@
    "ui/overview_panel.py"
   ]
  },
+ "你等待的条件已满足": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
  "保存": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/dialogs.py",
    "ui/plugins/rss_panel.py"
@@ -3253,6 +3343,12 @@
    "ui/sqlite_panel.py"
   ]
  },
+ "全部文章": {
+  "count": 3,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "全部级别": {
   "count": 2,
   "files": [
@@ -3260,7 +3356,7 @@
   ]
  },
  "全部订阅": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/plugins/rss_panel.py"
   ]
@@ -3281,6 +3377,12 @@
   "count": 1,
   "files": [
    "ui/php_panel_metrics.py"
+  ]
+ },
+ "共 {n} 个事件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "共 {n} 个可用版本（含历史归档）": {
@@ -3314,7 +3416,7 @@
   ]
  },
  "共 {n} 条": {
-  "count": 3,
+  "count": 6,
   "files": [
    "ui/run_log_panel.py",
    "cli_app/cmd_rss.py"
@@ -3689,6 +3791,12 @@
   ]
  },
  "分组（可选）": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "分钟": {
   "count": 1,
   "files": [
    "ui/plugins/rss_panel.py"
@@ -4121,6 +4229,12 @@
    "ui/dialogs.py"
   ]
  },
+ "匹配关注主题：{topic}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
  "匹配目标：PHP {series} · {ts} · {arch} · {compiler}": {
   "count": 1,
   "files": [
@@ -4215,6 +4329,18 @@
   "count": 1,
   "files": [
    "core/php_downloader.py"
+  ]
+ },
+ "原始文章有修订": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
+ "原文修订：{old} → {new}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "原理：修改用户环境变量 PATH（User 优先级高于系统），将所选版本置顶。新打开的 cmd 生效，无需管理员权限。": {
@@ -4320,7 +4446,7 @@
   ]
  },
  "取消": {
-  "count": 15,
+  "count": 16,
   "files": [
    "ui/confirm.py",
    "ui/db_panel.py",
@@ -4636,10 +4762,11 @@
   ]
  },
  "否": {
-  "count": 4,
+  "count": 6,
   "files": [
    "ui/db_panel.py",
    "ui/site_wizard.py",
+   "ui/plugins/rss_panel.py",
    "cli_app/cmd_plugins.py"
   ]
  },
@@ -5437,6 +5564,12 @@
    "ui/dialogs.py"
   ]
  },
+ "官方": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "官方完整日志": {
   "count": 1,
   "files": [
@@ -5447,6 +5580,12 @@
   "count": 1,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "官方来源：{old} → {new}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "官方模板 {name}": {
@@ -6139,6 +6278,18 @@
    "core/fpm_pool.py"
   ]
  },
+ "已了解": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "已了解该事件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "已从 hosts 移除：{doms}": {
   "count": 1,
   "files": [
@@ -6623,6 +6774,12 @@
   "count": 1,
   "files": [
    "core/php_extension.py"
+  ]
+ },
+ "已完成": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "已导出 CSV：{path}": {
@@ -7127,6 +7284,12 @@
    "cli_app/cmd_plugins.py"
   ]
  },
+ "已触发": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "已订阅此地址": {
   "count": 1,
   "files": [
@@ -7137,6 +7300,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_web.py"
+  ]
+ },
+ "已设置追踪": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "已过期": {
@@ -8407,6 +8576,18 @@
    "ui/plugins/keymouse_panel.py"
   ]
  },
+ "探索相关主题": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
+ "推荐原因": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "推荐目录": {
   "count": 1,
   "files": [
@@ -8461,6 +8642,12 @@
   "count": 1,
   "files": [
    "ui/about_panel.py"
+  ]
+ },
+ "提醒时间格式无效": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
   ]
  },
  "插件 key 重复：{key}（{name} 已跳过）": {
@@ -8739,6 +8926,12 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "新增 {n} 篇报道。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "新增主机": {
@@ -9173,9 +9366,10 @@
   ]
  },
  "是": {
-  "count": 3,
+  "count": 5,
   "files": [
    "ui/db_panel.py",
+   "ui/plugins/rss_panel.py",
    "cli_app/cmd_plugins.py"
   ]
  },
@@ -9268,6 +9462,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "暂无事件。刷新订阅后，变化会在这里出现。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "暂无可安装的版本": {
@@ -10300,16 +10500,34 @@
    "core/tuning.py"
   ]
  },
+ "本机 PHP 版本系列：{series}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "本机 {arch}": {
   "count": 1,
   "files": [
    "ui/download_dialog.py"
   ]
  },
+ "本机关联": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "本机版本": {
   "count": 1,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "本次变化": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "本次操作已写入部分文件。\n\n是否在关闭前还原（回滚）已写入的内容？\n（选择「否」将保留已写入的文件）": {
@@ -10324,6 +10542,12 @@
    "ui/ssh_files_pane.py"
   ]
  },
+ "条件值（版本号或提醒时间）": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "来源": {
   "count": 4,
   "files": [
@@ -10333,10 +10557,22 @@
    "ui/plugins/site_guard_panel.py"
   ]
  },
+ "来源证据": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "来源：": {
   "count": 1,
   "files": [
    "ui/nginx_log_panel.py"
+  ]
+ },
+ "来自官方或项目来源": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
   ]
  },
  "枚举日志源失败：{err}": {
@@ -10720,7 +10956,7 @@
   ]
  },
  "正在加载…": {
-  "count": 3,
+  "count": 4,
   "files": [
    "ui/extension_dialog.py",
    "ui/plugins/rss_panel.py"
@@ -11054,6 +11290,12 @@
    "ui/plugins/rss_panel.py"
   ]
  },
+ "此条件不需要值": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
  "每 {n} 分钟": {
   "count": 1,
   "files": [
@@ -11088,6 +11330,12 @@
   "count": 1,
   "files": [
    "ui/plugins/php_errors_panel.py"
+  ]
+ },
+ "没有与本机 PHP 版本相关的事件。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "没有匹配的主机": {
@@ -11154,6 +11402,12 @@
   "count": 1,
   "files": [
    "core/site_service.py"
+  ]
+ },
+ "没有新的实质变化。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "没有正在运行的服务": {
@@ -11234,7 +11488,7 @@
   ]
  },
  "添加 RSS / Atom 订阅或导入 OPML，开始阅读。": {
-  "count": 1,
+  "count": 2,
   "files": [
    "ui/plugins/rss_panel.py"
   ]
@@ -11363,6 +11617,12 @@
    "ui/extension_dialog.py"
   ]
  },
+ "版本号格式无效": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
  "版本目录": {
   "count": 2,
   "files": [
@@ -11374,6 +11634,12 @@
   "count": 1,
   "files": [
    "ui/dialogs.py"
+  ]
+ },
+ "版本：{old} → {new}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "状态": {
@@ -11531,6 +11797,12 @@
   "count": 1,
   "files": [
    "ui/overview_panel.py"
+  ]
+ },
+ "环境相关": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "理由": {
@@ -12244,6 +12516,12 @@
    "ui/db_panel.py"
   ]
  },
+ "等待中": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "筛选": {
   "count": 1,
   "files": [
@@ -12877,10 +13155,11 @@
   ]
  },
  "视图": {
-  "count": 2,
+  "count": 3,
   "files": [
    "ui/db_panel.py",
-   "ui/sqlite_panel.py"
+   "ui/sqlite_panel.py",
+   "ui/plugins/rss_panel.py"
   ]
  },
  "解压 {file} …": {
@@ -12906,6 +13185,12 @@
   "files": [
    "core/site_guard.py",
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "触发条件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "警告": {
@@ -12993,6 +13278,12 @@
   "files": [
    "ui/main_window_layout.py",
    "ui/settings_panel.py"
+  ]
+ },
+ "设置追踪": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "访问发布源被拒绝（{code}）：私有仓库需设置 PHPVM_GH_TOKEN。": {
@@ -13114,6 +13405,12 @@
   "count": 1,
   "files": [
    "core/cert_manager.py"
+  ]
+ },
+ "评分 {n}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "诊断": {
@@ -13444,6 +13741,12 @@
    "core/ssh_store.py"
   ]
  },
+ "请填写条件值。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "请填写片段名称": {
   "count": 1,
   "files": [
@@ -13493,6 +13796,12 @@
   "count": 1,
   "files": [
    "cli_app/cmd_plugins.py"
+  ]
+ },
+ "请提供提醒时间": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
   ]
  },
  "请检查系统终端是否可用": {
@@ -13932,6 +14241,12 @@
    "ui/redis_panel.py"
   ]
  },
+ "近期更新": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/engine.py"
+  ]
+ },
  "近期没有 php-cgi 崩溃事件": {
   "count": 1,
   "files": [
@@ -14173,6 +14488,18 @@
    "core/crash_watchdog.py"
   ]
  },
+ "追踪条件": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "追踪规则不存在：{id}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
  "退出": {
   "count": 2,
   "files": [
@@ -14220,6 +14547,12 @@
   "count": 1,
   "files": [
    "ui/ssh_files_pane.py"
+  ]
+ },
+ "选择事件，在此查看变化与来源证据。": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
   ]
  },
  "选择左侧主机查看详情": {
@@ -14736,6 +15069,24 @@
    "ui/plugins/keymouse_panel.py"
   ]
  },
+ "阅读时间需在 1 至 60 分钟之间": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "阅读预算": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "阶段：{old} → {new}": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
  "隐藏到托盘": {
   "count": 1,
   "files": [
@@ -15016,6 +15367,13 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "首次发现的事件": {
+  "count": 2,
+  "files": [
+   "ui/plugins/rss_panel.py",
+   "core/plugins/rss/engine.py"
   ]
  },
  "首轮就绪：事件游标已推进，{count} 条历史事件进入看护待复核": {

@@ -1,11 +1,13 @@
 """RSS 面板和 CLI 共用的同步服务。采集并发、落库串行，每个来源独立提交。"""
+import json
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from ... import app_paths
 from ...i18n import t
-from . import fetcher, opml, parser
+from . import engine, fetcher, opml, parser
+from .context import local_context, match_event
 from .store import connect
 
 _TITLE = "coalesce(nullif(f.title,''),nullif(f.source_title,''),f.url)"
@@ -36,31 +38,52 @@ def _download(feed):
     return {**parsed, 'etag': response.get('etag', ''), 'modified': response.get('modified', '')}
 
 
-def _save(db, feed, result, error):
+def _save(db, feed, result, error, now):
     # 编辑、删除、停用或另一个进程已刷新时，丢弃过期的在途响应。
     cursor = db.execute('''UPDATE feeds SET last_checked=?,last_error=?,revision=revision+1
                            WHERE id=? AND revision=? AND enabled=1''',
-                        (int(time.time()), error, feed['id'], feed['revision']))
-    if not cursor.rowcount or result is None:
+                        (now, error, feed['id'], feed['revision']))
+    if not cursor.rowcount:
         return 0
-    db.execute('UPDATE feeds SET source_title=?,etag=?,modified=? WHERE id=?',
-               (result['title'], result['etag'], result['modified'], feed['id']))
-    added = 0
-    for item in reversed(result['articles']):
-        values = (feed['id'], item['uid'], item['title'], item['link'], item['body'], item['published'])
-        inserted = db.execute('''INSERT INTO articles(feed_id,uid,title,link,body,published)
-                                 VALUES(?,?,?,?,?,?) ON CONFLICT(feed_id,uid) DO NOTHING''', values)
-        if inserted.rowcount:
-            added += 1
-        else:
-            db.execute('''UPDATE articles SET title=?,link=?,body=?,published=?
-                          WHERE feed_id=? AND uid=?''', values[2:] + values[:2])
-    return added
+    if result is not None:
+        db.execute('UPDATE feeds SET source_title=?,etag=?,modified=? WHERE id=?',
+                   (result['title'], result['etag'], result['modified'], feed['id']))
+        added = 0
+        for item in reversed(result['articles']):
+            fingerprint = engine.version_fingerprint(item['title'], item['body'])
+            old = db.execute('SELECT id,title,body FROM articles WHERE feed_id=? AND uid=?',
+                             (feed['id'], item['uid'])).fetchone()
+            if old is None:
+                article_id = db.execute('''INSERT INTO articles(feed_id,uid,title,link,body,published)
+                                           VALUES(?,?,?,?,?,?)''',
+                                        (feed['id'], item['uid'], item['title'], item['link'],
+                                         item['body'], item['published'])).lastrowid
+                db.execute('''INSERT INTO article_versions(article_id,fingerprint,title,body,captured_at)
+                              VALUES(?,?,?,?,?)''',
+                           (article_id, fingerprint, item['title'], item['body'], now))
+                added += 1
+            else:
+                db.execute('''UPDATE articles SET title=?,link=?,body=?,published=?
+                              WHERE id=?''',
+                           (item['title'], item['link'], item['body'], item['published'], old['id']))
+                last = db.execute('SELECT fingerprint FROM article_versions WHERE article_id=? '
+                                  'ORDER BY id DESC LIMIT 1', (old['id'],)).fetchone()
+                if last is None or last['fingerprint'] != fingerprint:
+                    db.execute('''INSERT INTO article_versions(article_id,fingerprint,title,body,captured_at)
+                                  VALUES(?,?,?,?,?)''',
+                               (old['id'], fingerprint, item['title'], item['body'], now))
+        if result['articles']:
+            engine.ingest_feed(db, feed['id'], now)
+        engine.check_watches(db, now)
+        return added
+    engine.check_watches(db, now)
+    return 0
 
 
 class Reader:
-    def __init__(self, db_path=None):
+    def __init__(self, db_path=None, context=None):
         self.path = Path(db_path or app_paths.data_file('plugins/rss/rss.db'))
+        self.context = context
 
     def feeds(self):
         with connect(self.path) as db:
@@ -98,6 +121,7 @@ class Reader:
                 if changed:
                     db.execute("""UPDATE feeds SET source_title='',etag='',modified='',
                                   last_checked=0,last_error='' WHERE id=?""", (feed_id,))
+                engine.ingest_feed(db, feed_id)
         return {'id': feed_id, **fields, 'dry_run': dry_run}
 
     def remove(self, feed_id, dry_run=False):
@@ -106,6 +130,7 @@ class Reader:
             count = db.execute('SELECT count(*) FROM articles WHERE feed_id=?', (feed_id,)).fetchone()[0]
             if not dry_run:
                 db.execute('DELETE FROM feeds WHERE id=?', (feed_id,))
+                engine.prune_events(db)
         return {'id': feed_id, 'url': old['url'], 'articles': count, 'dry_run': dry_run}
 
     def import_opml(self, path, dry_run=False):
@@ -139,6 +164,7 @@ class Reader:
             return {**report, 'feed_ids': [f['id'] for f in feeds]}
         # 在途任务有界，慢源不会导致其他所有响应积压在内存中。
         remaining = iter(feeds)
+        now = int(time.time())
         with ThreadPoolExecutor(max_workers=4, thread_name_prefix='rss') as pool:
             jobs = {pool.submit(_download, f): f for _, f in zip(range(4), remaining)}
             while jobs:
@@ -154,7 +180,7 @@ class Reader:
                         report['errors'].append(f"#{feed['id']}: {error}")
                         report['failed'] += 1
                     with connect(self.path, True) as db:
-                        report['added'] += _save(db, feed, result, error)
+                        report['added'] += _save(db, feed, result, error, now)
                     feed = next(remaining, None)
                     if feed is not None:
                         jobs[pool.submit(_download, feed)] = feed
@@ -194,3 +220,204 @@ class Reader:
             if not dry_run:
                 db.execute('UPDATE articles SET is_read=? WHERE id=?', (int(is_read), article_id))
         return {'id': article_id, 'is_read': bool(is_read), 'dry_run': dry_run}
+
+    # ------------------------------------------------------------------ #
+    # 阶段 2：事件、增量、条件追踪与精选
+    # ------------------------------------------------------------------ #
+    def _context(self, context):
+        return context if context is not None else (
+            self.context if self.context is not None else local_context())
+
+    def _known(self, db, event_id):
+        row = db.execute('SELECT * FROM event_states WHERE event_id=?', (event_id,)).fetchone()
+        if row is None:
+            return None
+        try:
+            return json.loads(row['state_json'])
+        except (TypeError, ValueError):
+            return None
+
+    def _rules(self, db, event_id=None):
+        sql = '''SELECT w.*, e.title AS event_title FROM watch_rules w
+                 JOIN events e ON e.id=w.event_id'''
+        params = []
+        if event_id is not None:
+            sql += ' WHERE w.event_id=?'
+            params.append(event_id)
+        sql += ' ORDER BY w.id DESC'
+        return [dict(row) for row in db.execute(sql, params)]
+
+    def _rule_view(self, row):
+        return {
+            'id': row['id'], 'event_id': row['event_id'], 'event_title': row['event_title'],
+            'condition': row['condition'], 'condition_label': engine.watch_label(row['condition']),
+            'value': row['value'], 'status': row['status'], 'created_at': row['created_at'],
+            'triggered_at': row['triggered_at'], 'checked_at': row['checked_at'],
+        }
+
+    def _view(self, db, row, context, now, interests=None):
+        state = json.loads(row['state_json'] or '{}')
+        known = self._known(db, row['id'])
+        change = engine.delta(state, known)
+        rules = [self._rule_view(r) for r in self._rules(db, row['id'])]
+        watch_triggered = any(r['status'] == 'triggered' for r in rules)
+        env_reasons = match_event(state, context)
+        score, reasons = engine.reasons_for(
+            state, change, env_reasons, watch_triggered, interests, now)
+        return {
+            'id': row['id'], 'title': row['title'], 'software': row['software'],
+            'version': row['version'], 'stage': row['stage'],
+            'stage_label': engine.stage_label(row['stage']) if row['stage'] else '',
+            'stage_rank': row['stage_rank'], 'official_confirmed': bool(state.get('official_confirmed')),
+            'article_count': state.get('article_count', 0), 'source_count': state.get('source_count', 0),
+            'latest_published': state.get('latest_published', 0), 'revisions': state.get('revisions', 0),
+            'known': change['known'], 'changed': change['changed'], 'new_articles': change['new_articles'],
+            'delta': change, 'watch_triggered': watch_triggered, 'watches': rules,
+            'env_reasons': env_reasons, 'score': score, 'reasons': reasons,
+            'estimated_seconds': engine.estimate_seconds(state),
+        }
+
+    def events(self, include_unchanged=True, context=None, now=None):
+        now = int(time.time()) if now is None else int(now)
+        context = self._context(context)
+        with connect(self.path) as db:
+            rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
+            views = [self._view(db, row, context, now) for row in rows]
+        if not include_unchanged:
+            views = [v for v in views if v['changed'] or v['watch_triggered']]
+        views.sort(key=lambda v: (v['watch_triggered'], v['changed'], v['score'],
+                                  v['latest_published'], v['id']), reverse=True)
+        return views
+
+    def changes(self, event_id, context=None, now=None):
+        now = int(time.time()) if now is None else int(now)
+        context = self._context(context)
+        with connect(self.path) as db:
+            row = db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            view = self._view(db, row, context, now)
+            state = json.loads(row['state_json'] or '{}')
+            known = self._known(db, event_id)
+            snapshots = [{'id': s['id'], 'fingerprint': s['fingerprint'],
+                          'state': json.loads(s['state_json']), 'created_at': s['created_at']}
+                         for s in db.execute('SELECT * FROM event_snapshots WHERE event_id=? '
+                                             'ORDER BY id DESC LIMIT 20', (event_id,))]
+        return {**view, 'state': state, 'evidence': state.get('evidence', []),
+                'known_state': known, 'snapshots': snapshots}
+
+    def acknowledge(self, event_id, dry_run=False, now=None):
+        now = int(time.time()) if now is None else int(now)
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            if not dry_run:
+                db.execute('''INSERT INTO event_states(event_id,fingerprint,state_json,known_at)
+                              VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET
+                              fingerprint=excluded.fingerprint,state_json=excluded.state_json,
+                              known_at=excluded.known_at''',
+                           (event_id, row['fingerprint'], row['state_json'], now))
+                db.execute("UPDATE watch_rules SET status='done' WHERE event_id=? "
+                           "AND status='triggered'", (event_id,))
+        return {'event_id': event_id, 'known_at': now, 'dry_run': dry_run}
+
+    def watch(self, event_id, condition, value='', dry_run=False, now=None):
+        value = engine.validate_condition_value(condition, value)
+        now = int(time.time()) if now is None else int(now)
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            state = json.loads(row['state_json'] or '{}')
+            base = engine.baseline(state)
+            hit = engine.evaluate_watch(condition, value, state, base, now)
+            if dry_run:
+                return {'id': None, 'event_id': event_id, 'condition': condition,
+                        'condition_label': engine.watch_label(condition), 'value': value,
+                        'status': 'triggered' if hit else 'active', 'would_trigger': hit,
+                        'dry_run': True}
+            rule_id = db.execute('''INSERT INTO watch_rules(event_id,condition,value,status,
+                                   baseline_json,created_at,triggered_at,checked_at)
+                                   VALUES(?,?,?,?,?,?,?,?)''',
+                                 (event_id, condition, value, 'triggered' if hit else 'active',
+                                  json.dumps(base, ensure_ascii=False),
+                                  now, now if hit else 0, now)).lastrowid
+        return {'id': rule_id, 'event_id': event_id, 'condition': condition,
+                'condition_label': engine.watch_label(condition), 'value': value,
+                'status': 'triggered' if hit else 'active', 'would_trigger': hit,
+                'dry_run': False}
+
+    def watches(self, event_id=None):
+        with connect(self.path) as db:
+            if event_id is not None and not db.execute(
+                    'SELECT 1 FROM events WHERE id=?', (event_id,)).fetchone():
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            return [self._rule_view(row) for row in self._rules(db, event_id)]
+
+    def unwatch(self, rule_id, dry_run=False):
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT * FROM watch_rules WHERE id=?', (rule_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('追踪规则不存在：{id}', id=rule_id))
+            if not dry_run:
+                db.execute('DELETE FROM watch_rules WHERE id=?', (rule_id,))
+        return {'id': rule_id, 'event_id': row['event_id'], 'condition': row['condition'],
+                'dry_run': dry_run}
+
+    def check_watches(self, now=None, dry_run=False):
+        now = int(time.time()) if now is None else int(now)
+        if dry_run:
+            with connect(self.path) as db:
+                rows = db.execute('''SELECT w.*, e.state_json, e.title AS event_title FROM watch_rules w
+                                     JOIN events e ON e.id=w.event_id WHERE w.status='active' ''').fetchall()
+                hits = []
+                for row in rows:
+                    state = json.loads(row['state_json'] or '{}')
+                    try:
+                        base = json.loads(row['baseline_json'] or '{}')
+                    except (TypeError, ValueError):
+                        base = {}
+                    if engine.evaluate_watch(row['condition'], row['value'], state, base, now):
+                        hits.append({'rule_id': row['id'], 'event_id': row['event_id'],
+                                     'condition': row['condition'], 'value': row['value'],
+                                     'event_title': row['event_title']})
+                return hits
+        with connect(self.path, True) as db:
+            return engine.check_watches(db, now)
+
+    def today(self, minutes=5, interests=None, context=None, now=None):
+        if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 60:
+            raise ValueError(t('阅读时间需在 1 至 60 分钟之间'))
+        now = int(time.time()) if now is None else int(now)
+        context = self._context(context)
+        with connect(self.path) as db:
+            rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
+            views = [self._view(db, row, context, now, interests) for row in rows]
+        candidates = [v for v in views if v['changed'] or v['watch_triggered']]
+        candidates.sort(key=lambda v: (-v['score'], -v['latest_published'], -v['id']))
+        budget = minutes * 60
+        selected, used = [], 0
+        for view in candidates:
+            estimate = view['estimated_seconds']
+            if selected and used + estimate > budget:
+                break
+            selected.append(view)
+            used += estimate
+        return {
+            'minutes': minutes, 'budget_seconds': budget, 'estimated_seconds': used,
+            'events': selected, 'remaining_count': len(candidates) - len(selected),
+            'total_events': len(views),
+        }
+
+    def related(self, context=None, include_unchanged=True, now=None):
+        now = int(time.time()) if now is None else int(now)
+        context = self._context(context)
+        with connect(self.path) as db:
+            rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
+            views = [self._view(db, row, context, now) for row in rows]
+        views = [v for v in views if v['env_reasons']]
+        if not include_unchanged:
+            views = [v for v in views if v['changed'] or v['watch_triggered']]
+        views.sort(key=lambda v: (v['score'], v['latest_published'], v['id']), reverse=True)
+        return views

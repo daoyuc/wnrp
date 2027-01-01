@@ -12,7 +12,8 @@ from urllib.parse import urlsplit
 
 from core.i18n import t
 from core.plugins import settings as plugin_settings
-from core.plugins.rss import MANIFEST
+from core.plugins.rss import MANIFEST, engine
+from core.plugins.rss.context import local_context
 from core.plugins.rss.service import Reader
 from .. import theme, widgets as w
 from ..window_utils import QueueDrainer, fit_window
@@ -60,6 +61,17 @@ def _snapshot(reader, feed_id, query, unread, offset):
     return feeds, feed_id, rows, offset
 
 
+def _events_snapshot(reader, view, minutes, interests):
+    feeds = {row['id']: row for row in reader.feeds()}
+    if view == 'today':
+        data = reader.today(minutes=minutes, interests=interests)
+    elif view == 'events':
+        data = reader.events(include_unchanged=True)
+    else:
+        data = reader.related()
+    return feeds, view, data
+
+
 def _worker(out, key, job):
     # 不把控件或回调交给工作线程，窗口关闭后也不访问 Tcl。
     try:
@@ -90,7 +102,7 @@ class RssPanel(ttk.Frame):
         super().__init__(master, padding=theme.PAD_MD)
         self.config = config
         self.notify = notify
-        self._reader = Reader()
+        self._reader = Reader(context=local_context(config))
         self._queue = queue.Queue()
         self._drainer = QueueDrainer(self, self._queue, self._finish, active_ms=40)
         self._callbacks = {}
@@ -99,6 +111,13 @@ class RssPanel(ttk.Frame):
         self._feed_id = None
         self._article_id = None
         self._article = None
+        self._event_id = None
+        self._event_detail = None
+        self._event_rows = []
+        self._event_remaining = 0
+        self._view_code = 'all'
+        self._view_var = tk.StringVar(self, value=t('全部文章'))
+        self._budget_var = tk.StringVar(self, value='5')
         self._offset = 0
         self._more = False
         self._query = ''
@@ -107,9 +126,12 @@ class RssPanel(ttk.Frame):
         self._retry_after = 0.0
         self._dialog = False
         try:
-            self._interval = max(0, int(plugin_settings.merged(config, MANIFEST)['interval_minutes']))
+            settings = plugin_settings.merged(config, MANIFEST)
+            self._interval = max(0, int(settings['interval_minutes']))
+            self._interests = list(settings.get('interests') or [])
         except (ValueError, TypeError, OverflowError):
             self._interval = MANIFEST.default_settings['interval_minutes']
+            self._interests = []
         self._build()
         self._drainer.start()
         self.bind('<Map>', lambda _: self._load())
@@ -143,6 +165,22 @@ class RssPanel(ttk.Frame):
         self._sources = _tree(sidebar, [('title', t('订阅源'), 164), ('count', t('未读'), 56)])
         self._sources.bind('<<TreeviewSelect>>', self._select_feed)
 
+        viewbar = ttk.Frame(self)
+        viewbar.pack(fill='x', pady=(0, theme.PAD_SM))
+        ttk.Label(viewbar, text=t('视图')).pack(side='left')
+        self._view_combo = ttk.Combobox(
+            viewbar, textvariable=self._view_var, state='readonly', width=12,
+            values=[t('全部文章'), t('今日精选'), t('事件追踪'), t('环境相关')])
+        self._view_combo.pack(side='left', padx=(theme.PAD_SM, theme.PAD_MD))
+        self._view_combo.bind('<<ComboboxSelected>>', self._switch_view)
+        ttk.Label(viewbar, text=t('阅读预算')).pack(side='left')
+        self._budget_combo = ttk.Combobox(
+            viewbar, textvariable=self._budget_var, state='readonly', width=4,
+            values=['1', '5', '15'])
+        self._budget_combo.pack(side='left', padx=(theme.PAD_SM, theme.PAD_XS))
+        self._budget_combo.bind('<<ComboboxSelected>>', self._budget_changed)
+        ttk.Label(viewbar, text=t('分钟')).pack(side='left')
+
         search = ttk.Frame(self)
         search.pack(fill='x', pady=(0, theme.PAD_SM))
         ttk.Label(search, text=t('标题或正文')).pack(side='left')
@@ -174,7 +212,13 @@ class RssPanel(ttk.Frame):
         self._open_btn.pack(side='right')
         self._mark_btn = ttk.Button(bar.frame, style='Toolbar.TButton', command=self._mark)
         self._mark_btn.pack(side='right', padx=theme.PAD_XS)
-        for button in (*bar.buttons, self._mark_btn, self._open_btn):
+        self._ack_btn = ttk.Button(bar.frame, text=t('已了解'), style='Toolbar.TButton',
+                                   command=self._acknowledge)
+        self._ack_btn.pack(side='right', padx=theme.PAD_XS)
+        self._watch_btn = ttk.Button(bar.frame, text=t('设置追踪'), style='Toolbar.TButton',
+                                     command=self._watch)
+        self._watch_btn.pack(side='right', padx=theme.PAD_XS)
+        for button in (*bar.buttons, self._mark_btn, self._open_btn, self._ack_btn, self._watch_btn):
             button.configure(width=0)
         self._body = tk.Text(bottom, wrap='word', height=5, width=1, relief='flat',
                              padx=theme.PAD_LG, pady=theme.PAD_MD, spacing2=3,
@@ -201,6 +245,7 @@ class RssPanel(ttk.Frame):
         busy = 'action' in self._callbacks
         loading = 'page' in self._callbacks
         feed = self._feeds.get(self._feed_id)
+        event_mode = self._view_code != 'all'
         w.set_busy(self._actions, busy)
         w.set_busy(self._feed_actions, busy or not feed)
         self._feed_actions[1].configure(text=t('启用') if feed and not feed['enabled'] else t('停用'))
@@ -208,6 +253,16 @@ class RssPanel(ttk.Frame):
                                      else t('手动刷新'))
         self._refresh_btn.configure(text=t('刷新订阅') if feed else t('刷新全部'))
         w.set_busy([self._refresh_btn], busy or bool(feed and not feed['enabled']))
+        if event_mode:
+            w.set_busy([self._prev, self._next], True)
+            detail = self._event_detail or {}
+            w.set_busy([self._mark_btn], True)
+            w.set_busy([self._ack_btn, self._watch_btn], busy or loading or not detail)
+            link = next((e.get('link') for e in detail.get('evidence', [])
+                         if _web_link(e.get('link'))), '')
+            w.set_busy([self._open_btn], 'open' in self._callbacks or not link)
+            return
+        w.set_busy([self._ack_btn, self._watch_btn], True)
         w.set_busy([self._prev], loading or not self._offset)
         w.set_busy([self._next], loading or not self._more)
         item = self._article or {}
@@ -273,10 +328,225 @@ class RssPanel(ttk.Frame):
                                        n=r['total'], added=r['added'], failed=r['failed']),
                      refreshing=True)
 
+    def _switch_view(self, _event=None):
+        labels = {
+            t('全部文章'): 'all', t('今日精选'): 'today',
+            t('事件追踪'): 'events', t('环境相关'): 'related',
+        }
+        code = labels.get(self._view_var.get(), 'all')
+        if code == self._view_code:
+            return
+        self._view_code = code
+        self._article_id = None
+        self._article = None
+        self._event_id = None
+        self._event_detail = None
+        self._offset = 0
+        self._load()
+
+    def _budget_changed(self, _event=None):
+        if self._view_code == 'today':
+            self._load()
+
+    def _today_minutes(self):
+        try:
+            return max(1, min(60, int(self._budget_var.get())))
+        except (ValueError, TypeError):
+            return 5
+
     def _load(self):
         self._page.configure(text=t('正在加载…'))
-        self._run('page', partial(_snapshot, self._reader, self._feed_id, self._query,
-                                  self._unread.get(), self._offset), self._render)
+        if self._view_code == 'all':
+            self._run('page', partial(_snapshot, self._reader, self._feed_id, self._query,
+                                      self._unread.get(), self._offset), self._render)
+        else:
+            self._run('page', partial(_events_snapshot, self._reader, self._view_code,
+                                      self._today_minutes(), self._interests), self._render_events)
+
+    def _render_events(self, snapshot):
+        self._feeds, view, data = snapshot
+        if self._feed_id not in self._feeds:
+            self._feed_id = None
+        if view == 'today':
+            events = data['events']
+            self._event_remaining = data['remaining_count']
+        else:
+            events = data
+            self._event_remaining = 0
+        self._event_rows = events
+        count = sum(f['unread'] for f in self._feeds.values())
+        self._sources.delete(*self._sources.get_children())
+        self._sources.insert('', 'end', iid='all', values=(t('全部订阅'), count), tags=('strong',))
+        for i, feed in enumerate(self._feeds.values()):
+            label = ' / '.join(filter(None, (feed['group_name'], feed['title'] or feed['url'])))
+            tags = ['even' if i % 2 else 'odd']
+            if not feed['enabled']:
+                label = t('[停用] {name}', name=label)
+                tags.append('off')
+            elif feed['last_error']:
+                label = t('[失败] {name}', name=label)
+                tags.append('error')
+            self._sources.insert('', 'end', iid=str(feed['id']), values=(label, feed['unread']), tags=tags)
+        selected = str(self._feed_id) if self._feed_id else 'all'
+        self._sources.selection_set(selected)
+        self._sources.focus(selected)
+        self._sources.see(selected)
+        feed = self._feeds.get(self._feed_id)
+        if view == 'today':
+            info = t('今日精选：预计 {seconds} 秒 · 还有 {left} 条未列入',
+                     seconds=data['estimated_seconds'], left=data['remaining_count'])
+        elif view == 'related':
+            info = t('{n} 个相关事件', n=len(events))
+        else:
+            info = t('{n} 个事件 · {count} 篇未读', n=len(events), count=count)
+        if feed and feed['last_error']:
+            info += '\n' + feed['last_error'][:100]
+        self._feed_info.configure(text=info, foreground=theme.ERR if feed and feed['last_error']
+                                  else theme.TEXT_DIM)
+        self._more = False
+        self._page.configure(text=t('共 {n} 个事件', n=len(events)))
+        self._items.delete(*self._items.get_children())
+        for i, event in enumerate(events):
+            iid = f"e{event['id']}"
+            tags = ['odd' if i % 2 else 'even']
+            if event['changed'] or event['watch_triggered']:
+                tags.append('strong')
+            title = event['title']
+            if event.get('stage_label'):
+                title = f"{title} · {event['stage_label']}"
+            if event['watch_triggered']:
+                title = t('[已触发] {title}', title=title)
+            self._items.insert('', 'end', iid=iid, tags=tags,
+                               values=(title, t('{n} 个来源', n=event['source_count']),
+                                       _date(event['latest_published'])))
+        if self._event_id and self._items.exists(f'e{self._event_id}'):
+            iid = f'e{self._event_id}'
+            self._items.selection_set(iid)
+            self._items.focus(iid)
+            self._items.see(iid)
+            self._fetch_event(self._event_id)
+        else:
+            self._event_id = None
+            self._event_detail = None
+            if not events:
+                if not self._feeds:
+                    hint = t('添加 RSS / Atom 订阅或导入 OPML，开始阅读。')
+                elif view == 'today':
+                    hint = t('今天没有新的重要变化。')
+                elif view == 'related':
+                    hint = t('没有与本机 PHP 版本相关的事件。')
+                else:
+                    hint = t('暂无事件。刷新订阅后，变化会在这里出现。')
+            else:
+                hint = t('选择事件，在此查看变化与来源证据。')
+            self._show(hint)
+        self._controls()
+        self.auto_refresh()
+
+    def _select_article(self, _event=None):
+        if self._view_code != 'all':
+            selection = self._items.selection()
+            if selection and selection[0].startswith('e'):
+                event_id = int(selection[0][1:])
+                if event_id != self._event_id:
+                    self._event_id = event_id
+                    self._show(t('正在加载…'))
+                    self._fetch_event(event_id)
+            return
+        selection = self._items.selection()
+        if selection and int(selection[0]) != self._article_id:
+            self._article_id = int(selection[0])
+            self._show(t('正在加载…'))
+            self._fetch_article(self._article_id)
+
+    def _fetch_event(self, event_id):
+        def display(detail):
+            if self._event_id == event_id:
+                self._event_detail = detail
+                self._show_event(detail)
+        self._run('detail', partial(self._reader.changes, event_id), display)
+
+    def _show_event(self, detail):
+        self._event_detail = detail
+        self._body.configure(state='normal')
+        self._body.delete('1.0', 'end')
+        title = detail['title']
+        if detail.get('stage_label'):
+            title += ' · ' + detail['stage_label']
+        self._body.insert('end', title + '\n', 'title')
+        meta = [t('{n} 个来源', n=detail['source_count']),
+                t('{n} 篇文章', n=detail['article_count']),
+                _date(detail['latest_published']), t('评分 {n}', n=detail['score'])]
+        self._body.insert('end', '  ·  '.join(meta) + '\n', 'meta')
+        self._body.insert('end', t('本次变化') + '\n', 'meta')
+        delta = detail.get('delta') or {}
+        changes = delta.get('changes') or []
+        if delta.get('new_event'):
+            self._body.insert('end', '  · ' + t('首次发现的事件') + '\n')
+        elif changes:
+            for change in changes:
+                field = change.get('field')
+                before, after = change.get('from'), change.get('to')
+                if field == 'version':
+                    line = t('版本：{old} → {new}', old=before, new=after)
+                elif field == 'stage':
+                    line = t('阶段：{old} → {new}',
+                             old=engine.stage_label(before), new=engine.stage_label(after))
+                elif field == 'official_confirmed':
+                    line = t('官方来源：{old} → {new}',
+                             old=t('是') if before else t('否'), new=t('是') if after else t('否'))
+                elif field == 'revisions':
+                    line = t('原文修订：{old} → {new}', old=before, new=after)
+                else:
+                    line = f'{field}: {before} → {after}'
+                self._body.insert('end', '  · ' + line + '\n')
+        else:
+            self._body.insert('end', '  · ' + t('没有新的实质变化。') + '\n')
+        if delta.get('new_articles'):
+            self._body.insert('end', '  · ' + t('新增 {n} 篇报道。', n=delta['new_articles']) + '\n')
+        self._body.insert('end', t('推荐原因') + '\n', 'meta')
+        for reason in detail.get('reasons') or []:
+            text = reason['label']
+            if reason.get('detail'):
+                text += f" ({reason['detail']})"
+            self._body.insert('end', f"  · {text}\n")
+        env_reasons = detail.get('env_reasons') or []
+        if env_reasons:
+            self._body.insert('end', t('本机关联') + '\n', 'meta')
+            series = ', '.join(sorted({str(r.get('series') or '') for r in env_reasons if r.get('series')}))
+            self._body.insert('end', '  · ' + t('本机 PHP 版本系列：{series}', series=series) + '\n')
+        watches = detail.get('watches') or []
+        if watches:
+            self._body.insert('end', t('追踪条件') + '\n', 'meta')
+            for rule in watches:
+                status = {'active': t('等待中'), 'triggered': t('已触发'),
+                          'done': t('已完成')}.get(rule['status'], rule['status'])
+                value = f" {rule['value']}" if rule.get('value') else ''
+                self._body.insert('end', f"  · {rule['condition_label']}{value} [{status}]\n")
+        evidence = detail.get('evidence') or []
+        if evidence:
+            self._body.insert('end', t('来源证据') + '\n', 'meta')
+            for item in evidence:
+                mark = t('官方') + ' · ' if item.get('official') else ''
+                self._body.insert('end', f"  · {mark}{item.get('title', '')} — "
+                                         f"{item.get('feed_title', '')}  {_date(item.get('published'))}\n")
+        self._body.yview_moveto(0)
+        self._body.configure(state='disabled')
+        self._controls()
+
+    def _acknowledge(self):
+        if self._view_code != 'all' and self._event_id:
+            self._change(partial(self._reader.acknowledge, self._event_id),
+                         lambda _: t('已了解该事件'))
+
+    def _watch(self):
+        if self._view_code == 'all' or not self._event_id:
+            return
+        values = self._ask(_watch_dialog, event=self._event_detail or {'title': ''})
+        if values is not None:
+            condition, value = values
+            self._change(partial(self._reader.watch, self._event_id, condition, value),
+                         lambda r: t('已设置追踪'))
 
     def _render(self, snapshot):
         self._feeds, self._feed_id, rows, self._offset = snapshot
@@ -353,13 +623,6 @@ class RssPanel(ttk.Frame):
         self._article_id = None
         self._load()
 
-    def _select_article(self, _event=None):
-        selection = self._items.selection()
-        if selection and int(selection[0]) != self._article_id:
-            self._article_id = int(selection[0])
-            self._show(t('正在加载…'))
-            self._fetch_article(self._article_id)
-
     def _fetch_article(self, article_id):
         def display(item):
             if self._article_id == article_id:
@@ -384,13 +647,20 @@ class RssPanel(ttk.Frame):
         self._controls()
 
     def _mark(self):
+        if self._view_code != 'all':
+            return
         item = self._article
         if item:
             self._change(partial(self._reader.mark, item['id'], is_read=not item['is_read']),
                          lambda _: t('已标为未读') if item['is_read'] else t('已标为已读'))
 
     def _open(self):
-        link = (self._article or {}).get('link')
+        if self._view_code != 'all':
+            detail = self._event_detail or {}
+            link = next((e.get('link') for e in detail.get('evidence', [])
+                         if _web_link(e.get('link'))), '')
+        else:
+            link = (self._article or {}).get('link')
         if _web_link(link):
             self._run('open', partial(webbrowser.open, link),
                       lambda ok: None if ok else self._status.set(t('无法打开浏览器。')))
@@ -502,3 +772,49 @@ def _edit_dialog(parent, feed):
     entries['url'].focus_set()
     win.wait_window()
     return result or None
+
+
+def _watch_dialog(parent, event):
+    win = tk.Toplevel(parent)
+    win.title(t('设置追踪'))
+    win.transient(parent.winfo_toplevel())
+    frame = ttk.Frame(win, padding=theme.PAD_LG)
+    frame.pack(fill='both', expand=True)
+    frame.columnconfigure(1, weight=1)
+    codes = list(engine.CONDITIONS)
+    labels = [t(engine.CONDITIONS[code]) for code in codes]
+    ttk.Label(frame, text=event.get('title', '')).grid(
+        row=0, column=0, columnspan=2, sticky='w', pady=(0, theme.PAD_MD))
+    ttk.Label(frame, text=t('触发条件')).grid(row=1, column=0, sticky='w', padx=(0, theme.PAD_MD))
+    combo = ttk.Combobox(frame, state='readonly', values=labels, width=28)
+    combo.current(0)
+    combo.grid(row=1, column=1, sticky='ew', pady=theme.PAD_XS)
+    ttk.Label(frame, text=t('条件值（版本号或提醒时间）')).grid(
+        row=2, column=0, sticky='w', padx=(0, theme.PAD_MD))
+    entry = ttk.Entry(frame, width=30)
+    entry.grid(row=2, column=1, sticky='ew', pady=theme.PAD_XS)
+    error = ttk.Label(frame, foreground=theme.ERR)
+    error.grid(row=3, column=0, columnspan=2, sticky='w')
+    result = {}
+
+    def save(_event=None):
+        code = codes[labels.index(combo.get())]
+        value = entry.get().strip()
+        if code in ('version_gte', 'remind_at') and not value:
+            error.configure(text=t('请填写条件值。'))
+            entry.focus_set()
+            return
+        result['values'] = (code, value)
+        win.destroy()
+
+    controls = ttk.Frame(frame)
+    controls.grid(row=4, column=0, columnspan=2, sticky='e')
+    ttk.Button(controls, text=t('取消'), command=win.destroy).pack(side='left', padx=theme.PAD_SM)
+    ttk.Button(controls, text=t('保存'), command=save, style='Accent.TButton').pack(side='left')
+    win.bind('<Escape>', lambda _: win.destroy())
+    win.bind('<Return>', save)
+    fit_window(win, parent.winfo_toplevel())
+    win.grab_set()
+    combo.focus_set()
+    win.wait_window()
+    return result.get('values')
