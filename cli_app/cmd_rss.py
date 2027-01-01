@@ -139,6 +139,19 @@ def cmd_review(a, r: Result) -> Result:
     return r
 
 
+def cmd_brief(a, r: Result) -> Result:
+    data = _reader().brief(a.event, question=a.question, use_ai=a.ai)
+    r.data = {'brief': data}
+    r.say(_text(data['summary']))
+    for point in data.get('key_points', []):
+        r.say(_text('  · ' + point))
+    if data.get('answer'):
+        r.say(_text('Q: ' + a.question + '\nA: ' + data['answer']))
+    if data.get('ai'):
+        r.say(_text('AI: ' + data['ai']))
+    return r
+
+
 def cmd_projects(a, r: Result) -> Result:
     from core.plugins.rss.context import local_context
     projects = local_context().get('projects', [])
@@ -169,6 +182,8 @@ def cmd_write(a, r: Result) -> Result:
         data = reader.acknowledge(a.event, dry_run=a.dry_run)
     elif a.action == 'watch':
         data = reader.watch(a.event, a.when, value=a.value, dry_run=a.dry_run)
+    elif a.action == 'watch-natural':
+        data = reader.watch_natural(a.event, a.text, dry_run=a.dry_run)
     elif a.action == 'unwatch':
         data = reader.unwatch(a.id, dry_run=a.dry_run)
     elif a.action == 'feedback':
@@ -271,6 +286,13 @@ def register(sub) -> None:
     p.add_argument('--event', type=_positive, required=True, help='事件 ID')
     p.add_argument('--when', required=True, choices=list(engine.CONDITIONS), help='触发条件')
     p.add_argument('--value', default='', help='条件值（如版本号或提醒时间）')
+    p = write('watch-natural', '用自然语言描述追踪条件（本地规则解析）')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--text', required=True, help='自然语言条件，如“等正式版再告诉我”')
+    p = _leaf(actions, 'brief', cmd_brief, 'rss.brief', '生成事件本地简报与证据问答')
+    p.add_argument('--event', type=_positive, required=True, help='事件 ID')
+    p.add_argument('--question', default='', help='针对事件证据的问题')
+    p.add_argument('--ai', action='store_true', help='显式启用可选 AI 增强（需先配置）')
     p = write('unwatch', '删除条件追踪规则（执行需 --yes）')
     p.add_argument('--id', type=_positive, required=True, help='追踪规则 ID')
     p.add_argument('--yes', action='store_true', help='确认删除追踪规则')

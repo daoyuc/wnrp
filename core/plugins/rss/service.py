@@ -8,8 +8,8 @@ from pathlib import Path
 
 from ... import app_paths
 from ...i18n import t
-from . import engine, fetcher, opml, parser
-from .context import local_context, match_event
+from . import ai, assist, engine, fetcher, opml, parser
+from .context import ai_settings, local_context, match_event
 from .store import connect
 
 _TITLE = "coalesce(nullif(f.title,''),nullif(f.source_title,''),f.url)"
@@ -83,9 +83,10 @@ def _save(db, feed, result, error, now):
 
 
 class Reader:
-    def __init__(self, db_path=None, context=None):
+    def __init__(self, db_path=None, context=None, ai_config=None):
         self.path = Path(db_path or app_paths.data_file('plugins/rss/rss.db'))
         self.context = context
+        self.ai_config = ai_config
 
     def feeds(self):
         with connect(self.path) as db:
@@ -336,7 +337,8 @@ class Reader:
         return {**view, 'state': state, 'evidence': state.get('evidence', []),
                 'known_state': known, 'snapshots': snapshots,
                 'bookmarked': bookmark is not None,
-                'bookmark_note': bookmark['note'] if bookmark else ''}
+                'bookmark_note': bookmark['note'] if bookmark else '',
+                'brief': assist.local_brief(state, now=now)}
 
     def acknowledge(self, event_id, dry_run=False, now=None):
         now = int(time.time()) if now is None else int(now)
@@ -526,6 +528,28 @@ class Reader:
                 'SELECT id,fingerprint,title,body,captured_at FROM article_versions '
                 'WHERE article_id=? ORDER BY id', (article_id,))]
         return {'article': dict(article), 'versions': versions}
+
+    def brief(self, event_id, question='', use_ai=False, context=None, now=None):
+        now = int(time.time()) if now is None else int(now)
+        with connect(self.path) as db:
+            row = db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('事件不存在：{id}', id=event_id))
+            state = json.loads(row['state_json'] or '{}')
+        local = assist.local_brief(state, question, now)
+        result = {'event_id': event_id, 'title': row['title'], 'mode': 'local', **local}
+        if use_ai:
+            settings = self.ai_config if self.ai_config is not None else ai_settings()
+            prompt = assist.ai_prompt(local, state, question)
+            result['ai'] = ai.complete(prompt, settings)
+            result['mode'] = 'local+ai'
+        return result
+
+    def watch_natural(self, event_id, text, dry_run=False, now=None):
+        now = int(time.time()) if now is None else int(now)
+        condition, value = assist.parse_watch_text(text, now)
+        result = self.watch(event_id, condition, value, dry_run=dry_run, now=now)
+        return {**result, 'text': str(text or '').strip()}
 
     def review(self, days=7, context=None, now=None):
         if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:

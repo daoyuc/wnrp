@@ -498,6 +498,14 @@ class RssPanel(ttk.Frame):
                 t('{n} 篇文章', n=detail['article_count']),
                 _date(detail['latest_published']), t('评分 {n}', n=detail['score'])]
         self._body.insert('end', '  ·  '.join(meta) + '\n', 'meta')
+        brief = detail.get('brief') or {}
+        if brief.get('summary'):
+            self._body.insert('end', t('本地简报') + '\n', 'meta')
+            self._body.insert('end', '  · ' + brief['summary'] + '\n')
+            for point in (brief.get('key_points') or [])[:3]:
+                self._body.insert('end', '  · ' + point + '\n')
+            for diff in (brief.get('differences') or [])[:2]:
+                self._body.insert('end', '  · ' + diff + '\n')
         self._body.insert('end', t('本次变化') + '\n', 'meta')
         delta = detail.get('delta') or {}
         changes = delta.get('changes') or []

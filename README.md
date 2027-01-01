@@ -111,6 +111,12 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 - 可在 `config.json` 的 `settings.plugin_settings.rss.projects` 配置授权项目目录（如 `["D:/www9/gml_bm"]`），插件只读解析其 `composer.json` 的 `require` / `require-dev` 包名，用于判断事件是否与项目依赖相关；不读取其他文件、不联网、不修改项目。
 - 每周回顾：`python cli.py rss review --days 7 --json` 汇总期间事件、已了解数量、收藏和反馈；`rss feedback --event 1 --action more --dry-run --json`、`rss bookmark --event 1 --note "..." --dry-run --json`、`rss unbookmark --event 1 --yes`、`rss bookmarks --json`。
 
+### 本地简报、自然语言追踪与可选 AI
+
+- 事件详情自动显示本地简报（摘要、关键点、来源差异）；`python cli.py rss brief --event 1 --question "新增了什么？" --json` 只依据本地证据片段回答，找不到依据时明确说明，不编造。
+- 自然语言追踪：`python cli.py rss watch-natural --event 1 --text "等正式版再告诉我" --dry-run --json`，支持正式版、指定版本、指定来源确认、原文修订、实质变化、若干天后或指定日期提醒。
+- 可选 AI 默认关闭。配置 `config.json` 的 `settings.plugin_settings.rss.ai`：`{"enabled": true, "endpoint": "http://127.0.0.1:11434/v1/chat/completions", "model": "本地模型名", "timeout": 20}`，API 密钥只通过环境变量 `PHPVM_RSS_AI_KEY` 提供，不写入配置文件。仅在显式执行 `rss brief --event 1 --ai` 时联网；调用失败不会影响本地简报，插件其他功能完全不依赖 AI。
+
 - OPML 导入跳过重复和无效地址，嵌套分组以 ` / ` 连接；导出只新建 `.opml`，不包含文章或阅读进度。分享前检查订阅地址中的私有参数。
 - 修改地址用于同一来源迁移，会保留旧文章并重置 HTTP 缓存标记。更换为无关来源请新增订阅。停用保留缓存，删除订阅会同时删除该源文章。
 - 网络异常不会清空已有缓存。每个来源最多接收 4 MiB，需公网 HTTP(S) 地址，暂不支持登录、内网或必须压缩传输的订阅源。

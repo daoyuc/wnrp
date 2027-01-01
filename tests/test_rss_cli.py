@@ -221,6 +221,25 @@ class RssCliTest(unittest.TestCase):
         self.assertEqual(review['feedback_less'], 1)
         self.assertEqual(self.run_cli('projects')['count'], 0)
 
+    def test_phase4_brief_and_natural_watch(self):
+        self.parse.return_value = {'title': 'PHP', 'articles': [{
+            'uid': 'one', 'title': 'PHP 8.5.0 Released!', 'link': 'https://www.php.net/1',
+            'body': 'parallel search release notes', 'published': 100,
+        }]}
+        self.run_cli('add', '--url', URL, '--title', 'PHP')
+        self.run_cli('refresh')
+        event = self.run_cli('events')['events'][0]
+        args = ['--event', str(event['id'])]
+        brief = self.run_cli('brief', *args, '--question', 'parallel')['brief']
+        self.assertEqual(brief['mode'], 'local')
+        self.assertIn('parallel search', brief['answer'])
+        preview = self.run_cli('watch-natural', *args, '--text', '等正式版再告诉我', '--dry-run')
+        self.assertTrue(preview['dry_run'])
+        self.assertEqual(preview['condition'], 'stable_release')
+        self.run_cli('watch-natural', *args, '--text', '版本达到 9.0.0 再提醒')
+        self.assertEqual(self.run_cli('watches')['count'], 1)
+        self.run_cli('brief', *args, '--ai', code=1)
+
     def test_usage_errors_exit_two(self):
         for args in (['add'], ['remove', '--yes'], ['remove', '--feed', '1', '--y'],
                      ['show', '--id', '0'], ['refresh', '--feed', '-1'],
@@ -230,7 +249,7 @@ class RssCliTest(unittest.TestCase):
                      ['unwatch', '--id', '0'], ['today', '--minutes', '0'],
                      ['feedback', '--event', '1', '--action', 'bad'],
                      ['bookmark', '--event', '0'], ['revisions', '--article', '0'],
-                     ['review', '--days', '0']):
+                     ['review', '--days', '0'], ['brief', '--event', '0']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     self.parser.parse_args(['rss', *args])

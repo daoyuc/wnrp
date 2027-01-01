@@ -86,6 +86,20 @@ def _projects(config):
     return projects
 
 
+def ai_settings(config=None):
+    defaults = {'enabled': False, 'endpoint': '', 'model': '', 'timeout': 20}
+    raw = _raw_config(config)
+    settings = raw.get('settings') if isinstance(raw.get('settings'), dict) else {}
+    plugins = settings.get('plugin_settings') if isinstance(settings.get('plugin_settings'), dict) else {}
+    rss = plugins.get('rss') if isinstance(plugins.get('rss'), dict) else {}
+    ai = rss.get('ai') if isinstance(rss.get('ai'), dict) else {}
+    out = dict(defaults)
+    for key in defaults:
+        if key in ai:
+            out[key] = ai[key]
+    return out
+
+
 def local_context(config=None):
     """返回已安装/已配置 PHP 版本与授权项目依赖；绝不判断运行状态或写文件。"""
     installed = _installed_names()

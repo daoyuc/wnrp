@@ -59,7 +59,7 @@
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
-| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `articles` · `bookmark` · `bookmarks` · `changes` · `conditions` · `events` · `export` · `feedback` · `feeds` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `unbookmark` · `unwatch` · `update` · `watch` · `watches` |
+| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `articles` · `bookmark` · `bookmarks` · `brief` · `changes` · `conditions` · `events` · `export` · `feedback` · `feeds` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `unbookmark` · `unwatch` · `update` · `watch` · `watch-natural` · `watches` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
@@ -950,6 +950,14 @@
 
 （无参数）
 
+### `rss brief` — 生成事件本地简报与证据问答
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--event` | 是 |  | 事件 ID |
+| `--question` |  |  | 针对事件证据的问题 |
+| `--ai` |  |  | 显式启用可选 AI 增强（需先配置） |
+
 ### `rss changes` — 查看事件证据、快照与推荐原因
 
 | 参数 | 必填 | 默认 | 说明 |
@@ -1084,6 +1092,14 @@
 | `--event` | 是 |  | 事件 ID |
 | `--when` | 是 |  | 触发条件 |
 | `--value` |  |  | 条件值（如版本号或提醒时间） |
+
+### `rss watch-natural` — 用自然语言描述追踪条件（本地规则解析）
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--dry-run` |  |  | 只预览，不写入、不联网 |
+| `--event` | 是 |  | 事件 ID |
+| `--text` | 是 |  | 自然语言条件，如“等正式版再告诉我” |
 
 ### `rss watches` — 列出条件追踪规则
 

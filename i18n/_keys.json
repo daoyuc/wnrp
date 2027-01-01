@@ -204,6 +204,42 @@
    "ui/mysql_panel.py"
   ]
  },
+ "AI endpoint 必须是有效的 HTTP(S) 地址": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/ai.py"
+  ]
+ },
+ "AI 响应过大": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/ai.py"
+  ]
+ },
+ "AI 增强未启用，请在设置中启用并配置 endpoint 与 model": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/ai.py"
+  ]
+ },
+ "AI 增强缺少 endpoint 或 model": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/ai.py"
+  ]
+ },
+ "AI 增强调用失败": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/ai.py"
+  ]
+ },
+ "AI 返回格式无效": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/ai.py"
+  ]
+ },
  "Adminer 具备写库能力，仅供本地开发使用。": {
   "count": 1,
   "files": [
@@ -2166,6 +2202,18 @@
    "ui/main_window_services.py"
   ]
  },
+ "{title}：{sources} 个来源共 {articles} 篇报道。": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
+  ]
+ },
+ "{title}：{stage}，{sources} 个来源共 {articles} 篇报道。": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
+  ]
+ },
  "{total} · 关键扩展核对 {count} 项{tail}": {
   "count": 1,
   "files": [
@@ -2562,6 +2610,18 @@
    "ui/plugins/site_health_panel.py"
   ]
  },
+ "不同来源处于不同阶段：{values}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
+  ]
+ },
+ "不同来源提到版本：{values}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
+  ]
+ },
  "不在响应头暴露 nginx 版本号（顺便少几十字节）": {
   "count": 1,
   "files": [
@@ -2787,7 +2847,7 @@
   ]
  },
  "事件不存在：{id}": {
-  "count": 6,
+  "count": 7,
   "files": [
    "core/plugins/rss/service.py"
   ]
@@ -2985,6 +3045,12 @@
   "count": 1,
   "files": [
    "core/plugins/rss/engine.py"
+  ]
+ },
+ "你是本地 RSS 阅读助手。只依据提供的证据回答，不要编造；信息不足时明确说明。": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/ai.py"
   ]
  },
  "你等待的条件已满足": {
@@ -4353,6 +4419,12 @@
   "count": 1,
   "files": [
    "core/plugins/rss/engine.py"
+  ]
+ },
+ "原文修订次数：{n}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
   ]
  },
  "原文修订：{old} → {new}": {
@@ -7164,6 +7236,12 @@
    "core/crash_watchdog.py"
   ]
  },
+ "已有官方或项目来源确认": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
+  ]
+ },
  "已有弱网模拟在运行，请先停止": {
   "count": 1,
   "files": [
@@ -8010,6 +8088,12 @@
    "ui/update_dialog.py"
   ]
  },
+ "当前版本：{version}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
+  ]
+ },
  "当前生效": {
   "count": 1,
   "files": [
@@ -8038,6 +8122,12 @@
   "count": 1,
   "files": [
    "ui/db_panel.py"
+  ]
+ },
+ "当前阶段：{stage}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
   ]
  },
  "影响 {n} 行 · ": {
@@ -8717,8 +8807,9 @@
   ]
  },
  "提醒时间格式无效": {
-  "count": 1,
+  "count": 2,
   "files": [
+   "core/plugins/rss/assist.py",
    "core/plugins/rss/engine.py"
   ]
  },
@@ -9306,6 +9397,12 @@
   "count": 1,
   "files": [
    "core/plugins/rss/parser.py"
+  ]
+ },
+ "无法识别追踪条件，请使用结构化条件或更明确的说法": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
   ]
  },
  "无法读取 error.log，跳过": {
@@ -10447,7 +10544,7 @@
   ]
  },
  "未知": {
-  "count": 15,
+  "count": 16,
   "files": [
    "ui/main_window_monitor.py",
    "ui/main_window_tools.py",
@@ -10459,6 +10556,7 @@
    "core/php_manager.py",
    "core/redis_manager.py",
    "core/tuning.py",
+   "core/plugins/rss/assist.py",
    "cli_app/cmd_core.py"
   ]
  },
@@ -10588,6 +10686,18 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "本地简报": {
+  "count": 1,
+  "files": [
+   "ui/plugins/rss_panel.py"
+  ]
+ },
+ "本地证据中没有找到与该问题直接相关的内容。": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
   ]
  },
  "本地调试上传（含 nginx client_max_body_size 需同步调大）": {
@@ -13977,6 +14087,12 @@
   "count": 2,
   "files": [
    "ui/db_editor.py"
+  ]
+ },
+ "请输入追踪条件描述": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/assist.py"
   ]
  },
  "请选择一个版本": {

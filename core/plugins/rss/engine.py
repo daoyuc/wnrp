@@ -257,6 +257,7 @@ def recompute_event(db, event_id, now=None):
         'feed_title': r['feed_title'] or r['source_title'] or r['feed_url'],
         'feed_url': r['feed_url'], 'official': bool(r['official']),
         'version': r['version'], 'stage': r['stage'],
+        'snippet': ' '.join((r['body'] or '').split())[:280],
     } for r in rows]
     material = {
         'software': software, 'version': version, 'stage': stage,
