@@ -106,7 +106,15 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
 );
-PRAGMA user_version=3;
+CREATE TABLE IF NOT EXISTS filters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    include_text TEXT NOT NULL,
+    exclude_text TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+);
+PRAGMA user_version=4;
 """
 
 _FTS = """
@@ -157,7 +165,7 @@ def connect(path: Path, write=False):
             old_version = _version(probe)
         finally:
             probe.close()
-        if old_version in (1, 2):
+        if old_version in (1, 2, 3):
             uri = path.absolute().as_uri() + '?mode=rw'
     db = sqlite3.connect(uri, uri=uri.startswith('file:'))
     try:
@@ -166,19 +174,23 @@ def connect(path: Path, write=False):
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         version = _version(db)
+        old_version = version
         if version == 0 and (write or not exists):
             db.executescript('BEGIN IMMEDIATE;\n' + _SCHEMA + 'COMMIT;')
             _ensure_fts(db)
-            version = 3
-        elif version in (1, 2):
+            version = 4
+        elif version in (1, 2, 3):
             db.executescript('BEGIN IMMEDIATE;\n' + _SCHEMA + 'COMMIT;')
             if version == 1:
                 from .engine import rebuild
                 with db:
                     rebuild(db)
-            _ensure_fts(db)
-            version = 3
-        elif version == 3:
+            if old_version in (1, 2) or not db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' "
+                    "AND name='article_fts'").fetchone():
+                _ensure_fts(db)
+            version = 4
+        elif version == 4:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
                               "AND name='article_fts'").fetchone():
                 _ensure_fts(db)

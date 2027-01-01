@@ -3500,7 +3500,7 @@
   ]
  },
  "共 {n} 条": {
-  "count": 7,
+  "count": 8,
   "files": [
    "ui/run_log_panel.py",
    "cli_app/cmd_rss.py"
@@ -7967,6 +7967,30 @@
   "count": 2,
   "files": [
    "ui/plugins/port_scan_panel.py"
+  ]
+ },
+ "归档内容不完整": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "归档只能导入到空库，避免覆盖现有数据": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "归档文件不存在或超过 64 MiB": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
+ "归档格式无效": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/service.py"
   ]
  },
  "当前 HTTPS：{state}": {
@@ -13360,6 +13384,12 @@
    "ui/plugins/site_guard_panel.py"
   ]
  },
+ "规则名称和包含关键词不能为空": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
+  ]
+ },
  "视图": {
   "count": 3,
   "files": [
@@ -14099,6 +14129,12 @@
   "count": 3,
   "files": [
    "ui/download_dialog.py"
+  ]
+ },
+ "请选择新的 .json 归档文件，不覆盖已有文件。": {
+  "count": 2,
+  "files": [
+   "core/plugins/rss/service.py"
   ]
  },
  "请选择新的 .opml 文件，不覆盖已有文件。": {
@@ -15365,6 +15401,12 @@
   "count": 1,
   "files": [
    "core/tuning.py"
+  ]
+ },
+ "静音规则不存在：{id}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
   ]
  },
  "非 HTTPS 站点，跳过证书检查": {

@@ -128,5 +128,12 @@
   "无法识别追踪条件，请使用结构化条件或更明确的说法": "Could not recognize the watch condition. Use a structured condition or clearer wording.",
   "本地简报": "Local brief",
   "本地证据中没有找到与该问题直接相关的内容。": "No local evidence directly answers this question.",
-  "请输入追踪条件描述": "Enter a watch condition description"
+  "请输入追踪条件描述": "Enter a watch condition description",
+  "归档内容不完整": "Archive content is incomplete",
+  "归档只能导入到空库，避免覆盖现有数据": "Archives can only be imported into an empty library to avoid overwriting data",
+  "归档文件不存在或超过 64 MiB": "Archive file is missing or exceeds 64 MiB",
+  "归档格式无效": "Invalid archive format",
+  "规则名称和包含关键词不能为空": "Rule name and include keywords are required",
+  "请选择新的 .json 归档文件，不覆盖已有文件。": "Choose a new .json archive file. Existing files cannot be overwritten.",
+  "静音规则不存在：{id}": "Mute rule not found: {id}"
 }

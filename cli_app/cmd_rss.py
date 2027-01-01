@@ -50,7 +50,8 @@ def cmd_show(a, r: Result) -> Result:
 
 
 def cmd_events(a, r: Result) -> Result:
-    events = _reader().events(include_unchanged=not a.changed)
+    events = _reader().events(include_unchanged=not a.changed,
+                              include_muted=getattr(a, 'include_muted', False))
     r.data = {'events': events, 'count': len(events)}
     r.say(t("共 {n} 条", n=len(events)))
     for event in events:
@@ -139,6 +140,16 @@ def cmd_review(a, r: Result) -> Result:
     return r
 
 
+def cmd_filters(a, r: Result) -> Result:
+    rows = _reader().filters()
+    r.data = {'filters': rows, 'count': len(rows)}
+    r.say(t("共 {n} 条", n=len(rows)))
+    for row in rows:
+        r.say(_text(f"#{row['id']} {row['name']} include={row['include_text']} "
+                    f"exclude={row['exclude_text']}"))
+    return r
+
+
 def cmd_brief(a, r: Result) -> Result:
     data = _reader().brief(a.event, question=a.question, use_ai=a.ai)
     r.data = {'brief': data}
@@ -162,7 +173,7 @@ def cmd_projects(a, r: Result) -> Result:
 
 
 def cmd_write(a, r: Result) -> Result:
-    if a.action in ('remove', 'unwatch', 'unbookmark') and not a.dry_run and not a.yes:
+    if a.action in ('remove', 'unwatch', 'unbookmark', 'filter-remove') and not a.dry_run and not a.yes:
         return r.fail(t("删除需要 --yes"))
     reader = _reader()
     if a.action == 'add':
@@ -192,6 +203,14 @@ def cmd_write(a, r: Result) -> Result:
         data = reader.bookmark(a.event, note=a.note, dry_run=a.dry_run)
     elif a.action == 'unbookmark':
         data = reader.unbookmark(a.event, dry_run=a.dry_run)
+    elif a.action == 'filter-add':
+        data = reader.add_filter(a.name, a.include, exclude_text=a.exclude, dry_run=a.dry_run)
+    elif a.action == 'filter-remove':
+        data = reader.remove_filter(a.id, dry_run=a.dry_run)
+    elif a.action == 'archive-export':
+        data = reader.export_archive(a.file, dry_run=a.dry_run)
+    elif a.action == 'archive-import':
+        data = reader.import_archive(a.file, dry_run=a.dry_run)
     elif a.action == 'import':
         data = reader.import_opml(a.file, dry_run=a.dry_run)
     elif a.action == 'export':
@@ -271,6 +290,7 @@ def register(sub) -> None:
 
     p = _leaf(actions, 'events', cmd_events, 'rss.events', '列出本地事件与增量状态')
     p.add_argument('--changed', action='store_true', help='只列有新变化或已触发追踪的事件')
+    p.add_argument('--include-muted', action='store_true', help='包含被静音规则匹配的事件')
     p = _leaf(actions, 'changes', cmd_changes, 'rss.changes', '查看事件证据、快照与推荐原因')
     p.add_argument('--event', type=_positive, required=True, help='事件 ID')
     p = _leaf(actions, 'today', cmd_today, 'rss.today', '按时间预算返回今日精选')
@@ -312,3 +332,15 @@ def register(sub) -> None:
     p = _leaf(actions, 'review', cmd_review, 'rss.review', '查看最近一段时间的阅读回顾')
     p.add_argument('--days', type=_positive, default=7, help='回顾天数（1 至 365）')
     p = _leaf(actions, 'projects', cmd_projects, 'rss.projects', '列出已授权并解析的项目依赖')
+    p = _leaf(actions, 'filters', cmd_filters, 'rss.filters', '列出自定义静音规则')
+    p = write('filter-add', '添加自定义静音规则（包含/排除关键词）')
+    p.add_argument('--name', required=True, help='规则名称')
+    p.add_argument('--include', required=True, help='包含关键词（逗号分隔，需全部匹配）')
+    p.add_argument('--exclude', default='', help='排除关键词（逗号分隔，任一命中即不静音）')
+    p = write('filter-remove', '删除静音规则（执行需 --yes）')
+    p.add_argument('--id', type=_positive, required=True, help='规则 ID')
+    p.add_argument('--yes', action='store_true', help='确认删除静音规则')
+    p = write('archive-export', '导出完整本地归档到新 JSON 文件')
+    p.add_argument('--file', required=True, help='尚不存在的 .json 文件路径')
+    p = write('archive-import', '从 JSON 归档恢复到空库')
+    p.add_argument('--file', required=True, help='归档 .json 文件路径')

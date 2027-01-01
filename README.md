@@ -117,6 +117,11 @@ SSH 管理使用 `paramiko`，讯脉刷新使用 `feedparser`。源码运行 `py
 - 自然语言追踪：`python cli.py rss watch-natural --event 1 --text "等正式版再告诉我" --dry-run --json`，支持正式版、指定版本、指定来源确认、原文修订、实质变化、若干天后或指定日期提醒。
 - 可选 AI 默认关闭。配置 `config.json` 的 `settings.plugin_settings.rss.ai`：`{"enabled": true, "endpoint": "http://127.0.0.1:11434/v1/chat/completions", "model": "本地模型名", "timeout": 20}`，API 密钥只通过环境变量 `PHPVM_RSS_AI_KEY` 提供，不写入配置文件。仅在显式执行 `rss brief --event 1 --ai` 时联网；调用失败不会影响本地简报，插件其他功能完全不依赖 AI。
 
+### 静音规则与完整归档
+
+- 静音规则：`rss filter-add --name "不看促销" --include "促销,优惠" --exclude "官方" --dry-run --json` 添加；包含关键词需全部命中、任一排除关键词命中则不静音，匹配的事件会从今日精选、事件列表和环境相关视图中隐藏（`rss events --include-muted` 仍可查看）。`rss filters --json` 查看，`rss filter-remove --id 1 --yes` 删除。
+- 完整归档：`rss archive-export --file backup.json --json` 导出订阅、文章、事件、快照、追踪、反馈、收藏与规则到新文件（不覆盖已有文件）；`rss archive-import --file backup.json --json` 仅允许恢复到空库，先 `--dry-run` 预览。归档包含阅读状态和私有订阅地址，请按敏感数据保管。
+
 - OPML 导入跳过重复和无效地址，嵌套分组以 ` / ` 连接；导出只新建 `.opml`，不包含文章或阅读进度。分享前检查订阅地址中的私有参数。
 - 修改地址用于同一来源迁移，会保留旧文章并重置 HTTP 缓存标记。更换为无关来源请新增订阅。停用保留缓存，删除订阅会同时删除该源文章。
 - 网络异常不会清空已有缓存。每个来源最多接收 4 MiB，需公网 HTTP(S) 地址，暂不支持登录、内网或必须压缩传输的订阅源。

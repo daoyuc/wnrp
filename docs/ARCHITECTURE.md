@@ -137,7 +137,7 @@ CLI 返回 `data.error`，不影响其余页面（边界见 [ADR 23](DECISIONS.m
 
 | 文件 / 位置 | 内容 | 谁写 | 备注 |
 |---|---|---|---|
-| `plugins/rss/rss.db` | 订阅、条件请求标记、错误、文章与修订、事件、快照、已了解状态、追踪规则、反馈、收藏及可选 FTS5 索引 | `core/plugins/rss/service.py`、`store.py`、`engine.py`、`context.py`、`assist.py`、`ai.py` | 仅实际写入建库；旧版库打开时自动迁移（v3 增加反馈/收藏/FTS5），FTS5 不可用时回退 LIKE；面板可见时按 `interval_minutes` 节流，最多 4 个并发采集任务，逐源事务提交，版本号拦截过期响应；事件归组、简报、自然语言条件和推荐为本地规则，项目依赖仅读授权目录的 `composer.json`，无守护进程、不自动修改环境；可选 AI 仅在显式调用且配置后联网，密钥只读 `PHPVM_RSS_AI_KEY` |
+| `plugins/rss/rss.db` | 订阅、条件请求标记、错误、文章与修订、事件、快照、已了解状态、追踪规则、反馈、收藏、静音规则及可选 FTS5 索引 | `core/plugins/rss/service.py`、`store.py`、`engine.py`、`context.py`、`assist.py`、`ai.py` | 仅实际写入建库；旧版库打开时自动迁移（v4 增加静音规则，v3 增加反馈/收藏/FTS5），FTS5 不可用时回退 LIKE；面板可见时按 `interval_minutes` 节流，最多 4 个并发采集任务，逐源事务提交，版本号拦截过期响应；事件归组、简报、自然语言条件和推荐为本地规则，项目依赖仅读授权目录的 `composer.json`，归档仅导出到新 JSON 且只允许恢复到空库；无守护进程、不自动修改环境；可选 AI 仅在显式调用且配置后联网，密钥只读 `PHPVM_RSS_AI_KEY` |
 | `config.json` | 端口映射 `ports` + 设置 `settings`（语言、主题、模块开关、自启动范围…） | `core/config.py` | 包目录可写时就在仓库根；只读安装态自动改用 `~/.phpvm`（`core/app_paths.py`） |
 | `run_log.log` / `.1` | phpvm 自身运行轨迹（启停结果、异常、环境快照） | `core/run_log.py` | 内存保留最近 2000 条；`PHPVM_RUN_LOG=0` 可整体关闭 |
 | `recover_history.json` | 自愈决策历史（判定与结果） | `core/recover_history.py` | GUI「崩溃详情 → 自愈历史」可查 |

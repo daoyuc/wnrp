@@ -240,6 +240,31 @@ class RssCliTest(unittest.TestCase):
         self.assertEqual(self.run_cli('watches')['count'], 1)
         self.run_cli('brief', *args, '--ai', code=1)
 
+    def test_phase5_filters_and_archive(self):
+        self.parse.return_value = {'title': 'PHP', 'articles': [{
+            'uid': 'one', 'title': 'PHP 8.5.0 Released!', 'link': 'https://www.php.net/1',
+            'body': 'body', 'published': 100,
+        }]}
+        self.run_cli('add', '--url', URL, '--title', 'PHP')
+        self.run_cli('refresh')
+        self.assertEqual(self.run_cli('filters')['count'], 0)
+        self.run_cli('filter-add', '--name', 'No PHP', '--include', 'php', '--dry-run')
+        self.assertEqual(self.run_cli('filters')['count'], 0)
+        rule = self.run_cli('filter-add', '--name', 'No PHP', '--include', 'php')
+        self.assertEqual(self.run_cli('events')['count'], 0)
+        self.assertEqual(self.run_cli('events', '--include-muted')['count'], 1)
+        self.run_cli('filter-remove', '--id', str(rule['id']), code=1)
+        self.run_cli('filter-remove', '--id', str(rule['id']), '--dry-run')
+        self.run_cli('filter-remove', '--id', str(rule['id']), '--yes')
+        self.assertEqual(self.run_cli('filters')['count'], 0)
+        path = self.root / 'archive.json'
+        self.run_cli('archive-export', '--file', str(path), '--dry-run')
+        self.assertFalse(path.exists())
+        exported = self.run_cli('archive-export', '--file', str(path))
+        self.assertEqual(exported['counts']['feeds'], 1)
+        self.run_cli('archive-export', '--file', str(path), code=1)
+        self.run_cli('archive-import', '--file', str(path), code=1)
+
     def test_usage_errors_exit_two(self):
         for args in (['add'], ['remove', '--yes'], ['remove', '--feed', '1', '--y'],
                      ['show', '--id', '0'], ['refresh', '--feed', '-1'],
@@ -249,7 +274,9 @@ class RssCliTest(unittest.TestCase):
                      ['unwatch', '--id', '0'], ['today', '--minutes', '0'],
                      ['feedback', '--event', '1', '--action', 'bad'],
                      ['bookmark', '--event', '0'], ['revisions', '--article', '0'],
-                     ['review', '--days', '0'], ['brief', '--event', '0']):
+                     ['review', '--days', '0'], ['brief', '--event', '0'],
+                     ['filter-add', '--name', 'x'], ['filter-remove', '--id', '0'],
+                     ['archive-export'], ['archive-import']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     self.parser.parse_args(['rss', *args])

@@ -39,7 +39,7 @@
 
 | 能力 | UI 入口 | core 落点 | 持久化 / 副作用 | 关键约束 |
 |---|---|---|---|---|
-| 讯脉 · RSS（`rss`） | `ui/plugins/rss_panel.py` | `core/plugins/rss/service.py`、`store.py`、`engine.py`、`context.py`、`assist.py`、`ai.py`、`fetcher.py`、`parser.py`、`opml.py` | `plugins/rss/rss.db`、用户选择的新 OPML 文件 | 仅刷新联网；事件归组、增量快照、条件追踪、时间预算、反馈排序、FTS5 搜索、收藏、本地简报与只读项目依赖关联均在本地计算；可选 AI 默认关闭，仅显式调用时联网；无守护进程，不自动修改环境 |
+| 讯脉 · RSS（`rss`） | `ui/plugins/rss_panel.py` | `core/plugins/rss/service.py`、`store.py`、`engine.py`、`context.py`、`assist.py`、`ai.py`、`fetcher.py`、`parser.py`、`opml.py` | `plugins/rss/rss.db`、用户选择的新 OPML / JSON 归档文件 | 仅刷新联网；事件归组、增量快照、条件追踪、时间预算、反馈排序、FTS5 搜索、收藏、本地简报、静音规则与只读项目依赖关联均在本地计算；归档只写新 JSON 且只导入空库；可选 AI 默认关闭，仅显式调用时联网；无守护进程，不自动修改环境 |
 | PHP 版本扫描与启停 | `ui/php_panel.py` | `php_manager.py`、`process_utils.py` | `config.json → ports` | 按端口 + PID + 命令行三重校验，不误杀其它版本；posix 下按 `settings.php_workers`（默认 4）注入 `PHP_FCGI_CHILDREN` fork 多个 worker、同端口并发处理，停止时按轮清理被补 fork 的进程（ADR 41）；Windows 版 php-cgi 不能 fork，恒为单进程 |
 | php.ini 查看 / 编辑 / 初始化 | `ui/php_panel.py`、`ui/dialogs.py` | `ini_editor.py`、`php_manager.ini_target/init_ini` | `<版本目录>/php.ini` + `.bak` | CLI 与 FastCGI 共用同一份 `php.ini`（`php-web.ini` 已废弃） |
 | PHP 扩展启停 / 在线安装 | `ui/extension_dialog.py` | `php_extension.py`、`php_downloader.py` | ini 写回 + `.bak` | PECL / xdebug.org 按「主版本 + NTS/TS + 编译器 + 架构」匹配；下载复用 `php_downloader`（并行分块 / 断点续传 / 有界重试），对话框有进度条 + 速度，关闭窗口即中断下载 |

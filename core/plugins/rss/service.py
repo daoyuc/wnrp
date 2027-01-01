@@ -1,5 +1,6 @@
 """RSS 面板和 CLI 共用的同步服务。采集并发、落库串行，每个来源独立提交。"""
 import json
+import os
 import re
 import sqlite3
 import time
@@ -7,6 +8,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from ... import app_paths
+from ...file_backup import set_secret_permissions
 from ...i18n import t
 from . import ai, assist, engine, fetcher, opml, parser
 from .context import ai_settings, local_context, match_event
@@ -282,7 +284,7 @@ class Reader:
             block[row['action']] = block.get(row['action'], 0) + 1
         return result
 
-    def _view(self, db, row, context, now, interests=None, feedback_map=None):
+    def _view(self, db, row, context, now, interests=None, feedback_map=None, filters=None):
         state = json.loads(row['state_json'] or '{}')
         known = self._known(db, row['id'])
         change = engine.delta(state, known)
@@ -290,6 +292,7 @@ class Reader:
         watch_triggered = any(r['status'] == 'triggered' for r in rules)
         env_reasons = match_event(state, context)
         feedback = (feedback_map or {}).get(self._topic(row))
+        matched_filters = self._matches_filters(row, state, filters or [])
         score, reasons = engine.reasons_for(
             state, change, env_reasons, watch_triggered, interests, now, feedback)
         return {
@@ -302,16 +305,45 @@ class Reader:
             'known': change['known'], 'changed': change['changed'], 'new_articles': change['new_articles'],
             'delta': change, 'watch_triggered': watch_triggered, 'watches': rules,
             'env_reasons': env_reasons, 'score': score, 'reasons': reasons,
+            'matched_filters': matched_filters, 'muted': bool(matched_filters),
             'estimated_seconds': engine.estimate_seconds(state),
         }
 
-    def events(self, include_unchanged=True, context=None, now=None):
+    def _filter_rules(self, db):
+        return [dict(row) for row in db.execute(
+            'SELECT id,name,include_text,exclude_text,created_at FROM filters '
+            'WHERE enabled=1 ORDER BY id')]
+
+    def _matches_filters(self, row, state, rules):
+        if not rules:
+            return []
+        haystack = ' '.join([
+            str(row['title'] or ''), str(row['software'] or ''),
+            *[str(item.get('title') or '') for item in state.get('evidence', [])],
+            *[str(item.get('snippet') or '') for item in state.get('evidence', [])],
+        ]).lower()
+        matched = []
+        for rule in rules:
+            includes = [part.strip().lower() for part in
+                        re.split(r'[,，]', rule.get('include_text') or '') if part.strip()]
+            excludes = [part.strip().lower() for part in
+                        re.split(r'[,，]', rule.get('exclude_text') or '') if part.strip()]
+            if includes and all(part in haystack for part in includes) and not any(
+                    part in haystack for part in excludes):
+                matched.append(rule['name'])
+        return matched
+
+    def events(self, include_unchanged=True, context=None, now=None, include_muted=False):
         now = int(time.time()) if now is None else int(now)
         context = self._context(context)
         with connect(self.path) as db:
             rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
             feedback_map = self._feedback_map(db)
-            views = [self._view(db, row, context, now, feedback_map=feedback_map) for row in rows]
+            filters = self._filter_rules(db)
+            views = [self._view(db, row, context, now, feedback_map=feedback_map,
+                                filters=filters) for row in rows]
+        if not include_muted:
+            views = [v for v in views if not v['muted']]
         if not include_unchanged:
             views = [v for v in views if v['changed'] or v['watch_triggered']]
         views.sort(key=lambda v: (v['watch_triggered'], v['changed'], v['score'],
@@ -325,7 +357,8 @@ class Reader:
             row = db.execute('SELECT * FROM events WHERE id=?', (event_id,)).fetchone()
             if row is None:
                 raise ValueError(t('事件不存在：{id}', id=event_id))
-            view = self._view(db, row, context, now, feedback_map=self._feedback_map(db))
+            view = self._view(db, row, context, now, feedback_map=self._feedback_map(db),
+                              filters=self._filter_rules(db))
             state = json.loads(row['state_json'] or '{}')
             known = self._known(db, event_id)
             snapshots = [{'id': s['id'], 'fingerprint': s['fingerprint'],
@@ -428,8 +461,10 @@ class Reader:
         with connect(self.path) as db:
             rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
             feedback_map = self._feedback_map(db)
-            views = [self._view(db, row, context, now, interests, feedback_map) for row in rows]
-        candidates = [v for v in views if v['changed'] or v['watch_triggered']]
+            filters = self._filter_rules(db)
+            views = [self._view(db, row, context, now, interests, feedback_map,
+                                filters=filters) for row in rows]
+        candidates = [v for v in views if (v['changed'] or v['watch_triggered']) and not v['muted']]
         candidates.sort(key=lambda v: (-v['score'], -v['latest_published'], -v['id']))
         budget = minutes * 60
         selected, used = [], 0
@@ -451,8 +486,10 @@ class Reader:
         with connect(self.path) as db:
             rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
             feedback_map = self._feedback_map(db)
-            views = [self._view(db, row, context, now, feedback_map=feedback_map) for row in rows]
-        views = [v for v in views if v['env_reasons']]
+            filters = self._filter_rules(db)
+            views = [self._view(db, row, context, now, feedback_map=feedback_map,
+                                filters=filters) for row in rows]
+        views = [v for v in views if v['env_reasons'] and not v['muted']]
         if not include_unchanged:
             views = [v for v in views if v['changed'] or v['watch_triggered']]
         views.sort(key=lambda v: (v['score'], v['latest_published'], v['id']), reverse=True)
@@ -509,9 +546,11 @@ class Reader:
                                  FROM bookmarks b JOIN events e ON e.id=b.event_id
                                  ORDER BY b.updated_at DESC, e.id DESC''').fetchall()
             feedback_map = self._feedback_map(db)
+            filters = self._filter_rules(db)
             views = []
             for row in rows:
-                view = self._view(db, row, context, now, feedback_map=feedback_map)
+                view = self._view(db, row, context, now, feedback_map=feedback_map,
+                                  filters=filters)
                 view['bookmark_note'] = row['note']
                 view['bookmarked_at'] = row['bookmarked_at']
                 view['bookmark_updated_at'] = row['bookmark_updated_at']
@@ -560,8 +599,10 @@ class Reader:
         with connect(self.path) as db:
             rows = db.execute('SELECT * FROM events ORDER BY latest_published DESC,id DESC').fetchall()
             feedback_map = self._feedback_map(db)
-            views = [self._view(db, row, context, now, feedback_map=feedback_map) for row in rows]
-            in_window = [v for v in views if (v['latest_published'] or 0) >= since]
+            filters = self._filter_rules(db)
+            views = [self._view(db, row, context, now, feedback_map=feedback_map,
+                                filters=filters) for row in rows]
+            in_window = [v for v in views if (v['latest_published'] or 0) >= since and not v['muted']]
             active = [v for v in in_window if v['changed'] or v['watch_triggered']]
             active.sort(key=lambda v: (v['score'], v['latest_published'], v['id']), reverse=True)
             acknowledged = db.execute(
@@ -580,3 +621,117 @@ class Reader:
             'feedback_more': feedback.get('more', 0), 'feedback_less': feedback.get('less', 0),
             'events': active[:20],
         }
+
+    # ------------------------------------------------------------------ #
+    # 阶段 5：自定义静音规则与归档迁移
+    # ------------------------------------------------------------------ #
+    def filters(self):
+        with connect(self.path) as db:
+            return [dict(row) for row in db.execute(
+                'SELECT id,name,include_text,exclude_text,enabled,created_at '
+                'FROM filters ORDER BY id')]
+
+    def add_filter(self, name, include_text, exclude_text='', dry_run=False, now=None):
+        now = int(time.time()) if now is None else int(now)
+        name = str(name or '').strip()
+        include_text = str(include_text or '').strip()
+        exclude_text = str(exclude_text or '').strip()
+        if not name or not include_text:
+            raise ValueError(t('规则名称和包含关键词不能为空'))
+        with connect(self.path, not dry_run) as db:
+            filter_id = None
+            if not dry_run:
+                filter_id = db.execute(
+                    'INSERT INTO filters(name,include_text,exclude_text,enabled,created_at) '
+                    'VALUES(?,?,?,1,?)', (name, include_text, exclude_text, now)).lastrowid
+        return {'id': filter_id, 'name': name, 'include_text': include_text,
+                'exclude_text': exclude_text, 'enabled': True, 'dry_run': dry_run}
+
+    def remove_filter(self, filter_id, dry_run=False):
+        with connect(self.path, not dry_run) as db:
+            row = db.execute('SELECT * FROM filters WHERE id=?', (filter_id,)).fetchone()
+            if row is None:
+                raise ValueError(t('静音规则不存在：{id}', id=filter_id))
+            if not dry_run:
+                db.execute('DELETE FROM filters WHERE id=?', (filter_id,))
+        return {'id': filter_id, 'name': row['name'], 'dry_run': dry_run}
+
+    _ARCHIVE_TABLES = (
+        ('feeds', 'id,url,title,source_title,group_name,enabled,etag,modified,'
+                  'last_checked,last_error,revision'),
+        ('articles', 'id,feed_id,uid,title,link,body,published,is_read'),
+        ('article_versions', 'id,article_id,fingerprint,title,body,captured_at'),
+        ('events', 'id,event_key,software,version,stage,stage_rank,title,state_json,'
+                   'fingerprint,created_at,updated_at,latest_published'),
+        ('event_articles', 'event_id,article_id,software,version,stage,stage_rank,official'),
+        ('event_snapshots', 'id,event_id,fingerprint,state_json,created_at'),
+        ('event_states', 'event_id,fingerprint,state_json,known_at'),
+        ('watch_rules', 'id,event_id,condition,value,status,baseline_json,'
+                        'created_at,triggered_at,checked_at'),
+        ('feedback', 'event_id,action,topic,created_at'),
+        ('bookmarks', 'event_id,note,created_at,updated_at'),
+        ('filters', 'id,name,include_text,exclude_text,enabled,created_at'),
+    )
+
+    def export_archive(self, path, dry_run=False, now=None):
+        target = Path(path)
+        if target.suffix.lower() != '.json' or not target.parent.is_dir():
+            raise ValueError(t('请选择新的 .json 归档文件，不覆盖已有文件。'))
+        if os.path.lexists(target):
+            raise FileExistsError(t('请选择新的 .json 归档文件，不覆盖已有文件。'))
+        now = int(time.time()) if now is None else int(now)
+        tables, counts = {}, {}
+        with connect(self.path) as db:
+            for table, columns in self._ARCHIVE_TABLES:
+                rows = [dict(row) for row in db.execute(
+                    f'SELECT {columns} FROM {table}')]
+                tables[table] = rows
+                counts[table] = len(rows)
+        payload = {'format': 'signal-rss-archive', 'version': 1,
+                   'exported_at': now, 'tables': tables}
+        if not dry_run:
+            with target.open('x', encoding='utf-8') as dest:
+                set_secret_permissions(str(target))
+                json.dump(payload, dest, ensure_ascii=False, indent=2)
+        return {'path': str(target), 'counts': counts, 'dry_run': dry_run}
+
+    def import_archive(self, path, dry_run=False):
+        target = Path(path)
+        if not target.is_file() or target.stat().st_size > 64 * 1024 * 1024:
+            raise ValueError(t('归档文件不存在或超过 64 MiB'))
+        try:
+            raw = json.loads(target.read_text(encoding='utf-8'))
+        except (OSError, ValueError, TypeError):
+            raise ValueError(t('归档格式无效')) from None
+        if (not isinstance(raw, dict) or raw.get('format') != 'signal-rss-archive'
+                or raw.get('version') != 1 or not isinstance(raw.get('tables'), dict)):
+            raise ValueError(t('归档格式无效'))
+        tables = raw['tables']
+        rows_by_table = {}
+        counts = {}
+        for table, columns in self._ARCHIVE_TABLES:
+            names = [name.strip() for name in columns.split(',')]
+            rows = tables.get(table, [])
+            if not isinstance(rows, list):
+                raise ValueError(t('归档内容不完整'))
+            for row in rows:
+                if not isinstance(row, dict) or any(name not in row for name in names):
+                    raise ValueError(t('归档内容不完整'))
+            rows_by_table[table] = (names, rows)
+            counts[table] = len(rows)
+        with connect(self.path, not dry_run) as db:
+            for table, _ in self._ARCHIVE_TABLES:
+                if db.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
+                    raise ValueError(t('归档只能导入到空库，避免覆盖现有数据'))
+            if dry_run:
+                return {'path': str(target), 'counts': counts, 'dry_run': True}
+            for table, (names, rows) in rows_by_table.items():
+                if not rows:
+                    continue
+                sql = (f"INSERT INTO {table} ({','.join(names)}) "
+                       f"VALUES ({','.join('?' for _ in names)})")
+                db.executemany(sql, [[row[name] for name in names] for row in rows])
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                          "AND name='article_fts'").fetchone():
+                db.execute("INSERT INTO article_fts(article_fts) VALUES('rebuild')")
+        return {'path': str(target), 'counts': counts, 'dry_run': False}
