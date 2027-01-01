@@ -320,3 +320,33 @@ class RssPanelTest(unittest.TestCase):
         p._switch_view()
         self.finish()
         self.assertEqual(p._view_code, 'all')
+        self.assertFalse(p._ack_btn.winfo_manager())
+
+    def test_event_buttons_available_after_selecting_even_if_detail_fails(self):
+        p = self.panel
+        event = {
+            'id': 9, 'title': 'PHP 8.5.0', 'software': 'PHP', 'version': '8.5.0',
+            'stage': 'stable', 'stage_label': t('正式版'), 'stage_rank': 4,
+            'official_confirmed': True, 'article_count': 1, 'source_count': 1,
+            'latest_published': 1700000000, 'revisions': 0, 'known': False,
+            'changed': True, 'new_articles': 1,
+            'delta': {'known': False, 'changed': True, 'new_event': True, 'material': True,
+                      'new_articles': 1, 'new_article_ids': [1],
+                      'changes': [{'field': 'new_event', 'from': None, 'to': 'PHP 8.5.0'}]},
+            'watch_triggered': False, 'watches': [], 'env_reasons': [],
+            'score': 30, 'reasons': [], 'estimated_seconds': 30,
+        }
+        self.reader.events = mock.Mock(return_value=[event])
+        self.reader.changes = mock.Mock(side_effect=RuntimeError('detail failed'))
+        p._view_var.set(t('事件追踪'))
+        p._switch_view()
+        self.finish()
+        self.assertEqual(p._items.get_children(), ('e9',))
+        p._items.selection_set('e9')
+        p._select_article()
+        self.finish()
+        self.assertEqual(p._event_id, 9)
+        for button in p._event_buttons:
+            self.assertTrue(button.winfo_manager())
+            self.assertFalse(button.instate(['disabled']))
+        self.assertIn('detail failed', p._status.get())

@@ -232,6 +232,8 @@ class RssPanel(ttk.Frame):
         for button in (*bar.buttons, self._mark_btn, self._open_btn, self._ack_btn, self._watch_btn,
                        self._bookmark_btn, self._more_btn, self._less_btn):
             button.configure(width=0)
+        self._event_buttons = [self._ack_btn, self._watch_btn, self._bookmark_btn,
+                               self._more_btn, self._less_btn]
         self._body = tk.Text(bottom, wrap='word', height=5, width=1, relief='flat',
                              padx=theme.PAD_LG, pady=theme.PAD_MD, spacing2=3,
                              font=theme.font(theme.FS_SECTION), state='disabled')
@@ -267,17 +269,21 @@ class RssPanel(ttk.Frame):
         w.set_busy([self._refresh_btn], busy or bool(feed and not feed['enabled']))
         if event_mode:
             w.set_busy([self._prev, self._next], True)
+            for button in self._event_buttons:
+                if not button.winfo_manager():
+                    button.pack(side='right', padx=theme.PAD_XS)
             detail = self._event_detail or {}
             w.set_busy([self._mark_btn], True)
-            w.set_busy([self._ack_btn, self._watch_btn, self._bookmark_btn,
-                        self._more_btn, self._less_btn], busy or loading or not detail)
+            has_event = bool(self._event_id)
+            w.set_busy(self._event_buttons, busy or loading or not has_event)
             self._bookmark_btn.configure(text=t('取消收藏') if detail.get('bookmarked') else t('收藏'))
             link = next((e.get('link') for e in detail.get('evidence', [])
                          if _web_link(e.get('link'))), '')
             w.set_busy([self._open_btn], 'open' in self._callbacks or not link)
             return
-        w.set_busy([self._ack_btn, self._watch_btn, self._bookmark_btn,
-                    self._more_btn, self._less_btn], True)
+        for button in self._event_buttons:
+            button.pack_forget()
+        w.set_busy(self._event_buttons, True)
         w.set_busy([self._prev], loading or not self._offset)
         w.set_busy([self._next], loading or not self._more)
         item = self._article or {}
@@ -470,6 +476,7 @@ class RssPanel(ttk.Frame):
                 event_id = int(selection[0][1:])
                 if event_id != self._event_id:
                     self._event_id = event_id
+                    self._event_detail = None
                     self._show(t('正在加载…'))
                     self._fetch_event(event_id)
             return
@@ -577,7 +584,9 @@ class RssPanel(ttk.Frame):
     def _watch(self):
         if self._view_code == 'all' or not self._event_id:
             return
-        values = self._ask(_watch_dialog, event=self._event_detail or {'title': ''})
+        event = self._event_detail or next(
+            (row for row in self._event_rows if row['id'] == self._event_id), {'title': ''})
+        values = self._ask(_watch_dialog, event=event)
         if values is not None:
             condition, value = values
             self._change(partial(self._reader.watch, self._event_id, condition, value),
