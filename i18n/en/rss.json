@@ -143,5 +143,6 @@
   "专题包格式无效": "Invalid topic bundle format",
   "专题名称不能为空": "Topic name is required",
   "专题名称已存在：{name}": "Topic name already exists: {name}",
-  "请选择新的 .json 专题包文件，不覆盖已有文件。": "Choose a new .json topic bundle file. Existing files cannot be overwritten."
+  "请选择新的 .json 专题包文件，不覆盖已有文件。": "Choose a new .json topic bundle file. Existing files cannot be overwritten.",
+  "未发现 RSS / Atom 订阅地址": "No RSS / Atom feed URL found"
 }

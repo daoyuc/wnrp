@@ -302,6 +302,15 @@ class RssCliTest(unittest.TestCase):
         self.run_cli('topic-delete', '--id', str(topic['id']), '--yes')
         self.assertEqual(self.run_cli('topics')['count'], 0)
 
+    def test_phase8_discover(self):
+        self.fetch.return_value = {
+            'status': 200, 'url': 'https://example.org/blog/', 'content_type': 'text/html',
+            'body': b'<link rel="alternate" type="application/rss+xml" href="/feed.xml">',
+        }
+        data = self.run_cli('discover', '--url', 'https://example.org/blog/')
+        self.assertEqual(data['count'], 1)
+        self.assertEqual(data['candidates'][0]['url'], 'https://example.org/feed.xml')
+
     def test_usage_errors_exit_two(self):
         for args in (['add'], ['remove', '--yes'], ['remove', '--feed', '1', '--y'],
                      ['show', '--id', '0'], ['refresh', '--feed', '-1'],
@@ -315,7 +324,8 @@ class RssCliTest(unittest.TestCase):
                      ['filter-add', '--name', 'x'], ['filter-remove', '--id', '0'],
                      ['archive-export'], ['archive-import'], ['refresh', '--due-minutes', '-1'],
                      ['topic-create'], ['topic-add', '--topic', '1'],
-                     ['topic-export', '--topic', '0', '--file', 'x.json']):
+                     ['topic-export', '--topic', '0', '--file', 'x.json'],
+                     ['discover']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     self.parser.parse_args(['rss', *args])

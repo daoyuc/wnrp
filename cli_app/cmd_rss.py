@@ -158,6 +158,17 @@ def cmd_topic_events(a, r: Result) -> Result:
     return r
 
 
+def cmd_discover(a, r: Result) -> Result:
+    rows = _reader().discover(a.url)
+    r.data = {'candidates': rows, 'count': len(rows)}
+    if not rows:
+        r.say(t('未发现 RSS / Atom 订阅地址'))
+    for row in rows:
+        title = f" {row['title']}" if row.get('title') else ''
+        r.say(_text(f"{row['url']}  [{row['type']}]{title}"))
+    return r
+
+
 def cmd_filters(a, r: Result) -> Result:
     rows = _reader().filters()
     r.data = {'filters': rows, 'count': len(rows)}
@@ -294,6 +305,8 @@ def register(sub) -> None:
     p.add_argument('--url', required=True, help='RSS / Atom 订阅地址')
     p.add_argument('--title', default='', help='自定义标题')
     p.add_argument('--group', dest='group_name', default='', help='分组名称')
+    p = _leaf(actions, 'discover', cmd_discover, 'rss.discover', '从网页发现 RSS / Atom 订阅地址')
+    p.add_argument('--url', required=True, help='网站首页或订阅地址')
 
     p = write('update', '修改订阅源（至少指定一个字段）')
     p.add_argument('--feed', type=_positive, required=True, help='订阅源 ID')

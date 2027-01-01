@@ -10031,6 +10031,12 @@
    "ui/site_wizard.py"
   ]
  },
+ "未发现 RSS / Atom 订阅地址": {
+  "count": 1,
+  "files": [
+   "cli_app/cmd_rss.py"
+  ]
+ },
  "未发现 Redis 实例": {
   "count": 1,
   "files": [
@@ -13518,6 +13524,12 @@
   "count": 1,
   "files": [
    "core/plugins/rss/parser.py"
+  ]
+ },
+ "订阅源请求失败：HTTP {status}": {
+  "count": 1,
+  "files": [
+   "core/plugins/rss/service.py"
   ]
  },
  "认证失败：用户名或凭据不正确（{target}）": {

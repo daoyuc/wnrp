@@ -59,7 +59,7 @@
 | `project` | 项目级配置（.phpvm.json） | `apply` · `show` |
 | `redis` | Redis 管理 | `cmd` · `list` · `ping` · `restart` · `start` · `status` · `stop` |
 | `repos` | Git 工作区（只读 status / log） | `list` · `show` |
-| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `archive-export` · `archive-import` · `articles` · `bookmark` · `bookmarks` · `brief` · `changes` · `conditions` · `events` · `export` · `feedback` · `feeds` · `filter-add` · `filter-remove` · `filters` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `topic-add` · `topic-create` · `topic-delete` · `topic-events` · `topic-export` · `topic-import` · `topic-remove` · `topics` · `unbookmark` · `unwatch` · `update` · `watch` · `watch-natural` · `watches` |
+| `rss` | 讯脉：RSS / Atom 订阅与离线阅读 | `ack` · `add` · `archive-export` · `archive-import` · `articles` · `bookmark` · `bookmarks` · `brief` · `changes` · `conditions` · `discover` · `events` · `export` · `feedback` · `feeds` · `filter-add` · `filter-remove` · `filters` · `import` · `mark` · `projects` · `refresh` · `related` · `remove` · `review` · `revisions` · `show` · `today` · `topic-add` · `topic-create` · `topic-delete` · `topic-events` · `topic-export` · `topic-import` · `topic-remove` · `topics` · `unbookmark` · `unwatch` · `update` · `watch` · `watch-natural` · `watches` |
 | `schema` | 输出全部命令的自描述契约（供 AI 读取） | — |
 | `services` | 整套服务编排 | `start-all` · `stop-all` · `systemd-status` |
 | `site` | 站点（vhost）管理 | `create` · `disable` · `enable` · `list` · `php` · `pool-clear` · `pool-get` · `pool-set` · `pool-status` · `quota-clear` · `quota-disk-probe` · `quota-disk-status` · `quota-get` · `quota-hard-status` · `quota-list` · `quota-set` · `remove` · `render` · `secure` · `show` · `sync-port` · `unsecure` |
@@ -982,6 +982,12 @@
 ### `rss conditions` — 列出可用追踪条件
 
 （无参数）
+
+### `rss discover` — 从网页发现 RSS / Atom 订阅地址
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `--url` | 是 |  | 网站首页或订阅地址 |
 
 ### `rss events` — 列出本地事件与增量状态
 

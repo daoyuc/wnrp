@@ -10,7 +10,7 @@ from pathlib import Path
 from ... import app_paths
 from ...file_backup import set_secret_permissions
 from ...i18n import t
-from . import ai, assist, engine, fetcher, opml, parser
+from . import ai, assist, discover as discovery, engine, fetcher, opml, parser
 from .context import ai_settings, local_context, match_event
 from .store import connect
 
@@ -155,6 +155,15 @@ class Reader:
 
     def export_opml(self, path, dry_run=False):
         return opml.export(path, self.feeds(), dry_run)
+
+    def discover(self, url):
+        """只读发现网页声明的订阅地址；复用公开抓取边界，不写库。"""
+        normalized = fetcher.normalize_url(url)
+        response = fetcher.fetch(normalized)
+        if response.get('status') != 200:
+            raise ValueError(t('订阅源请求失败：HTTP {status}', status=response.get('status', 0)))
+        return discovery.discover(response.get('body', b''), response.get('url', normalized),
+                                  response.get('content_type', ''))
 
     def refresh(self, feed_id=None, dry_run=False, due_minutes=0):
         with connect(self.path) as db:
