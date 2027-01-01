@@ -74,6 +74,7 @@
 - **SPA 介面配對**：找出無 PHP 的靜態前端，看它是否和同專案 Laravel 配對，以及 vhost 有沒有把 `/api` 反向代理出去。只報告，不改設定。CLI 為 `spa report`（ADR 55）
 - **Git 工作區**：把本地專案的 Git 狀態彙總到一螢幕 —— 目前分支、未提交檔案數（暫存 / 修改 / 未追蹤 / 衝突）、與上游的領先 / 落後、最後提交時間與標題，雙擊直接在該目錄開啟終端。倉庫來源是「專案啟動器」的掃描目錄加上環境根下的倉庫，**只跑 `git status` / `git log` 兩條唯讀命令**：不 fetch、不 pull、不提交，也不寫 index；自動重新整理按 60 秒節流（ADR 22）
 - **SSH 管理**：主機清單（名稱 / 位址 / 連接埠 / 使用者 / 密碼或私鑰 + 口令 / 標籤 / 備註）與命令片段庫（可關聯多台主機或設為通用，按主機與標籤篩選、複製）。「測試連線」真實握手並回顯耗時、伺服器標識與指紋 —— **首次必須手動確認指紋**後才記為可信，不做靜默信任；「開啟終端」用系統終端建會話，密碼在終端視窗內輸入；選中片段可在遠端執行並回顯 stdout / stderr 與結束碼（預設 30 秒逾時、每個流 256 KB 上限並標註截斷）。憑證單獨存 `ssh_hosts.json`（POSIX 0600，不進 `config.json`、不進備份匯出包），片段存設定隨備份遷移；片段**永不自動執行**。**儲存與連線性無關**：主機資訊填完點「確定」就存下來，即便當時連不上、密碼或私鑰還沒拿到 —— 這類主機在詳情裡標「憑證未設定」，等真有憑證時再編輯補上。私鑰認證沒選檔案時，自動從 `~/.ssh` 按 `id_ed25519` → `id_ecdsa` → `id_rsa` → `id_dsa` 的順序挑一個現成的填進表單（只是預設值，路徑可見可改，仍不啟用 ssh-agent）。片段庫開箱自帶 20 條常用維運命令（負載 / 記憶體 / 磁碟 / 連接埠 / Nginx / PHP-FPM / Redis / MySQL / Docker 等，全是唯讀探測，不綁主機），首次進入時寫入、可改可刪，刪掉不會自動回來（ADR 23 / 24）；點擊主機可在詳情區按需拉取一次唯讀系統概覽（執行時長 / 負載 / 記憶體 / 交換 / 各分割區磁碟 / 網路累計收發），不裝 agent、不存歷史，想看最新點「重新整理狀態」（ADR 23 / 24 ⑦）。SSH 面板 Notebook 有「遠端檔案」頁（選主機 → 重新整理瀏覽 / 預覽 / 下載上傳 / 建目錄 / 刪空目錄或檔案，覆寫與刪除需確認）；CLI 對稱提供 `ssh file ls|stat|cat|get|put|mkdir|rm`（ADR 45）
+- **訊脈 · RSS**：「其他 → 訊脈 · RSS」中的本機優先、事件驅動 RSS / Atom 閱讀器。可訂閱公開訂閱網址、網站首頁（自動發現 `link rel="alternate"` 真實訂閱位址）或匯入 OPML；僅限公開 HTTP(S)、每個來源上限 4 MiB，無帳號、無雲端、無常駐服務。跨來源報導會歸併為事件，以使用者確認的「已了解」快照為基準只顯示實質變化，並支援條件追蹤（正式版、指定版本、官方確認、原文修訂、定時提醒）、依閱讀時間預算挑選的「今日精選」與可回溯的推薦原因、本機 PHP 版本與授權專案依賴關聯。另含 FTS5 / 子串搜尋、回饋、收藏、靜音規則、專題與共享專題包、完整歸檔 / 合併匯入、定時刷新、面板「發現訂閱」及 `rss` 命令組；可選 AI 預設關閉（API 金鑰只讀 `PHPVM_RSS_AI_KEY`），未裝 `feedparser` 時仍可閱讀已快取文章
 
 ## 啟動方式
 
@@ -92,8 +93,8 @@ python3 main.py --start-all    # 無介面啟動整套服務（供開機自啟�
 ```
 
 依賴 Python 3.10+ 與 tkinter（macOS 可 `brew install python-tk@3.13`），**核心無需第三方套件**。
-唯一可選依賴是 SSH 管理用的 `paramiko`：原始碼執行 `pip install -r requirements.txt`，安裝包已自帶 `vendor/`（macOS 另含 `vendor-arm64` 與 `vendor-x86_64`）；
-未安裝時只有「SSH 管理」頁籤與 `ssh` 命令組提示安裝，其餘功能不受影響。
+可選依賴是 SSH 管理用的 `paramiko` 與訊脈 RSS 重新整理用的 `feedparser`：原始碼執行 `pip install -r requirements.txt`，安裝包已自帶 `vendor/`（macOS 另含 `vendor-arm64` 與 `vendor-x86_64`）；
+未安裝時「SSH 管理」頁籤與 `ssh` 命令組、以及 RSS 重新整理會提示安裝；已快取的 RSS 文章仍可閱讀，其餘功能不受影響。
 
 ## 命令列入口（`cli.py`）
 
@@ -107,7 +108,7 @@ python3 cli.py schema --json    # 全部命令 / 參數 / 預設值的自描述�
 - 任意命令加 `--json`：stdout 只有一個 `{"ok", "command", "data", "warnings"}` 文件（欄位名英文，穩定契約）
 - 結束碼：`0` 成功 / `1` 業務失敗（見 `data.error`）/ `2` 參數用法錯誤
 - 安全預設：寫操作支援 `--dry-run`；刪除需 `--yes`；Redis 危險命令需 `--force`；改動前自動備份 `.bak`
-- 涵蓋 PHP / Nginx / 站點 / hosts / Redis / MySQL / SQLite / 資料庫連線（`db`）/ 服務編排 / 體檢 / 日誌 / 備份 / 專案設定 / Adminer / 外掛（`plugin`）/ 鍵鼠統計（`keymouse`）/ 專案啟動器（`launcher`）/ 存取日誌聚合（`insights`）/ 站點巡檢（`health`）/ Git 工作區（`repos`）/ 連接埠佔用（`ports`）/ PHP 錯誤日誌（`errors`）/ 憑證（`certs`）/ 弱網模擬（`netsim`）/ 入侵檢測（`guard`）/ 前端開發態（`front`）/ PWA 就緒（`pwa`）/ Laravel 佇列（`workers`）/ SPA 配對（`spa`）/ SSH 管理（`ssh`）/ 語言包（`langpack`）等分組
+- 涵蓋 PHP / Nginx / 站點 / hosts / Redis / MySQL / SQLite / 資料庫連線（`db`）/ 服務編排 / 體檢 / 日誌 / 備份 / 專案設定 / Adminer / 外掛（`plugin`）/ 鍵鼠統計（`keymouse`）/ 專案啟動器（`launcher`）/ 存取日誌聚合（`insights`）/ 站點巡檢（`health`）/ Git 工作區（`repos`）/ 連接埠佔用（`ports`）/ PHP 錯誤日誌（`errors`）/ 憑證（`certs`）/ 弱網模擬（`netsim`）/ 入侵檢測（`guard`）/ 前端開發態（`front`）/ PWA 就緒（`pwa`）/ Laravel 佇列（`workers`）/ SPA 配對（`spa`）/ SSH 管理（`ssh`）/ 語言包（`langpack`）/ 訊脈 RSS（`rss`）等分組
 
 SSH 管理常用命令（密碼只從 stdin 讀，絕不進命令列）：
 
